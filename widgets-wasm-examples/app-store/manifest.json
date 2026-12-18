@@ -1,0 +1,26 @@
+{
+  "$schema": "../../bmc-widget-manifest/manifest.schema.json",
+  "uid": "409e4e9c-c9ef-4e74-af64-47c67edd0500",
+  "version": "0.1.0",
+  "name": "App Store",
+  "subname": "Demo",
+  "description": "Browse and install widgets from the catalogue",
+  "author": {
+    "name": "Braiins Forge",
+    "url": "https://braiinsforge.com"
+  },
+  "binary": "bin/app-store",
+  "icon": "assets/icon.svg",
+  "category": "misc",
+  "settings": [],
+  "supported_viewports": [
+    {
+      "type": "rectangular",
+      "min_width": 1280,
+      "max_width": 1280,
+      "min_height": 480,
+      "max_height": 480
+    }
+  ],
+  "params": {}
+}
