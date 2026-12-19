@@ -341,6 +341,20 @@ impl WidgetRegistry {
             .collect()
     }
 
+    /// The widget the package `package` installed.
+    #[must_use]
+    pub fn installed_by_package(&self, package: &str) -> Option<WidgetInfo> {
+        self.widgets
+            .read()
+            .expect("BUG: widget registry lock poisoned")
+            .values()
+            .find(|info| {
+                bmc_upgrade::widget_package::installed_package_name(&info.identity.canonical_dir)
+                    .is_some_and(|name| name == package)
+            })
+            .cloned()
+    }
+
     /// True when the widget's manifest declares at least one viewport
     /// constraint covering `descriptor`.
     #[must_use]
@@ -424,6 +438,24 @@ mod tests {
             widget_dir.join("bin/widget"),
             None,
         )
+    }
+
+    #[test]
+    fn a_widget_is_found_by_the_package_that_installed_it() {
+        let mut weather =
+            make_widget_info("00000000-0000-0000-0000-000000000003", "weather", vec![]);
+        weather.identity.canonical_dir =
+            PathBuf::from("/nix/store/abc-widget-weather/lib/bmc-widgets/weather");
+        let registry = WidgetRegistry::new([
+            weather,
+            make_widget_info("00000000-0000-0000-0000-000000000004", "clock", vec![]),
+        ]);
+
+        let found = registry
+            .installed_by_package("widget-weather")
+            .map(|info| info.manifest.name);
+
+        assert_eq!(found, Some("weather".to_owned()));
     }
 
     #[tokio::test]
