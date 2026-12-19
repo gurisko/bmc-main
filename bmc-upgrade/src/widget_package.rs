@@ -230,10 +230,17 @@ impl UploadPreview {
     }
 }
 
-/// Whether to install the previewed package; `false` installs nothing.
+/// Whether to install the previewed package; an error installs nothing and is the install's.
+/// It runs with no profile lock held, so the answer may take as long as the user does.
 pub type ConfirmUpload = Box<
-    dyn FnOnce(UploadPreview) -> std::pin::Pin<Box<dyn std::future::Future<Output = bool> + Send>>
-        + Send,
+    dyn FnOnce(
+            UploadPreview,
+        ) -> std::pin::Pin<
+            Box<
+                dyn std::future::Future<Output = Result<(), crate::packages::WidgetInstallError>>
+                    + Send,
+            >,
+        > + Send,
 >;
 
 impl std::fmt::Debug for WidgetUpload {

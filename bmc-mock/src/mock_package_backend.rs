@@ -39,7 +39,7 @@ use bmc_upgrade::offers::PackageOffer;
 use bmc_upgrade::packages::{
     ApplyError, EstimateMode, InstallablePackage, InstalledWidget, PackageBackend, PackageGcError,
     PackageGcOutcome, PackageGcRequest, PackageProbe, PackageProbeError, PackagesPreview,
-    SavedUpload, SystemPackageChange, WidgetInstallError, WidgetInstallOutcome,
+    SavedUpload, StagingArea, SystemPackageChange, WidgetInstallError, WidgetInstallOutcome,
     installable_packages_from,
 };
 use bmc_upgrade::widget_package::{
@@ -114,6 +114,7 @@ pub struct MockPackageBackend {
     widgets_path: Option<PathBuf>,
     staging_path: Option<PathBuf>,
     uploads_path: Option<PathBuf>,
+    upload_staging: Option<StagingArea>,
     service_upgrade_marker: Option<PathBuf>,
 }
 
@@ -212,6 +213,7 @@ impl MockPackageBackend {
             widgets_path: None,
             staging_path: None,
             uploads_path: None,
+            upload_staging: None,
             service_upgrade_marker: None,
         }
     }
@@ -244,6 +246,10 @@ impl MockPackageBackend {
     /// the registry discovers from it beside the staging tree.
     #[must_use]
     pub fn with_uploads_path(mut self, uploads_path: Option<PathBuf>) -> Self {
+        // Beside the uploads dir so the accepted widget can be renamed into place.
+        self.upload_staging = uploads_path
+            .as_ref()
+            .map(|uploads| StagingArea::new(uploads.with_file_name("upload-staging")));
         self.uploads_path = uploads_path;
         self
     }
@@ -686,24 +692,17 @@ impl PackageBackend for MockPackageBackend {
         &self,
         upload: WidgetUpload,
     ) -> Result<InstalledWidget, WidgetInstallError> {
-        let Some(uploads) = self.uploads_path.clone() else {
+        let (Some(uploads), Some(upload_staging)) =
+            (self.uploads_path.clone(), self.upload_staging.as_ref())
+        else {
             return Err(WidgetInstallError::Failed(
                 "mock: no uploads path configured".to_owned(),
             ));
         };
-        // Beside the uploads dir so the accepted widget can be renamed into
-        // place, and cleared first as the device clears its staging dir.
-        let staging_root = uploads.with_file_name("upload-staging");
-        let staging = blocking(move || {
-            match std::fs::remove_dir_all(&staging_root) {
-                Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error),
-                Ok(()) | Err(_) => {}
-            }
-            std::fs::create_dir_all(&staging_root)?;
-            tempfile::tempdir_in(&staging_root)
-        })
-        .await
-        .map_err(WidgetInstallError::Staging)?;
+        let staging = upload_staging
+            .claim()
+            .await
+            .map_err(WidgetInstallError::Staging)?;
         let unpacked = SavedUpload::save(staging.path(), upload.nar)
             .await?
             .unpack()
@@ -720,9 +719,7 @@ impl PackageBackend for MockPackageBackend {
                     package_name: package.package_name(),
                 });
             }
-            if !confirm(UploadPreview::of(&package)).await {
-                return Err(WidgetInstallError::NotConfirmed);
-            }
+            confirm(UploadPreview::of(&package)).await?;
         }
         tokio::time::sleep(self.pacing.progress_step()).await;
         let installed_roots: Vec<_> = self

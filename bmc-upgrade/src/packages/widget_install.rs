@@ -18,7 +18,9 @@
 // under any terms, and such a grant shall be considered distinct from
 // the grant above.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex as StdMutex};
 
 use bmc_nix::store::{AddToStoreError, required_with_headroom};
 use nix_archive::nar;
@@ -146,11 +148,11 @@ impl<N: bmc_nix::store::StoreOperations> PackageUpgrader<N> {
             .map_err(package_error)?;
         let asked = confirm.is_some();
         if let Some(confirm) = confirm {
+            // A refusal the lock would find anyway is not put to the user.
             refuse_installed(&self.config.profile_dir, &package)?;
-            // Asked before the lock: the answer may take as long as the user does.
-            if !confirm(UploadPreview::of(&package)).await {
-                return Err(WidgetInstallError::NotConfirmed);
-            }
+            refuse_folder_clash(&self.config.profile_dir, &package)?;
+            refuse_uid_clash(&self.config.profile_dir, &package)?;
+            confirm(UploadPreview::of(&package)).await?;
         }
 
         // The store path is named after the directory added, so the name
@@ -229,6 +231,106 @@ impl<N: bmc_nix::store::StoreOperations> PackageUpgrader<N> {
             ));
         }
         Ok(())
+    }
+}
+
+/// Where uploads are staged, each in a directory of its own.
+/// Installs overlap while the user answers one,
+/// so a sweep removes only what no running install holds.
+#[derive(Debug)]
+pub struct StagingArea {
+    root: PathBuf,
+    held: Arc<StdMutex<HashSet<PathBuf>>>,
+}
+
+impl StagingArea {
+    #[must_use]
+    pub fn new(root: PathBuf) -> Self {
+        Self {
+            root,
+            held: Arc::default(),
+        }
+    }
+
+    /// Remove the leftovers, so a space check counts what they took as free.
+    pub async fn sweep(&self) -> std::io::Result<()> {
+        let root = self.root.clone();
+        let held = Arc::clone(&self.held);
+        blocking(move || sweep(&root, &held.lock().expect("BUG: staging lock poisoned"))).await
+    }
+
+    /// A fresh directory, held until it drops, after sweeping the leftovers.
+    pub async fn claim(&self) -> std::io::Result<StagingDir> {
+        let root = self.root.clone();
+        let held = Arc::clone(&self.held);
+        blocking(move || {
+            let mut holding = held.lock().expect("BUG: staging lock poisoned");
+            sweep(&root, &holding)?;
+            std::fs::create_dir_all(&root)?;
+            let dir = tempfile::tempdir_in(&root)?;
+            holding.insert(dir.path().to_owned());
+            drop(holding);
+            Ok(StagingDir {
+                dir: Some(dir),
+                held,
+            })
+        })
+        .await
+    }
+}
+
+fn sweep(root: &Path, holding: &HashSet<PathBuf>) -> std::io::Result<()> {
+    let entries = match std::fs::read_dir(root) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        entries => entries?,
+    };
+    for entry in entries {
+        let entry = entry?;
+        if !holding.contains(&entry.path()) {
+            remove_entry(&entry)?;
+        }
+    }
+    Ok(())
+}
+
+fn remove_entry(entry: &std::fs::DirEntry) -> std::io::Result<()> {
+    if entry.file_type()?.is_dir() {
+        std::fs::remove_dir_all(entry.path())
+    } else {
+        std::fs::remove_file(entry.path())
+    }
+}
+
+/// An install's staging directory, removed on drop.
+#[derive(Debug)]
+pub struct StagingDir {
+    dir: Option<tempfile::TempDir>,
+    held: Arc<StdMutex<HashSet<PathBuf>>>,
+}
+
+impl StagingDir {
+    #[must_use]
+    pub fn path(&self) -> &Path {
+        self.dir
+            .as_ref()
+            .expect("BUG: the directory is only taken on drop")
+            .path()
+    }
+}
+
+impl Drop for StagingDir {
+    fn drop(&mut self) {
+        let dir = self
+            .dir
+            .take()
+            .expect("BUG: the directory is only taken on drop");
+        let path = dir.path().to_owned();
+        // Released only once removed, so no sweep races the removal.
+        drop(dir);
+        self.held
+            .lock()
+            .expect("BUG: staging lock poisoned")
+            .remove(&path);
     }
 }
 

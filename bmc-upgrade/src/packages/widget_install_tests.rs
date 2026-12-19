@@ -30,7 +30,7 @@ use super::{
 use crate::widget_package::fixtures::{
     ClientGone, encode, maintained_package_tree, package_tree, set, valid_nar, widget_dir,
 };
-use crate::widget_package::{FolderClash, UploadPreview, WidgetUpload, fixtures};
+use crate::widget_package::{ConfirmUpload, FolderClash, UploadPreview, WidgetUpload, fixtures};
 use bmc_nix::store::{
     AddToStoreError, RealizeEstimate, StoreCommandError, StoreOperations, StorePathError,
 };
@@ -270,10 +270,18 @@ impl Rig {
 
     /// Install `nar` announced at its true size, as a browser upload is.
     async fn install(&self, nar: Vec<u8>) -> Result<InstalledWidget, WidgetInstallError> {
+        self.install_with(nar, None).await
+    }
+
+    async fn install_with(
+        &self,
+        nar: Vec<u8>,
+        confirm: Option<ConfirmUpload>,
+    ) -> Result<InstalledWidget, WidgetInstallError> {
         let upload = WidgetUpload {
             announced_bytes: Some(nar.len() as u64),
             nar: Box::pin(std::io::Cursor::new(nar)),
-            confirm: None,
+            confirm,
         };
         self.upgrader.install_widget_package(upload).await
     }
@@ -289,15 +297,17 @@ impl Rig {
     ) {
         let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
         let recorded = std::sync::Arc::clone(&asked);
-        let upload = WidgetUpload {
-            announced_bytes: Some(nar.len() as u64),
-            nar: Box::pin(std::io::Cursor::new(nar)),
-            confirm: Some(Box::new(move |preview| {
-                recorded.lock().expect("BUG: asked poisoned").push(preview);
-                Box::pin(async move { allow })
-            })),
-        };
-        let result = self.upgrader.install_widget_package(upload).await;
+        let confirm: ConfirmUpload = Box::new(move |preview| {
+            recorded.lock().expect("BUG: asked poisoned").push(preview);
+            Box::pin(async move {
+                if allow {
+                    Ok(())
+                } else {
+                    Err(WidgetInstallError::NotConfirmed)
+                }
+            })
+        });
+        let result = self.install_with(nar, Some(confirm)).await;
         let asked = asked.lock().expect("BUG: asked poisoned").clone();
         (result, asked)
     }
@@ -901,6 +911,7 @@ fn a_version_spelled_two_ways_is_a_reinstall_not_a_replacement() {
     );
 }
 
+mod asked;
 mod entry_bound;
 mod uid_clash;
 

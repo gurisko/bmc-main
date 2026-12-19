@@ -104,8 +104,9 @@ impl<T: FirmwareIndex, U: BmcManager> WidgetStore for UpgradeWidgetStore<T, U> {
     }
 
     fn install(&self, instance_id: InstanceId, request_id: u32, package: String) {
-        let Some(running) = self.running.start(&instance_id, Errand::Install) else {
-            return reporter(&self.reply_tx, &instance_id, request_id)(WidgetInstallStatus::Busy);
+        let Some(running) = start_install(&self.running, &self.reply_tx, &instance_id, request_id)
+        else {
+            return;
         };
         let service = self.service.clone();
         let scenes = self.scenes.clone();
@@ -142,11 +143,16 @@ impl<T: FirmwareIndex, U: BmcManager> WidgetStore for UpgradeWidgetStore<T, U> {
     }
 
     fn install_file(&self, instance_id: InstanceId, request_id: u32, package: PackageFile) {
+        let Some(running) = start_install(&self.running, &self.reply_tx, &instance_id, request_id)
+        else {
+            return;
+        };
         let service = self.service.clone();
         let scenes = self.scenes.clone();
         let confirm = Arc::clone(&self.confirm);
         let reply_tx = self.reply_tx.clone();
         tokio::spawn(async move {
+            let _running = running;
             let report = reporter(&reply_tx, &instance_id, request_id);
             info!(widget = %instance_id, bytes = package.0.len(), "widget asked to install a package file");
             let requester = scenes.requester(&instance_id).await;
@@ -159,11 +165,16 @@ impl<T: FirmwareIndex, U: BmcManager> WidgetStore for UpgradeWidgetStore<T, U> {
                 announced_bytes: u64::try_from(package.0.len()).ok(),
                 nar: Box::pin(std::io::Cursor::new(package.0)),
                 confirm: Some(Box::new(move |preview| {
-                    Box::pin(turn.ask(
-                        preview.display_name,
-                        preview.version,
-                        InstallOrigin::PackageFile,
-                    ))
+                    Box::pin(async move {
+                        turn.ask(
+                            preview.display_name,
+                            preview.version,
+                            InstallOrigin::PackageFile,
+                        )
+                        .await
+                        .then_some(())
+                        .ok_or(WidgetInstallError::NotConfirmed)
+                    })
                 })),
             };
             let installed = service.install_widget_package(upload).await;
@@ -182,7 +193,7 @@ enum Errand {
 }
 
 /// The errands each widget instance has running, one of each kind at most,
-/// so a widget calling in a loop cannot pile up catalogue reads.
+/// so a widget calling in a loop cannot pile up catalogue reads or installs.
 #[derive(Debug, Default)]
 struct Errands(Arc<StdMutex<HashSet<(InstanceId, Errand)>>>);
 
@@ -214,6 +225,21 @@ impl Drop for RunningErrand {
             .expect("BUG: running errands lock poisoned")
             .remove(&self.key);
     }
+}
+
+/// Holds the instance's one install, catalogue or package file, until the guard drops,
+/// or answers `request_id` busy while another runs.
+fn start_install(
+    running: &Errands,
+    reply_tx: &mpsc::UnboundedSender<WidgetReply>,
+    instance_id: &InstanceId,
+    request_id: u32,
+) -> Option<RunningErrand> {
+    let started = running.start(instance_id, Errand::Install);
+    if started.is_none() {
+        reporter(reply_tx, instance_id, request_id)(WidgetInstallStatus::Busy);
+    }
+    started
 }
 
 /// The prompt's turn for `requester`, or why the request is refused.
@@ -507,6 +533,24 @@ mod tests {
                     .start(&"app-store-2".to_owned(), Errand::Install)
                     .is_some()
         );
+    }
+
+    #[test]
+    fn an_install_running_turns_the_next_one_away_busy() {
+        let errands = Errands::default();
+        let (reply_tx, mut replies) = mpsc::unbounded_channel();
+        let instance = "app-store-1".to_owned();
+        let _running = start_install(&errands, &reply_tx, &instance, 1);
+
+        assert!(start_install(&errands, &reply_tx, &instance, 2).is_none());
+        assert!(matches!(
+            replies.try_recv(),
+            Ok(WidgetReply::WidgetInstallStatus {
+                request_id: 2,
+                status: WidgetInstallStatus::Busy,
+                ..
+            })
+        ));
     }
 
     #[tokio::test]

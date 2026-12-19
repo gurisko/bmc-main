@@ -35,7 +35,7 @@ pub use bmc_upgrade_types::{
 
 mod widget_install;
 
-pub use widget_install::{SavedUpload, package_error};
+pub use widget_install::{SavedUpload, StagingArea, StagingDir, package_error};
 use widget_install::{StagedUpload, blocking, install_outcome};
 
 /// Package-index fetches run under the upgrade run gate: a hung index
@@ -384,6 +384,7 @@ pub struct PackageUpgrader<N = bmc_nix::store::Nix> {
     /// (transient error keeps offering, unsubstitutable paths fail the probe).
     nix: N,
     profile_lock_timeout: Duration,
+    staging: widget_install::StagingArea,
 }
 
 impl PackageUpgrader {
@@ -400,6 +401,7 @@ impl<N> PackageUpgrader<N> {
             .build()
             .expect("BUG: client builder failed");
         Self {
+            staging: widget_install::StagingArea::new(config.staging_dir.clone()),
             config,
             client,
             nix,
@@ -744,19 +746,16 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
         &self,
         upload: WidgetUpload,
     ) -> Result<InstalledWidget, WidgetInstallError> {
-        // Calls never overlap, so anything staged is left over
-        // from an install a power cut or kill interrupted.
-        let leftover = self.config.staging_dir.clone();
-        match blocking(move || std::fs::remove_dir_all(leftover)).await {
-            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-                return Err(WidgetInstallError::Staging(error));
-            }
-            Ok(()) | Err(_) => {}
-        }
+        self.staging
+            .sweep()
+            .await
+            .map_err(WidgetInstallError::Staging)?;
         self.refuse_unless_it_fits(upload.announced_bytes)?;
-        std::fs::create_dir_all(&self.config.staging_dir).map_err(WidgetInstallError::Staging)?;
-        let staging =
-            tempfile::tempdir_in(&self.config.staging_dir).map_err(WidgetInstallError::Staging)?;
+        let staging = self
+            .staging
+            .claim()
+            .await
+            .map_err(WidgetInstallError::Staging)?;
         let added = self
             .add_upload(staging.path(), upload.nar, upload.confirm)
             .await;
