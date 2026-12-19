@@ -126,7 +126,7 @@ impl<T: FirmwareIndex, U: BmcManager> WidgetStore for UpgradeWidgetStore<T, U> {
     }
 
     fn install(&self, instance_id: InstanceId, request_id: u32, package: String) {
-        let Some(running) = start_install(&self.running, &self.reply_tx, &instance_id, request_id)
+        let Some(running) = start_change(&self.running, &self.reply_tx, &instance_id, request_id)
         else {
             return;
         };
@@ -167,7 +167,7 @@ impl<T: FirmwareIndex, U: BmcManager> WidgetStore for UpgradeWidgetStore<T, U> {
     }
 
     fn install_file(&self, instance_id: InstanceId, request_id: u32, package: PackageFile) {
-        let Some(running) = start_install(&self.running, &self.reply_tx, &instance_id, request_id)
+        let Some(running) = start_change(&self.running, &self.reply_tx, &instance_id, request_id)
         else {
             return;
         };
@@ -212,6 +212,10 @@ impl<T: FirmwareIndex, U: BmcManager> WidgetStore for UpgradeWidgetStore<T, U> {
     }
 
     fn uninstall(&self, instance_id: InstanceId, request_id: u32, package: String) {
+        let Some(running) = start_change(&self.running, &self.reply_tx, &instance_id, request_id)
+        else {
+            return;
+        };
         let profile = Profile {
             service: self.service.clone(),
             scenes: self.scenes.clone(),
@@ -219,6 +223,7 @@ impl<T: FirmwareIndex, U: BmcManager> WidgetStore for UpgradeWidgetStore<T, U> {
         let confirm = Arc::clone(&self.confirm);
         let reply_tx = self.reply_tx.clone();
         tokio::spawn(async move {
+            let _running = running;
             info!(widget = %instance_id, package, "widget asked to uninstall a package");
             let report = reporter(&reply_tx, &instance_id, request_id);
             uninstall(&profile, &confirm, report, &instance_id, package).await;
@@ -357,7 +362,8 @@ fn uninstall_status(removed: Result<(), CatalogueChangeError>) -> WidgetInstallS
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Errand {
     List,
-    Install,
+    /// An install, from the catalogue or a package file, or an uninstall.
+    Change,
 }
 
 /// The errands each widget instance has running, one of each kind at most,
@@ -395,15 +401,15 @@ impl Drop for RunningErrand {
     }
 }
 
-/// Holds the instance's one install, catalogue or package file, until the guard drops,
+/// Holds the instance's one install or uninstall until the guard drops,
 /// or answers `request_id` busy while another runs.
-fn start_install(
+fn start_change(
     running: &Errands,
     reply_tx: &mpsc::UnboundedSender<WidgetReply>,
     instance_id: &InstanceId,
     request_id: u32,
 ) -> Option<RunningErrand> {
-    let started = running.start(instance_id, Errand::Install);
+    let started = running.start(instance_id, Errand::Change);
     if started.is_none() {
         reporter(reply_tx, instance_id, request_id)(WidgetInstallStatus::Busy);
     }
@@ -706,43 +712,43 @@ mod tests {
     fn a_repeated_errand_waits_for_the_running_one() {
         let errands = Errands::default();
         let instance = "app-store-1".to_owned();
-        let _running = errands.start(&instance, Errand::Install);
+        let _running = errands.start(&instance, Errand::Change);
 
-        assert!(errands.start(&instance, Errand::Install).is_none());
+        assert!(errands.start(&instance, Errand::Change).is_none());
     }
 
     #[test]
     fn a_finished_errand_lets_the_next_one_run() {
         let errands = Errands::default();
         let instance = "app-store-1".to_owned();
-        drop(errands.start(&instance, Errand::Install));
+        drop(errands.start(&instance, Errand::Change));
 
-        assert!(errands.start(&instance, Errand::Install).is_some());
+        assert!(errands.start(&instance, Errand::Change).is_some());
     }
 
     #[test]
     fn a_running_errand_holds_back_no_other_errand_or_instance() {
         let errands = Errands::default();
-        let _running = errands.start(&"app-store-1".to_owned(), Errand::Install);
+        let _running = errands.start(&"app-store-1".to_owned(), Errand::Change);
 
         assert!(
             errands
                 .start(&"app-store-1".to_owned(), Errand::List)
                 .is_some()
                 && errands
-                    .start(&"app-store-2".to_owned(), Errand::Install)
+                    .start(&"app-store-2".to_owned(), Errand::Change)
                     .is_some()
         );
     }
 
     #[test]
-    fn an_install_running_turns_the_next_one_away_busy() {
+    fn a_change_running_turns_the_next_one_away_busy() {
         let errands = Errands::default();
         let (reply_tx, mut replies) = mpsc::unbounded_channel();
         let instance = "app-store-1".to_owned();
-        let _running = start_install(&errands, &reply_tx, &instance, 1);
+        let _running = start_change(&errands, &reply_tx, &instance, 1);
 
-        assert!(start_install(&errands, &reply_tx, &instance, 2).is_none());
+        assert!(start_change(&errands, &reply_tx, &instance, 2).is_none());
         assert!(matches!(
             replies.try_recv(),
             Ok(WidgetReply::WidgetInstallStatus {
