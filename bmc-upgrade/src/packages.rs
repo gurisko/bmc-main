@@ -198,6 +198,13 @@ pub enum ApplyError {
     Failed(String),
 }
 
+/// A package the index offers, installed or not.
+#[derive(Clone, Debug)]
+pub struct CataloguePackage {
+    pub package: InstallablePackage,
+    pub installed: bool,
+}
+
 /// How an uploaded widget package ended up in the profile.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum WidgetInstallOutcome {
@@ -320,6 +327,32 @@ pub trait PackageBackend: Send + Sync + std::fmt::Debug + 'static {
         &self,
         firmware: Option<&str>,
     ) -> Result<Vec<InstallablePackage>, PackageProbeError>;
+    /// Every package the index for `firmware` offers, each with whether it is installed.
+    /// A backend that cannot read the profile lists each one as not installed.
+    async fn list_catalogue_packages(
+        &self,
+        firmware: Option<&str>,
+    ) -> Result<Vec<CataloguePackage>, PackageProbeError> {
+        Ok(self
+            .list_installable_packages(firmware)
+            .await?
+            .into_iter()
+            .map(|package| CataloguePackage {
+                package,
+                installed: false,
+            })
+            .collect())
+    }
+    /// Add `install` from the index for `firmware`, leaving every installed package as it is.
+    async fn install_packages(
+        &self,
+        _firmware: Option<&str>,
+        _install: &[String],
+    ) -> Result<(), ApplyError> {
+        Err(ApplyError::Failed(
+            "this backend installs only through an upgrade".to_owned(),
+        ))
+    }
     /// Validate an uploaded widget archive and install it into the profile.
     /// A rejected or failed upload leaves the profile as it was,
     /// unless undoing a failed activation fails as well.
@@ -371,6 +404,32 @@ impl<N> PackageUpgrader<N> {
     /// Scope feeds to the explicit target firmware when supplied,
     /// otherwise read the running firmware only if an enabled feed needs it.
     /// Direct index servers need no firmware scope or local version file.
+    /// Adds `add`, leaving every installed package as it is.
+    /// Passing no merged index is what keeps them: with one, every installed
+    /// package would move to the index's build too.
+    async fn add_packages(&self, add: &[bmc_nix::types::ResolvedPackage]) -> Result<(), ApplyError>
+    where
+        N: bmc_nix::store::StoreOperations,
+    {
+        bmc_nix::upgrade::apply_profile_change(
+            &self.nix,
+            &self.config.profile_dir,
+            None,
+            None,
+            add,
+            bmc_nix::manifest::DowngradePolicy::KeepInstalled,
+            &[],
+            bmc_nix::upgrade::ActivationMode::Activate,
+            None,
+            None,
+            &self.config.hooks_dir,
+            self.config.hooks_override_path.as_deref(),
+        )
+        .await
+        .map(|_| ())
+        .map_err(ApplyError::Install)
+    }
+
     async fn fetch_index_and_manifest(
         &self,
         firmware: Option<&str>,
@@ -618,6 +677,35 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
         let (merged, base) = self.fetch_index_and_manifest(firmware).await?;
         let installed = base.packages.keys().cloned().collect();
         Ok(installable_packages_from(&merged, &installed))
+    }
+
+    async fn list_catalogue_packages(
+        &self,
+        firmware: Option<&str>,
+    ) -> Result<Vec<CataloguePackage>, PackageProbeError> {
+        let (merged, base) = self.fetch_index_and_manifest(firmware).await?;
+        Ok(
+            installable_packages_from(&merged, &std::collections::BTreeSet::new())
+                .into_iter()
+                .map(|package| CataloguePackage {
+                    installed: base.packages.contains_key(&package.name),
+                    package,
+                })
+                .collect(),
+        )
+    }
+
+    async fn install_packages(
+        &self,
+        firmware: Option<&str>,
+        install: &[String],
+    ) -> Result<(), ApplyError> {
+        let (merged, _) = self
+            .fetch_index_and_manifest(firmware)
+            .await
+            .map_err(|error| ApplyError::Failed(error.to_string()))?;
+        let installs = resolve_installs(&merged, install).map_err(ApplyError::Resolve)?;
+        self.add_packages(&installs).await
     }
 
     fn store_free_bytes(&self) -> std::io::Result<u64> {
