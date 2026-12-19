@@ -372,8 +372,18 @@ impl DeckWidgetProtocolState {
     }
 
     fn purge_attachment_events(&mut self, instance_id: &InstanceId) {
+        let mut purged_file_install = false;
         self.pending_actions
-            .retain(|(queued_instance_id, _)| queued_instance_id != instance_id);
+            .retain(|(queued_instance_id, payload)| {
+                let purged = queued_instance_id == instance_id;
+                purged_file_install |=
+                    purged && matches!(payload, ActionPayload::InstallWidgetFile { .. });
+                !purged
+            });
+        // bmc never sees a purged install, so no last status would free the widget's next one.
+        if purged_file_install {
+            self.file_installs.remove(instance_id);
+        }
         self.newly_connected
             .retain(|queued_instance_id| queued_instance_id != instance_id);
         self.newly_disconnected
@@ -1675,6 +1685,36 @@ mod file_install_tests {
 
         state.note_install_status(&widget(), 1, WidgetInstallStatus::Declined);
         assert!(state.begin_file_install(&widget(), 3));
+    }
+
+    #[test]
+    fn a_package_file_purged_before_bmc_saw_it_frees_the_next() {
+        let mut state = DeckWidgetProtocolState::new();
+        state.begin_file_install(&widget(), 1);
+        state.add_action(
+            widget(),
+            ActionPayload::InstallWidgetFile {
+                request_id: 1,
+                package: bmc_widget_protocol::PackageFile(b"nar".to_vec()),
+            },
+        );
+
+        state.purge_attachment_events(&widget());
+
+        assert!(
+            state.begin_file_install(&widget(), 2),
+            "a reconnected widget must not read busy forever"
+        );
+    }
+
+    #[test]
+    fn a_package_file_bmc_already_has_stays_under_way_past_a_detach() {
+        let mut state = DeckWidgetProtocolState::new();
+        state.begin_file_install(&widget(), 1);
+
+        state.purge_attachment_events(&widget());
+
+        assert!(!state.begin_file_install(&widget(), 2));
     }
 
     #[test]
