@@ -21,7 +21,9 @@
 //! Lets a widget browse the signed catalogue and, once the user allows it, install from it.
 
 use bmc_upgrade::firmware::FirmwareIndex;
-use bmc_widget_protocol::{InstallableWidgetEntry, WidgetInstallStatus};
+use bmc_upgrade::packages::{InstalledWidget, WidgetInstallError};
+use bmc_upgrade::widget_package::WidgetUpload;
+use bmc_widget_protocol::{InstallableWidgetEntry, PackageFile, WidgetInstallStatus};
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex as StdMutex};
 
@@ -42,6 +44,9 @@ pub(crate) trait WidgetStore: Send + Sync {
 
     /// Answers with `WidgetReply::WidgetInstallStatus` replies under `request_id`.
     fn install(&self, instance_id: InstanceId, request_id: u32, package: String);
+
+    /// Answers like [`WidgetStore::install`].
+    fn install_file(&self, instance_id: InstanceId, request_id: u32, package: PackageFile);
 }
 
 pub(crate) struct UpgradeWidgetStore<T: FirmwareIndex, U: BmcManager> {
@@ -133,6 +138,39 @@ impl<T: FirmwareIndex, U: BmcManager> WidgetStore for UpgradeWidgetStore<T, U> {
                 place(&scenes, &listed.uid).await;
             }
             report(status);
+        });
+    }
+
+    fn install_file(&self, instance_id: InstanceId, request_id: u32, package: PackageFile) {
+        let service = self.service.clone();
+        let scenes = self.scenes.clone();
+        let confirm = Arc::clone(&self.confirm);
+        let reply_tx = self.reply_tx.clone();
+        tokio::spawn(async move {
+            let report = reporter(&reply_tx, &instance_id, request_id);
+            info!(widget = %instance_id, bytes = package.0.len(), "widget asked to install a package file");
+            let requester = scenes.requester(&instance_id).await;
+            let turn = match take_turn(&confirm, requester) {
+                Ok(turn) => turn,
+                Err(refused) => return report(refused),
+            };
+            report(WidgetInstallStatus::Accepted);
+            let upload = WidgetUpload {
+                announced_bytes: u64::try_from(package.0.len()).ok(),
+                nar: Box::pin(std::io::Cursor::new(package.0)),
+                confirm: Some(Box::new(move |preview| {
+                    Box::pin(turn.ask(
+                        preview.display_name,
+                        preview.version,
+                        InstallOrigin::PackageFile,
+                    ))
+                })),
+            };
+            let installed = service.install_widget_package(upload).await;
+            if let Ok(installed) = &installed {
+                place(&scenes, &installed.uid.to_string()).await;
+            }
+            report(file_install_status(&installed));
         });
     }
 }
@@ -281,6 +319,32 @@ async fn place(scenes: &SceneManagementService, uid: &str) {
     }
 }
 
+fn file_install_status(
+    installed: &Result<InstalledWidget, WidgetInstallError>,
+) -> WidgetInstallStatus {
+    match installed {
+        Ok(_) => WidgetInstallStatus::Succeeded,
+        Err(WidgetInstallError::NotConfirmed) => WidgetInstallStatus::Declined,
+        Err(WidgetInstallError::ProfileBusy) => WidgetInstallStatus::Busy,
+        Err(
+            WidgetInstallError::AlreadyInstalled { .. }
+            | WidgetInstallError::Rejected(_)
+            | WidgetInstallError::Downgrade { .. }
+            | WidgetInstallError::FolderTaken { .. }
+            | WidgetInstallError::UidTaken { .. },
+        ) => WidgetInstallStatus::Unavailable,
+        Err(
+            WidgetInstallError::UploadStalled
+            | WidgetInstallError::UploadAborted
+            | WidgetInstallError::ReadProfile(_)
+            | WidgetInstallError::Staging(_)
+            | WidgetInstallError::Store(_)
+            | WidgetInstallError::Install(_)
+            | WidgetInstallError::Failed(_),
+        ) => WidgetInstallStatus::Failed,
+    }
+}
+
 fn install_status(installed: Result<(), CatalogueChangeError>) -> WidgetInstallStatus {
     match installed {
         Ok(()) => WidgetInstallStatus::Succeeded,
@@ -345,6 +409,10 @@ impl WidgetStore for NoWidgetStore {
     fn install(&self, instance_id: InstanceId, request_id: u32, _package: String) {
         self.refuse(instance_id, request_id);
     }
+
+    fn install_file(&self, instance_id: InstanceId, request_id: u32, _package: PackageFile) {
+        self.refuse(instance_id, request_id);
+    }
 }
 
 fn send(reply_tx: &mpsc::UnboundedSender<WidgetReply>, reply: WidgetReply) {
@@ -363,6 +431,26 @@ mod tests {
         assert_eq!(
             install_status(Err(CatalogueChangeError::NotForThisFirmware)),
             WidgetInstallStatus::NeedsFirmware
+        );
+    }
+
+    #[test]
+    fn a_package_file_the_user_refused_reads_as_declined() {
+        assert_eq!(
+            file_install_status(&Err(WidgetInstallError::NotConfirmed)),
+            WidgetInstallStatus::Declined
+        );
+    }
+
+    #[test]
+    fn a_package_file_of_an_installed_widget_is_refused_not_failed() {
+        let installed = Err(WidgetInstallError::AlreadyInstalled {
+            package_name: "widget-weather".to_owned(),
+        });
+
+        assert_eq!(
+            file_install_status(&installed),
+            WidgetInstallStatus::Unavailable
         );
     }
 

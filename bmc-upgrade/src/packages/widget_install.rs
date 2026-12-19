@@ -25,8 +25,8 @@ use nix_archive::nar;
 
 use super::{PackageUpgrader, WidgetInstallError, WidgetInstallOutcome};
 use crate::widget_package::{
-    ArchiveStream, MAX_ARCHIVE_BYTES, MAX_ARCHIVE_ENTRIES, WASM_PROTOCOL_MAJOR, WidgetPackage,
-    WidgetPackageError, limit_archive,
+    ArchiveStream, ConfirmUpload, MAX_ARCHIVE_BYTES, MAX_ARCHIVE_ENTRIES, UploadPreview,
+    WASM_PROTOCOL_MAJOR, WidgetPackage, WidgetPackageError, limit_archive,
 };
 
 pub(super) fn install_outcome(
@@ -79,6 +79,16 @@ fn refuse_downgrade(profile_dir: &Path, package: &WidgetPackage) -> Result<(), W
     Ok(())
 }
 
+fn refuse_installed(profile_dir: &Path, package: &WidgetPackage) -> Result<(), WidgetInstallError> {
+    let installed = bmc_nix::manifest::read_base_manifest(profile_dir)
+        .map_err(WidgetInstallError::ReadProfile)?;
+    let package_name = package.package_name();
+    if installed.packages.contains_key(&package_name) {
+        return Err(WidgetInstallError::AlreadyInstalled { package_name });
+    }
+    Ok(())
+}
+
 fn refuse_folder_clash(
     profile_dir: &Path,
     package: &WidgetPackage,
@@ -119,11 +129,12 @@ pub(super) struct StagedUpload {
 
 impl<N: bmc_nix::store::StoreOperations> PackageUpgrader<N> {
     /// Save the upload under `staging`, unpack it if it fits and check it,
-    /// then lock the profile and add it to the store.
+    /// ask `confirm` about it, then lock the profile and add it to the store.
     pub(super) async fn add_upload(
         &self,
         staging: &Path,
         nar: ArchiveStream,
+        confirm: Option<ConfirmUpload>,
     ) -> Result<StagedUpload, WidgetInstallError> {
         let saved = SavedUpload::save(staging, nar).await?;
         // The tree lands once in staging and once more in the store.
@@ -133,12 +144,20 @@ impl<N: bmc_nix::store::StoreOperations> PackageUpgrader<N> {
         let package = blocking(move || WidgetPackage::from_dir(&checked, WASM_PROTOCOL_MAJOR))
             .await
             .map_err(package_error)?;
+        let asked = confirm.is_some();
+        if let Some(confirm) = confirm {
+            refuse_installed(&self.config.profile_dir, &package)?;
+            // Asked before the lock: the answer may take as long as the user does.
+            if !confirm(UploadPreview::of(&package)).await {
+                return Err(WidgetInstallError::NotConfirmed);
+            }
+        }
 
         // The store path is named after the directory added, so the name
         // matches what the index-built package would have.
         let tree = staging.join(format!("bmc-{}", package.package_name()));
         std::fs::rename(&unpacked, &tree).map_err(WidgetInstallError::Staging)?;
-        let (lock, generations_before) = self.lock_for_install(&package).await?;
+        let (lock, generations_before) = self.lock_for_install(&package, asked).await?;
         let store_path = self
             .nix
             .add_to_store(&tree)
@@ -158,9 +177,12 @@ impl<N: bmc_nix::store::StoreOperations> PackageUpgrader<N> {
     /// The installed widgets and the floor are read under the lock the build
     /// holds, so another writer's install meanwhile can neither slip past
     /// the checks nor be mistaken for this one's generation.
+    /// An `asked` upload is checked again for an installed package,
+    /// which another writer may have added while the user answered.
     async fn lock_for_install(
         &self,
         package: &WidgetPackage,
+        asked: bool,
     ) -> Result<(bmc_nix::profile::ProfileLock, Option<usize>), WidgetInstallError> {
         let lock = bmc_nix::profile::lock_profile_with_timeout(
             &self.config.profile_dir,
@@ -169,6 +191,9 @@ impl<N: bmc_nix::store::StoreOperations> PackageUpgrader<N> {
         .await
         .map_err(|error| WidgetInstallError::Install(bmc_nix::upgrade::InstallError::Lock(error)))?
         .ok_or(WidgetInstallError::ProfileBusy)?;
+        if asked {
+            refuse_installed(&self.config.profile_dir, package)?;
+        }
         refuse_downgrade(&self.config.profile_dir, package)?;
         refuse_folder_clash(&self.config.profile_dir, package)?;
         refuse_uid_clash(&self.config.profile_dir, package)?;

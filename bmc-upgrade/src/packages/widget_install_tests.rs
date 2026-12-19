@@ -30,7 +30,7 @@ use super::{
 use crate::widget_package::fixtures::{
     ClientGone, encode, maintained_package_tree, package_tree, set, valid_nar, widget_dir,
 };
-use crate::widget_package::{FolderClash, WidgetUpload, fixtures};
+use crate::widget_package::{FolderClash, UploadPreview, WidgetUpload, fixtures};
 use bmc_nix::store::{
     AddToStoreError, RealizeEstimate, StoreCommandError, StoreOperations, StorePathError,
 };
@@ -273,8 +273,33 @@ impl Rig {
         let upload = WidgetUpload {
             announced_bytes: Some(nar.len() as u64),
             nar: Box::pin(std::io::Cursor::new(nar)),
+            confirm: None,
         };
         self.upgrader.install_widget_package(upload).await
+    }
+
+    /// Install `nar` as a widget asks to, answering `allow` and recording what was asked.
+    async fn install_asking(
+        &self,
+        nar: Vec<u8>,
+        allow: bool,
+    ) -> (
+        Result<InstalledWidget, WidgetInstallError>,
+        Vec<UploadPreview>,
+    ) {
+        let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let recorded = std::sync::Arc::clone(&asked);
+        let upload = WidgetUpload {
+            announced_bytes: Some(nar.len() as u64),
+            nar: Box::pin(std::io::Cursor::new(nar)),
+            confirm: Some(Box::new(move |preview| {
+                recorded.lock().expect("BUG: asked poisoned").push(preview);
+                Box::pin(async move { allow })
+            })),
+        };
+        let result = self.upgrader.install_widget_package(upload).await;
+        let asked = asked.lock().expect("BUG: asked poisoned").clone();
+        (result, asked)
     }
 
     fn store_entries(&self) -> Vec<String> {
@@ -335,6 +360,7 @@ async fn an_uploaded_widget_lands_in_the_active_profile() {
         installed,
         InstalledWidget {
             package_name: "widget-example".to_owned(),
+            uid: fixtures::UID.parse().expect("BUG: the fixture uid parses"),
             display_name: "Example".to_owned(),
             version: "1.2.3".to_owned(),
             outcome: WidgetInstallOutcome::Installed,
@@ -832,6 +858,7 @@ async fn an_upload_the_client_abandons_is_not_a_store_fault() {
     let upload = WidgetUpload {
         announced_bytes: Some(nar.len() as u64),
         nar: Box::pin(std::io::Cursor::new(half).chain(ClientGone)),
+        confirm: None,
     };
 
     let error = rig
@@ -876,3 +903,107 @@ fn a_version_spelled_two_ways_is_a_reinstall_not_a_replacement() {
 
 mod entry_bound;
 mod uid_clash;
+
+#[tokio::test]
+async fn an_allowed_upload_installs_what_the_user_was_shown() {
+    let rig = Rig::new();
+
+    let (installed, asked) = rig
+        .install_asking(valid_nar("example", "1.2.3"), true)
+        .await;
+
+    assert_eq!(
+        asked,
+        vec![UploadPreview {
+            package_name: "widget-example".to_owned(),
+            display_name: "Example".to_owned(),
+            version: "1.2.3".to_owned(),
+        }]
+    );
+    assert!(installed.is_ok(), "{installed:?}");
+    assert_eq!(
+        rig.installed_version("widget-example").as_deref(),
+        Some("1.2.3")
+    );
+}
+
+#[tokio::test]
+async fn a_refused_upload_changes_nothing() {
+    let rig = Rig::new();
+
+    let (installed, _) = rig
+        .install_asking(valid_nar("example", "1.2.3"), false)
+        .await;
+
+    assert!(matches!(installed, Err(WidgetInstallError::NotConfirmed)));
+    assert_eq!(rig.installed_version("widget-example"), None);
+    assert!(
+        rig.widget_store_paths().is_empty(),
+        "nothing reaches the store before the user allows it"
+    );
+}
+
+#[tokio::test]
+async fn an_asked_upload_never_replaces_an_installed_widget() {
+    let rig = Rig::new();
+    rig.install(valid_nar("example", "1.2.3"))
+        .await
+        .expect("BUG: first install");
+
+    let (installed, asked) = rig
+        .install_asking(valid_nar("example", "1.3.0"), true)
+        .await;
+
+    assert!(
+        matches!(installed, Err(WidgetInstallError::AlreadyInstalled { .. })),
+        "a replacement would inherit the installed widget's credentials: {installed:?}"
+    );
+    assert!(
+        asked.is_empty(),
+        "a refused upload is never put to the user"
+    );
+    assert_eq!(
+        rig.installed_version("widget-example").as_deref(),
+        Some("1.2.3")
+    );
+}
+
+#[tokio::test]
+async fn an_asked_upload_refuses_a_package_another_writer_installed_while_the_user_answered() {
+    let rig = Rig::new();
+    rig.install(valid_nar("example", "1.2.3"))
+        .await
+        .expect("BUG: the other writer's install");
+    let current = rig.profile_dir.join("current");
+    let point_current_at = |generation: &str| {
+        std::fs::remove_file(&current).expect("BUG: current");
+        std::os::unix::fs::symlink(generation, &current).expect("BUG: current");
+    };
+    point_current_at("1-link");
+    let held = bmc_nix::profile::lock_profile(&rig.profile_dir)
+        .await
+        .expect("BUG: profile lock");
+
+    // Before the other writer's generation is active, the early check passes and the user allows it.
+    let other_writer = async {
+        while !rig.has_staged_tree() {
+            tokio::task::yield_now().await;
+        }
+        point_current_at("2-link");
+        drop(held);
+    };
+    let ((result, asked), ()) = tokio::join!(
+        rig.install_asking(valid_nar("example", "1.3.0"), true),
+        other_writer
+    );
+
+    assert_eq!(asked.len(), 1, "the user was asked before the lock");
+    assert!(
+        matches!(result, Err(WidgetInstallError::AlreadyInstalled { .. })),
+        "{result:?}"
+    );
+    assert_eq!(
+        rig.installed_version("widget-example").as_deref(),
+        Some("1.2.3")
+    );
+}

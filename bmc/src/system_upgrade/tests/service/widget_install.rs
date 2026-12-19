@@ -179,6 +179,7 @@ pub(super) async fn service_with(
 fn installed() -> InstalledWidget {
     InstalledWidget {
         package_name: "widget-flip-clock".to_owned(),
+        uid: uuid::Uuid::nil(),
         display_name: "Flip clock".to_owned(),
         version: "1.2.0".to_owned(),
         outcome: WidgetInstallOutcome::Installed,

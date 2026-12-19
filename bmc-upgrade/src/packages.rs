@@ -223,6 +223,7 @@ pub enum WidgetInstallOutcome {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InstalledWidget {
     pub package_name: String,
+    pub uid: uuid::Uuid,
     pub display_name: String,
     pub version: String,
     pub outcome: WidgetInstallOutcome,
@@ -276,6 +277,10 @@ pub enum WidgetInstallError {
     Store(#[source] StoreCommandError),
     #[error("installing the widget package failed: {0}")]
     Install(#[source] bmc_nix::upgrade::InstallError),
+    #[error("{} is installed; only the web app may replace it", shown(.package_name))]
+    AlreadyInstalled { package_name: String },
+    #[error("the install was not allowed")]
+    NotConfirmed,
     #[error("{0}")]
     Failed(String),
 }
@@ -752,7 +757,9 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
         std::fs::create_dir_all(&self.config.staging_dir).map_err(WidgetInstallError::Staging)?;
         let staging =
             tempfile::tempdir_in(&self.config.staging_dir).map_err(WidgetInstallError::Staging)?;
-        let added = self.add_upload(staging.path(), upload.nar).await;
+        let added = self
+            .add_upload(staging.path(), upload.nar, upload.confirm)
+            .await;
         blocking(move || drop(staging)).await;
         let StagedUpload {
             package,
@@ -813,6 +820,7 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
         info!(package = package_name, version = %package.manifest().version, ?outcome, "widget package installed");
         Ok(InstalledWidget {
             package_name,
+            uid: package.manifest().uid,
             display_name: package.manifest().name.clone(),
             version: package.manifest().version.to_string(),
             outcome,

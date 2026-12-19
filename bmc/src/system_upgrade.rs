@@ -1141,8 +1141,12 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
                 WidgetInstallError::Rejected(_)
                 | WidgetInstallError::Downgrade { .. }
                 | WidgetInstallError::FolderTaken { .. }
-                | WidgetInstallError::UidTaken { .. } => {
+                | WidgetInstallError::UidTaken { .. }
+                | WidgetInstallError::AlreadyInstalled { .. } => {
                     warn!(error = %err, "Widget package refused");
+                }
+                WidgetInstallError::NotConfirmed => {
+                    info!("Widget package install not allowed on the device");
                 }
                 WidgetInstallError::UploadStalled => {
                     warn!(error = %err, "Widget package upload stalled");

@@ -42,7 +42,9 @@ use bmc_upgrade::packages::{
     SavedUpload, SystemPackageChange, WidgetInstallError, WidgetInstallOutcome,
     installable_packages_from,
 };
-use bmc_upgrade::widget_package::{WASM_PROTOCOL_MAJOR, WidgetPackage, WidgetUpload};
+use bmc_upgrade::widget_package::{
+    UploadPreview, WASM_PROTOCOL_MAJOR, WidgetPackage, WidgetUpload,
+};
 use bmc_widget_manifest::Manifest;
 use tokio::sync::Notify;
 
@@ -706,6 +708,22 @@ impl PackageBackend for MockPackageBackend {
             .await?
             .unpack()
             .await?;
+        if let Some(confirm) = upload.confirm {
+            let checked = unpacked.clone();
+            let package = blocking(move || {
+                WidgetPackage::from_dir(&checked, WASM_PROTOCOL_MAJOR)
+                    .map_err(bmc_upgrade::packages::package_error)
+            })
+            .await?;
+            if uploads.join(package.relative_dir()).exists() {
+                return Err(WidgetInstallError::AlreadyInstalled {
+                    package_name: package.package_name(),
+                });
+            }
+            if !confirm(UploadPreview::of(&package)).await {
+                return Err(WidgetInstallError::NotConfirmed);
+            }
+        }
         tokio::time::sleep(self.pacing.progress_step()).await;
         let installed_roots: Vec<_> = self
             .staging_path
@@ -721,6 +739,7 @@ impl PackageBackend for MockPackageBackend {
         .await?;
         Ok(InstalledWidget {
             package_name: package.package_name(),
+            uid: package.manifest().uid,
             display_name: package.manifest().name.clone(),
             version: package.manifest().version.to_string(),
             outcome,

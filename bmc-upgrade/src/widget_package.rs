@@ -204,12 +204,43 @@ pub type ArchiveStream = std::pin::Pin<Box<dyn tokio::io::AsyncRead + Send>>;
 pub struct WidgetUpload {
     pub nar: ArchiveStream,
     pub announced_bytes: Option<u64>,
+    /// Set for an install nobody chose in the web app.
+    /// Such an install never replaces an installed package,
+    /// which would inherit its tiles and the credentials bound to them,
+    /// and runs only once this allows the checked package.
+    pub confirm: Option<ConfirmUpload>,
 }
+
+/// The checked package an install asks about.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UploadPreview {
+    pub package_name: String,
+    pub display_name: String,
+    pub version: String,
+}
+
+impl UploadPreview {
+    #[must_use]
+    pub fn of(package: &WidgetPackage) -> Self {
+        Self {
+            package_name: package.package_name(),
+            display_name: package.manifest().name.clone(),
+            version: package.manifest().version.to_string(),
+        }
+    }
+}
+
+/// Whether to install the previewed package; `false` installs nothing.
+pub type ConfirmUpload = Box<
+    dyn FnOnce(UploadPreview) -> std::pin::Pin<Box<dyn std::future::Future<Output = bool> + Send>>
+        + Send,
+>;
 
 impl std::fmt::Debug for WidgetUpload {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("WidgetUpload")
             .field("announced_bytes", &self.announced_bytes)
+            .field("confirm", &self.confirm.is_some())
             .finish_non_exhaustive()
     }
 }
@@ -220,6 +251,7 @@ impl WidgetUpload {
         Self {
             nar,
             announced_bytes: None,
+            confirm: None,
         }
     }
 }
