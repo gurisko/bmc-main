@@ -22,7 +22,8 @@
 
 use bmc_upgrade::firmware::FirmwareIndex;
 use bmc_widget_protocol::{InstallableWidgetEntry, WidgetInstallStatus};
-use std::sync::Arc;
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex as StdMutex};
 
 use tokio::sync::mpsc;
 use tracing::{info, warn};
@@ -35,7 +36,8 @@ use crate::system_upgrade::{CatalogueChangeError, SystemUpgradeError, SystemUpgr
 use crate::web::SceneManagementService;
 
 pub(crate) trait WidgetStore: Send + Sync {
-    /// Answers with one `WidgetReply::InstallableWidgets`.
+    /// Answers with one `WidgetReply::InstallableWidgets`,
+    /// which may also answer the instance's other lists asked meanwhile.
     fn list(&self, instance_id: InstanceId);
 
     /// Answers with `WidgetReply::WidgetInstallStatus` replies under `request_id`.
@@ -47,6 +49,7 @@ pub(crate) struct UpgradeWidgetStore<T: FirmwareIndex, U: BmcManager> {
     scenes: SceneManagementService,
     confirm: Arc<InstallConfirm>,
     reply_tx: mpsc::UnboundedSender<WidgetReply>,
+    running: Errands,
 }
 
 impl<T: FirmwareIndex, U: BmcManager> UpgradeWidgetStore<T, U> {
@@ -61,15 +64,20 @@ impl<T: FirmwareIndex, U: BmcManager> UpgradeWidgetStore<T, U> {
             scenes,
             confirm: Arc::new(confirm),
             reply_tx,
+            running: Errands::default(),
         }
     }
 }
 
 impl<T: FirmwareIndex, U: BmcManager> WidgetStore for UpgradeWidgetStore<T, U> {
     fn list(&self, instance_id: InstanceId) {
+        let Some(running) = self.running.start(&instance_id, Errand::List) else {
+            return;
+        };
         let service = self.service.clone();
         let reply_tx = self.reply_tx.clone();
         tokio::spawn(async move {
+            let _running = running;
             let widgets = match service.list_catalogue_widgets().await {
                 Ok(widgets) => widgets
                     .into_iter()
@@ -91,11 +99,15 @@ impl<T: FirmwareIndex, U: BmcManager> WidgetStore for UpgradeWidgetStore<T, U> {
     }
 
     fn install(&self, instance_id: InstanceId, request_id: u32, package: String) {
+        let Some(running) = self.running.start(&instance_id, Errand::Install) else {
+            return reporter(&self.reply_tx, &instance_id, request_id)(WidgetInstallStatus::Busy);
+        };
         let service = self.service.clone();
         let scenes = self.scenes.clone();
         let confirm = Arc::clone(&self.confirm);
         let reply_tx = self.reply_tx.clone();
         tokio::spawn(async move {
+            let _running = running;
             let report = reporter(&reply_tx, &instance_id, request_id);
             info!(widget = %instance_id, package, "widget asked to install a package");
             let requester = scenes.requester(&instance_id).await;
@@ -122,6 +134,47 @@ impl<T: FirmwareIndex, U: BmcManager> WidgetStore for UpgradeWidgetStore<T, U> {
             }
             report(status);
         });
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum Errand {
+    List,
+    Install,
+}
+
+/// The errands each widget instance has running, one of each kind at most,
+/// so a widget calling in a loop cannot pile up catalogue reads.
+#[derive(Debug, Default)]
+struct Errands(Arc<StdMutex<HashSet<(InstanceId, Errand)>>>);
+
+impl Errands {
+    /// Holds `errand` for `instance_id` until the returned guard drops,
+    /// or `None` while the same errand already runs.
+    fn start(&self, instance_id: &InstanceId, errand: Errand) -> Option<RunningErrand> {
+        let key = (instance_id.clone(), errand);
+        self.0
+            .lock()
+            .expect("BUG: running errands lock poisoned")
+            .insert(key.clone())
+            .then(|| RunningErrand {
+                errands: Arc::clone(&self.0),
+                key,
+            })
+    }
+}
+
+struct RunningErrand {
+    errands: Arc<StdMutex<HashSet<(InstanceId, Errand)>>>,
+    key: (InstanceId, Errand),
+}
+
+impl Drop for RunningErrand {
+    fn drop(&mut self) {
+        self.errands
+            .lock()
+            .expect("BUG: running errands lock poisoned")
+            .remove(&self.key);
     }
 }
 
@@ -333,6 +386,39 @@ mod tests {
             uid: uuid::Uuid::from_u128(uid),
             name: "App".to_owned(),
         }
+    }
+
+    #[test]
+    fn a_repeated_errand_waits_for_the_running_one() {
+        let errands = Errands::default();
+        let instance = "app-store-1".to_owned();
+        let _running = errands.start(&instance, Errand::Install);
+
+        assert!(errands.start(&instance, Errand::Install).is_none());
+    }
+
+    #[test]
+    fn a_finished_errand_lets_the_next_one_run() {
+        let errands = Errands::default();
+        let instance = "app-store-1".to_owned();
+        drop(errands.start(&instance, Errand::Install));
+
+        assert!(errands.start(&instance, Errand::Install).is_some());
+    }
+
+    #[test]
+    fn a_running_errand_holds_back_no_other_errand_or_instance() {
+        let errands = Errands::default();
+        let _running = errands.start(&"app-store-1".to_owned(), Errand::Install);
+
+        assert!(
+            errands
+                .start(&"app-store-1".to_owned(), Errand::List)
+                .is_some()
+                && errands
+                    .start(&"app-store-2".to_owned(), Errand::Install)
+                    .is_some()
+        );
     }
 
     #[tokio::test]
