@@ -26,7 +26,7 @@ use tokio::sync::oneshot;
 
 use super::Rig;
 use super::uid_clash::{OTHER_UID, widget_with_uid};
-use crate::packages::WidgetInstallError;
+use crate::packages::{SavedUpload, WidgetInstallError};
 use crate::widget_package::ConfirmUpload;
 use crate::widget_package::fixtures::{encode, package_tree, valid_nar};
 
@@ -104,4 +104,46 @@ async fn an_install_while_the_user_answers_leaves_the_asked_upload_staged() {
         installed.is_ok(),
         "the other install's sweep must spare a staged upload: {installed:?}"
     );
+}
+
+/// Free bytes enough for `nar` alone: announced, then unpacked,
+/// each landing once in staging and once in the store.
+async fn room_for(nar: &[u8]) -> u64 {
+    let dir = tempfile::tempdir().expect("BUG: tempdir");
+    let saved = SavedUpload::save(dir.path(), Box::pin(std::io::Cursor::new(nar.to_vec())))
+        .await
+        .expect("BUG: the fixture saves");
+    let largest = saved.unpacked_bytes().max(nar.len() as u64);
+    bmc_nix::store::required_with_headroom(largest.saturating_mul(2))
+}
+
+#[tokio::test]
+async fn an_upload_while_another_waits_for_the_user_cannot_spend_its_space() {
+    let asked_nar = valid_nar("example", "1.2.3");
+    let other_nar = encode(&package_tree(
+        "clock",
+        widget_with_uid("clock", "1.0.0", OTHER_UID),
+    ));
+    let room = room_for(&asked_nar).await.max(room_for(&other_nar).await);
+    let rig = Rig::with_free_bytes(room);
+    let (confirm, asked, answer) = parked();
+    let other_writer = async {
+        asked.await.expect("BUG: the upload is put to the user");
+        let other = rig.install(other_nar).await;
+        answer.send(Ok(())).expect("BUG: the install waits");
+        other
+    };
+
+    let (installed, other) = tokio::join!(rig.install_with(asked_nar, Some(confirm)), other_writer);
+
+    assert!(
+        matches!(
+            other,
+            Err(WidgetInstallError::Install(
+                bmc_nix::upgrade::InstallError::NotEnoughSpace { .. }
+            ))
+        ),
+        "room for one install must not stage two: {other:?}"
+    );
+    assert!(installed.is_ok(), "{installed:?}");
 }

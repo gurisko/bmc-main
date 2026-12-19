@@ -137,10 +137,11 @@ impl<N: bmc_nix::store::StoreOperations> PackageUpgrader<N> {
         staging: &Path,
         nar: ArchiveStream,
         confirm: Option<ConfirmUpload>,
+        space: &mut SpaceClaim,
     ) -> Result<StagedUpload, WidgetInstallError> {
         let saved = SavedUpload::save(staging, nar).await?;
         // The tree lands once in staging and once more in the store.
-        self.refuse_unless_free(saved.unpacked_bytes().saturating_mul(2))?;
+        self.claim_space(space, saved.unpacked_bytes().saturating_mul(2))?;
         let unpacked = saved.unpack().await?;
         let checked = unpacked.clone();
         let package = blocking(move || WidgetPackage::from_dir(&checked, WASM_PROTOCOL_MAJOR))
@@ -207,20 +208,36 @@ impl<N: bmc_nix::store::StoreOperations> PackageUpgrader<N> {
     /// Refuse an upload the filesystem cannot hold before any of it is staged:
     /// the archive lands once unpacked in staging and once more in the store,
     /// and an unannounced size is taken to be the cap.
+    /// The space is claimed until the install ends,
+    /// so installs that overlap cannot each count the same free bytes.
     pub(super) fn refuse_unless_it_fits(
         &self,
         announced_bytes: Option<u64>,
-    ) -> Result<(), WidgetInstallError> {
+    ) -> Result<SpaceClaim, WidgetInstallError> {
         let announced = announced_bytes.unwrap_or(MAX_ARCHIVE_BYTES);
-        self.refuse_unless_free(announced.saturating_mul(2))
+        let mut space = SpaceClaim {
+            claims: Arc::clone(&self.space_claims),
+            bytes: 0,
+        };
+        self.claim_space(&mut space, announced.saturating_mul(2))?;
+        Ok(space)
     }
 
-    fn refuse_unless_free(&self, unpacked_bytes: u64) -> Result<(), WidgetInstallError> {
+    /// Resize `space` to `unpacked_bytes`, refused unless the filesystem holds it
+    /// beside what the other running installs claimed.
+    fn claim_space(
+        &self,
+        space: &mut SpaceClaim,
+        unpacked_bytes: u64,
+    ) -> Result<(), WidgetInstallError> {
         let required_bytes = required_with_headroom(unpacked_bytes);
+        let mut claimed = space.claims.lock().expect("BUG: space claims poisoned");
+        let others = claimed.saturating_sub(space.bytes);
         let free_bytes = self
             .nix
             .store_free_bytes(&self.config.profile_dir)
-            .map_err(WidgetInstallError::Staging)?;
+            .map_err(WidgetInstallError::Staging)?
+            .saturating_sub(others);
         if free_bytes < required_bytes {
             return Err(WidgetInstallError::Install(
                 bmc_nix::upgrade::InstallError::NotEnoughSpace {
@@ -230,7 +247,23 @@ impl<N: bmc_nix::store::StoreOperations> PackageUpgrader<N> {
                 },
             ));
         }
+        *claimed = others.saturating_add(unpacked_bytes);
+        space.bytes = unpacked_bytes;
         Ok(())
+    }
+}
+
+/// Bytes an install may still write to the filesystem, held until it drops.
+#[derive(Debug)]
+pub(super) struct SpaceClaim {
+    claims: Arc<StdMutex<u64>>,
+    bytes: u64,
+}
+
+impl Drop for SpaceClaim {
+    fn drop(&mut self) {
+        let mut claimed = self.claims.lock().expect("BUG: space claims poisoned");
+        *claimed = claimed.saturating_sub(self.bytes);
     }
 }
 

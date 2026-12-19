@@ -385,6 +385,8 @@ pub struct PackageUpgrader<N = bmc_nix::store::Nix> {
     nix: N,
     profile_lock_timeout: Duration,
     staging: widget_install::StagingArea,
+    /// What running widget installs may still write, summed.
+    space_claims: Arc<std::sync::Mutex<u64>>,
 }
 
 impl PackageUpgrader {
@@ -402,6 +404,7 @@ impl<N> PackageUpgrader<N> {
             .expect("BUG: client builder failed");
         Self {
             staging: widget_install::StagingArea::new(config.staging_dir.clone()),
+            space_claims: Arc::default(),
             config,
             client,
             nix,
@@ -750,14 +753,14 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
             .sweep()
             .await
             .map_err(WidgetInstallError::Staging)?;
-        self.refuse_unless_it_fits(upload.announced_bytes)?;
+        let mut space = self.refuse_unless_it_fits(upload.announced_bytes)?;
         let staging = self
             .staging
             .claim()
             .await
             .map_err(WidgetInstallError::Staging)?;
         let added = self
-            .add_upload(staging.path(), upload.nar, upload.confirm)
+            .add_upload(staging.path(), upload.nar, upload.confirm, &mut space)
             .await;
         blocking(move || drop(staging)).await;
         let StagedUpload {
