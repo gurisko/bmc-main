@@ -139,6 +139,22 @@ async fn an_install_fetches_only_the_package_it_names() {
 }
 
 #[tokio::test]
+async fn an_install_of_an_installed_package_leaves_it_at_its_build() {
+    let dir = tempfile::tempdir().expect("BUG: tempdir");
+    let store = RecordingStore::default();
+    let upgrader =
+        PackageUpgrader::with_store(feed_with_a_rebuilt_core(dir.path()).await, store.clone());
+
+    let result = upgrader.install_packages(None, &["core".to_owned()]).await;
+
+    assert!(result.is_ok(), "got {result:?}");
+    assert!(
+        store.realized().is_empty(),
+        "core is installed, so the feed's rebuild must not be fetched"
+    );
+}
+
+#[tokio::test]
 async fn an_install_of_a_package_the_feed_lacks_fails_to_resolve() {
     let dir = tempfile::tempdir().expect("BUG: tempdir");
     let store = RecordingStore::default();

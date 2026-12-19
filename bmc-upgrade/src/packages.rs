@@ -400,23 +400,35 @@ impl<N> PackageUpgrader<N> {
         }
     }
 
-    /// Fetch merged indexes and the current manifest, falling back to the latest manifest.
-    /// Scope feeds to the explicit target firmware when supplied,
-    /// otherwise read the running firmware only if an enabled feed needs it.
-    /// Direct index servers need no firmware scope or local version file.
-    /// Adds `add`, leaving every installed package as it is.
-    /// Passing no merged index is what keeps them: with one, every installed
-    /// package would move to the index's build too.
+    /// Adds whichever of `add` the profile lacks, leaving installed packages as they are.
+    /// The profile is read under the change's own lock,
+    /// so a package another writer installed meanwhile is skipped, not replaced.
+    /// Passing no merged index is what keeps the rest:
+    /// with one, every installed package would move to the index's build too.
     async fn add_packages(&self, add: &[bmc_nix::types::ResolvedPackage]) -> Result<(), ApplyError>
     where
         N: bmc_nix::store::StoreOperations,
     {
-        bmc_nix::upgrade::apply_profile_change(
+        let lock = bmc_nix::profile::lock_profile(&self.config.profile_dir)
+            .await
+            .map_err(|error| ApplyError::Install(bmc_nix::upgrade::InstallError::Lock(error)))?;
+        let installed = bmc_nix::manifest::read_base_manifest(&self.config.profile_dir)
+            .map_err(|error| ApplyError::Install(error.into()))?;
+        let missing: Vec<_> = add
+            .iter()
+            .filter(|package| !installed.packages.contains_key(&package.name))
+            .cloned()
+            .collect();
+        if missing.is_empty() {
+            return Ok(());
+        }
+        bmc_nix::upgrade::apply_locked_profile_change(
+            &lock,
             &self.nix,
             &self.config.profile_dir,
+            Some(installed),
             None,
-            None,
-            add,
+            &missing,
             bmc_nix::manifest::DowngradePolicy::KeepInstalled,
             &[],
             bmc_nix::upgrade::ActivationMode::Activate,
@@ -430,6 +442,10 @@ impl<N> PackageUpgrader<N> {
         .map_err(ApplyError::Install)
     }
 
+    /// Fetch merged indexes and the current manifest, falling back to the latest manifest.
+    /// Scope feeds to the explicit target firmware when supplied,
+    /// otherwise read the running firmware only if an enabled feed needs it.
+    /// Direct index servers need no firmware scope or local version file.
     async fn fetch_index_and_manifest(
         &self,
         firmware: Option<&str>,
