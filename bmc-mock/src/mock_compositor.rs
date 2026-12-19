@@ -28,9 +28,9 @@ use std::path::PathBuf;
 use bmc::compositor::{
     ActiveScene, AlarmCommand, AlarmManagementCommand, Compositor, CompositorError,
     CompositorEvent, CompositorReceipt, CredentialSecrets, CredentialUpdateReceipt,
-    DeviceInfoCommand, HardwareCapabilities, InstanceId, SceneCycling, SceneLayout, SettingUpdate,
-    SettingsCommand, UpgradeRunSnapshot, WidgetAction, WidgetConnectionMode, WidgetInstanceKey,
-    WidgetRegistration, WidgetReply, WifiSetupCommand,
+    DeviceInfoCommand, HardwareCapabilities, InstallConfirmAnswer, InstanceId, SceneCycling,
+    SceneLayout, SettingUpdate, SettingsCommand, UpgradeRunSnapshot, WidgetAction,
+    WidgetConnectionMode, WidgetInstanceKey, WidgetRegistration, WidgetReply, WifiSetupCommand,
 };
 use bmc_platform::{HardwareProfile, Product};
 use tokio::sync::{broadcast, mpsc, watch};
@@ -103,6 +103,7 @@ pub struct MockCompositor {
     settings_rx: std::sync::Mutex<Option<mpsc::UnboundedReceiver<SettingsCommand>>>,
     alarm_rx: std::sync::Mutex<Option<mpsc::UnboundedReceiver<AlarmCommand>>>,
     alarm_management_rx: std::sync::Mutex<Option<mpsc::UnboundedReceiver<AlarmManagementCommand>>>,
+    install_confirm_rx: std::sync::Mutex<Option<mpsc::UnboundedReceiver<InstallConfirmAnswer>>>,
     wifi_setup_rx: std::sync::Mutex<Option<mpsc::UnboundedReceiver<WifiSetupCommand>>>,
     device_info_rx: std::sync::Mutex<Option<mpsc::UnboundedReceiver<DeviceInfoCommand>>>,
     event_tx: broadcast::Sender<CompositorEvent>,
@@ -122,6 +123,7 @@ impl MockCompositor {
         let (_settings_tx, settings_rx) = mpsc::unbounded_channel();
         let (_alarm_tx, alarm_rx) = mpsc::unbounded_channel();
         let (_alarm_management_tx, alarm_management_rx) = mpsc::unbounded_channel();
+        let (_install_confirm_tx, install_confirm_rx) = mpsc::unbounded_channel();
         let (_wifi_setup_tx, wifi_setup_rx) = mpsc::unbounded_channel();
         let (_device_info_tx, device_info_rx) = mpsc::unbounded_channel();
         let (event_tx, _) = broadcast::channel(64);
@@ -138,6 +140,7 @@ impl MockCompositor {
             settings_rx: std::sync::Mutex::new(Some(settings_rx)),
             alarm_rx: std::sync::Mutex::new(Some(alarm_rx)),
             alarm_management_rx: std::sync::Mutex::new(Some(alarm_management_rx)),
+            install_confirm_rx: std::sync::Mutex::new(Some(install_confirm_rx)),
             wifi_setup_rx: std::sync::Mutex::new(Some(wifi_setup_rx)),
             device_info_rx: std::sync::Mutex::new(Some(device_info_rx)),
             event_tx,
@@ -392,6 +395,14 @@ impl Compositor for MockCompositor {
             .expect("BUG: settings_rx lock poisoned")
             .take()
             .expect("BUG: settings_receiver already taken")
+    }
+
+    fn install_confirm_receiver(&self) -> mpsc::UnboundedReceiver<InstallConfirmAnswer> {
+        self.install_confirm_rx
+            .lock()
+            .expect("BUG: install_confirm_rx lock poisoned")
+            .take()
+            .expect("BUG: install_confirm_receiver already taken")
     }
 
     fn alarm_receiver(&self) -> mpsc::UnboundedReceiver<AlarmCommand> {
