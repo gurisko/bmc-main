@@ -102,15 +102,19 @@ impl DialogSize {
     }
 
     /// The size a dialog with a control under its text takes:
-    /// a viewport too short for Regular with [`CONTROL_ROOM`] more takes Fill.
-    /// Compact's margin and padding still leave too little height there
+    /// a rectangle shorter than Regular's least height with [`CONTROL_ROOM`] more takes Fill,
+    /// as neither Regular's nor Compact's margin and padding leave room there
     /// for three lines of text over a two-line label.
     #[must_use]
     pub fn with_control(viewport: Viewport) -> Self {
         let (_, min_height) = REGULAR_MIN_VIEWPORT;
-        match Self::from_viewport(viewport) {
-            Self::Regular if viewport.height < min_height + CONTROL_ROOM => Self::Fill,
-            size @ (Self::Regular | Self::Compact | Self::Fill) => size,
+        match (Self::from_viewport(viewport), viewport.shape) {
+            (Self::Regular | Self::Compact, ViewportShape::Rectangular)
+                if viewport.height < min_height + CONTROL_ROOM =>
+            {
+                Self::Fill
+            }
+            (size, ViewportShape::Rectangular | ViewportShape::Round) => size,
         }
     }
 

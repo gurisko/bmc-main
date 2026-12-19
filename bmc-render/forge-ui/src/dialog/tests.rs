@@ -374,6 +374,21 @@ fn a_text_and_control_dialog_sizes_its_panel_as_text_does() {
 
 #[test]
 fn a_viewport_too_short_for_a_control_fills() {
-    let sizes = [DECK, rectangle(480.0, 320.0)].map(DialogSize::with_control);
-    assert_eq!(sizes, [DialogSize::Regular, DialogSize::Fill]);
+    let deck_medium = rectangle(638.0, 238.0);
+    let sizes = [DECK, rectangle(480.0, 320.0), deck_medium].map(DialogSize::with_control);
+    assert_eq!(
+        sizes,
+        [DialogSize::Regular, DialogSize::Fill, DialogSize::Fill]
+    );
+}
+
+#[test]
+fn a_tall_enough_compact_viewport_keeps_compact_for_a_control() {
+    let round = Viewport {
+        width: 480.0,
+        height: 480.0,
+        shape: ViewportShape::Round,
+    };
+    let sizes = [rectangle(420.0, 480.0), round].map(DialogSize::with_control);
+    assert_eq!(sizes, [DialogSize::Compact, DialogSize::Compact]);
 }

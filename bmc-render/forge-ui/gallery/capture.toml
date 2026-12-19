@@ -157,6 +157,14 @@ frames = 4
 Layout = "medium-and-small"
 
 [[shot]]
+name = "dialog-control"
+scene = "bmc_gallery::dialog::Dialog"
+frames = 4
+
+[shot.knobs]
+Layout = "control"
+
+[[shot]]
 name = "dialog-form-save-disabled"
 scene = "bmc_gallery::dialog::Dialog"
 frames = 4
