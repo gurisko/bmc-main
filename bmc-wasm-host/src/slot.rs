@@ -73,6 +73,10 @@ use crate::render_target::{EglRenderTarget, RenderTarget, RenderTargetFactory};
 /// `wants_next_frame() == true` every iteration at ~120 fps.
 pub const MIN_INTER_FRAME: std::time::Duration = std::time::Duration::from_millis(8);
 
+/// Store requests a widget may have waiting between flushes: one list and one install,
+/// all the store runs for a widget at once. A widget asking for more is refused at once.
+const STORE_REQUESTS_QUEUED: usize = 2;
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum RenderGate {
     #[default]
@@ -397,7 +401,8 @@ impl WidgetSlot {
         let cache_dir = PathBuf::from(WIDGET_CACHE_DIR).join(&token);
         // What orphans a temp is a crash, and a crash ends in this restart.
         bmc_wasm_runtime::reclaim_orphaned_temps(&cache_dir);
-        let ((led_tx, led_rx), (store_tx, store_rx)) = (mpsc::channel(), mpsc::channel());
+        let ((led_tx, led_rx), (store_tx, store_rx)) =
+            (mpsc::channel(), mpsc::sync_channel(STORE_REQUESTS_QUEUED));
         let (mut runtime, module_lease) = instantiate_cached_runtime(
             module_load.lease,
             initial.width,

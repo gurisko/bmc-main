@@ -47,13 +47,19 @@ fn store_probe_wat() -> String {
       (func (export "install") (result i32)
         i32.const 0
         i32.const 14
+        call $install)
+
+      (func (export "install_overlong") (result i32)
+        i32.const 0
+        i32.const {overlong}
         call $install))
     "#,
         protocol = bmc_wasm_protocol::version_pack(WasmWidgetRuntime::host_protocol_version()),
+        overlong = bmc_wasm_runtime::MAX_STORE_PACKAGE_NAME_BYTES + 1,
     )
 }
 
-fn runtime(store_request_sender: Option<mpsc::Sender<StoreRequest>>) -> WasmWidgetRuntime {
+fn runtime(store_request_sender: Option<mpsc::SyncSender<StoreRequest>>) -> WasmWidgetRuntime {
     let wasm = wat::parse_str(store_probe_wat()).expect("BUG: probe WAT must parse");
     WasmWidgetRuntime::new(
         &wasm,
@@ -77,7 +83,7 @@ fn runtime(store_request_sender: Option<mpsc::Sender<StoreRequest>>) -> WasmWidg
 
 #[test]
 fn each_install_gets_an_id_of_its_own() {
-    let (tx, rx) = mpsc::channel();
+    let (tx, rx) = mpsc::sync_channel(8);
     let mut runtime = runtime(Some(tx));
 
     let ids = [
@@ -103,7 +109,7 @@ fn each_install_gets_an_id_of_its_own() {
 
 #[test]
 fn a_list_request_reaches_the_host() {
-    let (tx, rx) = mpsc::channel();
+    let (tx, rx) = mpsc::sync_channel(8);
     let mut runtime = runtime(Some(tx));
 
     assert_eq!(runtime.call_export_i32("list"), Some(1));
@@ -121,4 +127,27 @@ fn a_host_without_a_store_refuses_every_request() {
         [Some(0); 2],
         "0 tells the guest no answer will come"
     );
+}
+
+#[test]
+fn a_request_the_full_queue_cannot_take_is_refused() {
+    let (tx, rx) = mpsc::sync_channel(1);
+    let mut runtime = runtime(Some(tx));
+
+    let ids = [
+        runtime.call_export_i32("install"),
+        runtime.call_export_i32("install"),
+    ];
+
+    assert_eq!(ids, [Some(1), Some(0)], "the second finds the queue full");
+    assert_eq!(rx.try_iter().count(), 1);
+}
+
+#[test]
+fn an_install_naming_an_overlong_package_is_refused() {
+    let (tx, rx) = mpsc::sync_channel(8);
+    let mut runtime = runtime(Some(tx));
+
+    assert_eq!(runtime.call_export_i32("install_overlong"), Some(0));
+    assert_eq!(rx.try_iter().count(), 0, "nothing is queued");
 }

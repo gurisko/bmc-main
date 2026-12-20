@@ -328,8 +328,9 @@ pub struct RuntimeConfig {
     /// into a `LedRequest` published through this channel. `None` = LED
     /// control unavailable.
     pub led_request_sender: Option<std::sync::mpsc::Sender<crate::led_request::LedRequest>>,
-    /// Sender for the widget's catalogue requests. `None` = no store.
-    pub store_request_sender: Option<std::sync::mpsc::Sender<crate::store_request::StoreRequest>>,
+    /// Bounded sender for the widget's catalogue requests. `None` = no store.
+    pub store_request_sender:
+        Option<std::sync::mpsc::SyncSender<crate::store_request::StoreRequest>>,
     /// Frame poll cadence (ms) capping the effective host wake while host-side
     /// animations are active, so a widget's `request_frame_after(longer)`
     /// (e.g. a 1Hz clock tick) does not starve cached-tree animation replays.

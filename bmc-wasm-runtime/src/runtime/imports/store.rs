@@ -27,7 +27,7 @@ use anyhow::Result;
 use wasmi::{Caller, Linker};
 
 use crate::host_api::HostState;
-use crate::store_request::StoreRequest;
+use crate::store_request::{MAX_STORE_PACKAGE_NAME_BYTES, StoreRequest};
 
 use super::super::memory::read_string;
 use super::guards::forbid_unload;
@@ -50,6 +50,9 @@ pub(super) fn register(linker: &mut Linker<HostState>) -> Result<()> {
 /// Asks to install the package under a fresh id: the id, or 0 when refused.
 fn install(mut caller: Caller<'_, HostState>, package_ptr: u32, package_len: u32) -> u32 {
     if !forbid_unload(&mut caller, "host_store_install") {
+        return 0;
+    }
+    if package_len > MAX_STORE_PACKAGE_NAME_BYTES {
         return 0;
     }
     let Some(package) = read_string(&caller, package_ptr, package_len) else {
@@ -76,10 +79,10 @@ fn next_request_id(state: &mut HostState) -> u32 {
     request_id
 }
 
-/// Whether the host has a store to take the request.
+/// Whether the host has a store with room to take the request.
 fn send(state: &HostState, request: StoreRequest) -> bool {
     state
         .store_request_sender
         .as_ref()
-        .is_some_and(|tx| tx.send(request).is_ok())
+        .is_some_and(|tx| tx.try_send(request).is_ok())
 }

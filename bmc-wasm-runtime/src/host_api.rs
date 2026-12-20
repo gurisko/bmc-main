@@ -1411,8 +1411,9 @@ pub(crate) struct HostState {
     /// is unavailable.
     pub led_request_sender: Option<mpsc::Sender<crate::led_request::LedRequest>>,
 
-    /// Sender for the widget's catalogue requests. `None` when the host has no store.
-    pub store_request_sender: Option<mpsc::Sender<crate::store_request::StoreRequest>>,
+    /// Sender for the widget's catalogue requests, bounded so a widget cannot queue without limit.
+    /// `None` when the host has no store.
+    pub store_request_sender: Option<mpsc::SyncSender<crate::store_request::StoreRequest>>,
 
     /// The id the next install request returns; 0 means refused.
     pub store_request_next: u32,

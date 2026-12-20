@@ -153,7 +153,7 @@ pub use runtime::{
 };
 #[cfg(any(test, feature = "hermetic-host"))]
 pub use runtime::{GuestLogSink, GuestPanic, TestExportError};
-pub use store_request::StoreRequest;
+pub use store_request::{MAX_STORE_PACKAGE_NAME_BYTES, StoreRequest};
 pub use system::{NextAlarm, SystemSettings, SystemSnapshot};
 
 /// Errors produced by [`parse_params_json`] when an entry violates the wire-format contract.
