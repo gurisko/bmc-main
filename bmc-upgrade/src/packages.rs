@@ -194,6 +194,8 @@ pub enum ApplyError {
     Resolve(#[source] PackageProbeError),
     #[error("installing packages failed")]
     Install(#[source] bmc_nix::upgrade::InstallError),
+    #[error("another package change kept the profile locked")]
+    ProfileBusy,
     #[error("{0}")]
     Failed(String),
 }
@@ -409,9 +411,13 @@ impl<N> PackageUpgrader<N> {
     where
         N: bmc_nix::store::StoreOperations,
     {
-        let lock = bmc_nix::profile::lock_profile(&self.config.profile_dir)
-            .await
-            .map_err(|error| ApplyError::Install(bmc_nix::upgrade::InstallError::Lock(error)))?;
+        let lock = bmc_nix::profile::lock_profile_with_timeout(
+            &self.config.profile_dir,
+            self.profile_lock_timeout,
+        )
+        .await
+        .map_err(|error| ApplyError::Install(bmc_nix::upgrade::InstallError::Lock(error)))?
+        .ok_or(ApplyError::ProfileBusy)?;
         let installed = bmc_nix::manifest::read_base_manifest(&self.config.profile_dir)
             .map_err(|error| ApplyError::Install(error.into()))?;
         let missing: Vec<_> = add

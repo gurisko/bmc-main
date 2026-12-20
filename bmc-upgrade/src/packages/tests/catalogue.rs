@@ -199,3 +199,28 @@ async fn the_catalogue_marks_what_the_profile_holds() {
         ]
     );
 }
+
+#[tokio::test]
+async fn an_install_gives_up_on_a_profile_another_writer_keeps_locked() {
+    let dir = tempfile::tempdir().expect("BUG: tempdir");
+    let store = RecordingStore::default();
+    let mut upgrader =
+        PackageUpgrader::with_store(feed_with_a_rebuilt_core(dir.path()).await, store.clone());
+    upgrader.profile_lock_timeout = Duration::from_millis(50);
+    let _held = bmc_nix::profile::lock_profile(&upgrader.config.profile_dir)
+        .await
+        .expect("BUG: profile lock");
+
+    let result = upgrader
+        .install_packages(None, &["widget-weather".to_owned()])
+        .await;
+
+    assert!(
+        matches!(result, Err(ApplyError::ProfileBusy)),
+        "got {result:?}"
+    );
+    assert!(
+        store.realized().is_empty(),
+        "nothing is fetched before the profile is locked"
+    );
+}
