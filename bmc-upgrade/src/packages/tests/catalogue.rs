@@ -399,6 +399,34 @@ async fn a_failed_removal_is_not_recorded_as_removed_by_the_user() {
 }
 
 #[tokio::test]
+async fn a_removal_gives_up_on_a_profile_another_writer_keeps_locked() {
+    let dir = tempfile::tempdir().expect("BUG: tempdir");
+    write_mixed_profile(dir.path());
+    let store = RecordingStore::default();
+    let mut upgrader = PackageUpgrader::with_store(
+        test_nix_config(dir.path(), &dir.path().join("servers.json")),
+        store.clone(),
+    );
+    upgrader.profile_lock_timeout = Duration::from_millis(50);
+    let _held = bmc_nix::profile::lock_profile(&upgrader.config.profile_dir)
+        .await
+        .expect("BUG: profile lock");
+
+    let result = upgrader
+        .remove_packages(&["widget-weather".to_owned()])
+        .await;
+
+    assert!(
+        matches!(result, Err(ApplyError::ProfileBusy)),
+        "got {result:?}"
+    );
+    assert!(
+        store.realized().is_empty(),
+        "nothing is realized before the profile is locked"
+    );
+}
+
+#[tokio::test]
 async fn asking_for_a_removed_package_clears_its_record() {
     let dir = tempfile::tempdir().expect("BUG: tempdir");
     let config = feed_with_a_rebuilt_core(dir.path()).await;

@@ -768,9 +768,13 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
     }
 
     async fn remove_packages(&self, remove: &[String]) -> Result<(), ApplyError> {
-        let lock = bmc_nix::profile::lock_profile(&self.config.profile_dir)
-            .await
-            .map_err(|error| ApplyError::Install(bmc_nix::upgrade::InstallError::Lock(error)))?;
+        let lock = bmc_nix::profile::lock_profile_with_timeout(
+            &self.config.profile_dir,
+            self.profile_lock_timeout,
+        )
+        .await
+        .map_err(|error| ApplyError::Install(bmc_nix::upgrade::InstallError::Lock(error)))?
+        .ok_or(ApplyError::ProfileBusy)?;
         let already_removed = bmc_nix::removed_by_user::removed_by_user(&self.config.profile_dir);
         let newly_removed: Vec<String> = remove
             .iter()

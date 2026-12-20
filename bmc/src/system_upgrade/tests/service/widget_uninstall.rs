@@ -289,3 +289,20 @@ async fn a_failed_removal_leaves_the_widget_list_alone() {
     assert_eq!(result, Err(CatalogueChangeError::Failed));
     assert_eq!(lifecycle.0.load(Ordering::SeqCst), 0);
 }
+
+#[tokio::test]
+async fn a_removal_on_a_profile_another_writer_keeps_locked_fails_as_the_scenes_changed() {
+    let backend =
+        RemovalBackend::with_outcome(&["widget-weather"], || Err(ApplyError::ProfileBusy));
+    let (service, _timezone) = service_with(backend, Arc::new(RefreshCounter::default())).await;
+
+    let result = service
+        .uninstall_widget_package("widget-weather".to_owned(), nothing_before())
+        .await;
+
+    assert_eq!(
+        result,
+        Err(CatalogueChangeError::Failed),
+        "busy promises the widget nothing changed, but the step before already ran"
+    );
+}
