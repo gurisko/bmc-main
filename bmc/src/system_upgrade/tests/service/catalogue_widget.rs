@@ -172,6 +172,18 @@ async fn a_package_the_running_firmware_lacks_needs_the_firmware() {
 }
 
 #[tokio::test]
+async fn an_install_on_a_profile_another_writer_keeps_locked_is_busy() {
+    let backend = CatalogueBackend::answering(Err(ApplyError::ProfileBusy));
+    let lifecycle = Arc::new(RefreshCounter::default());
+    let (service, _timezone) = service_with(backend, lifecycle.clone()).await;
+
+    let result = service.install_catalogue_widget(weather()).await;
+
+    assert_eq!(result, Err(CatalogueChangeError::Busy));
+    assert_eq!(lifecycle.0.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
 async fn an_install_is_checked_against_the_index_it_resolves_in() {
     let backend = CatalogueBackend::answering(Ok(()));
     let (service, _timezone) =

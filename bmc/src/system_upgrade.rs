@@ -1064,6 +1064,10 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
                     warn!(%error, package, "The running firmware's index lacks the package");
                     Err(CatalogueChangeError::NotForThisFirmware)
                 }
+                Err(bmc_upgrade::packages::ApplyError::ProfileBusy) => {
+                    warn!(package, "Another writer kept the profile locked");
+                    Err(CatalogueChangeError::Busy)
+                }
                 Err(error) => {
                     error!(
                         error = &error as &dyn std::error::Error,
