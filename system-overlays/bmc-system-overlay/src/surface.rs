@@ -1209,65 +1209,72 @@ impl Dispatch<wl_registry::WlRegistry, ()> for State {
                     let seat = registry.bind::<wl_seat::WlSeat, _, _>(name, version.min(9), qh, ());
                     state.seat = Some(seat);
                 }
-                "deck_screen_edge_manager_v1" => {
-                    let manager = registry.bind::<DeckScreenEdgeManagerV1, _, _>(
-                        name,
-                        version.min(1),
-                        qh,
-                        (),
-                    );
-                    state.screen_edge_manager = Some(manager);
-                }
-                "deck_settings_v1" if state.wants_settings => {
-                    let settings =
-                        registry.bind::<DeckSettingsV1, _, _>(name, version.min(4), qh, ());
-                    state.settings = Some(settings);
-                }
-                "deck_alarm_v1" if state.wants_alarm => {
-                    let alarm = registry.bind::<DeckAlarmV1, _, _>(name, version.min(1), qh, ());
-                    state.alarm = Some(alarm);
-                }
-                // Not opt-in like the protocols around it: every overlay renders copy.
-                "deck_localization_v1" => {
-                    let localization =
-                        registry.bind::<DeckLocalizationV1, _, _>(name, version.min(2), qh, ());
-                    state.localization = Some(localization);
-                }
-                "deck_upgrade_v1" if state.wants_upgrade => {
-                    let upgrade =
-                        registry.bind::<DeckUpgradeV1, _, _>(name, version.min(3), qh, ());
-                    state.upgrade = Some(upgrade);
-                }
-                "deck_device_info_v1" if state.wants_device_info => {
-                    let device_info =
-                        registry.bind::<DeckDeviceInfoV1, _, _>(name, version.min(3), qh, ());
-                    state.pending_finish_setup_offered =
-                        device_info.version() >= deck_device_info_v1::REQ_FINISH_SETUP_SINCE;
-                    state.device_info = Some(device_info);
-                }
-                "deck_alarm_management_v1" if state.wants_alarm_management => {
-                    let alarms =
-                        registry.bind::<DeckAlarmManagementV1, _, _>(name, version.min(1), qh, ());
-                    state.alarm_management = Some(alarms);
-                    state
-                        .pending_alarm_management
-                        .push(crate::overlay::AlarmManagementEvent::Offered);
-                }
-                "deck_wifi_setup_v1" if state.wants_wifi_setup => {
-                    let wifi_setup =
-                        registry.bind::<DeckWifiSetupV1, _, _>(name, version.min(1), qh, ());
-                    state.wifi_setup = Some(wifi_setup);
-                    state
-                        .pending_wifi_setup
-                        .push(crate::overlay::WifiSetupEvent::Offered);
-                }
-                "deck_platform_v1" => {
-                    let platform =
-                        registry.bind::<DeckPlatformV1, _, _>(name, version.min(5), qh, ());
-                    state.platform = Some(platform);
-                }
-                _ => {}
+                deck => state.bind_deck_global(registry, deck, name, version, qh),
             }
+        }
+    }
+}
+
+impl State {
+    /// Binds a `deck_*` global the overlay opted into, and ignores any other global.
+    fn bind_deck_global(
+        &mut self,
+        registry: &wl_registry::WlRegistry,
+        interface: &str,
+        name: u32,
+        version: u32,
+        qh: &QueueHandle<Self>,
+    ) {
+        match interface {
+            "deck_screen_edge_manager_v1" => {
+                let manager =
+                    registry.bind::<DeckScreenEdgeManagerV1, _, _>(name, version.min(1), qh, ());
+                self.screen_edge_manager = Some(manager);
+            }
+            "deck_settings_v1" if self.wants_settings => {
+                let settings = registry.bind::<DeckSettingsV1, _, _>(name, version.min(4), qh, ());
+                self.settings = Some(settings);
+            }
+            "deck_alarm_v1" if self.wants_alarm => {
+                let alarm = registry.bind::<DeckAlarmV1, _, _>(name, version.min(1), qh, ());
+                self.alarm = Some(alarm);
+            }
+            // Not opt-in like the protocols around it: every overlay renders copy.
+            "deck_localization_v1" => {
+                let localization =
+                    registry.bind::<DeckLocalizationV1, _, _>(name, version.min(2), qh, ());
+                self.localization = Some(localization);
+            }
+            "deck_upgrade_v1" if self.wants_upgrade => {
+                let upgrade = registry.bind::<DeckUpgradeV1, _, _>(name, version.min(3), qh, ());
+                self.upgrade = Some(upgrade);
+            }
+            "deck_device_info_v1" if self.wants_device_info => {
+                let device_info =
+                    registry.bind::<DeckDeviceInfoV1, _, _>(name, version.min(3), qh, ());
+                self.pending_finish_setup_offered =
+                    device_info.version() >= deck_device_info_v1::REQ_FINISH_SETUP_SINCE;
+                self.device_info = Some(device_info);
+            }
+            "deck_alarm_management_v1" if self.wants_alarm_management => {
+                let alarms =
+                    registry.bind::<DeckAlarmManagementV1, _, _>(name, version.min(1), qh, ());
+                self.alarm_management = Some(alarms);
+                self.pending_alarm_management
+                    .push(crate::overlay::AlarmManagementEvent::Offered);
+            }
+            "deck_wifi_setup_v1" if self.wants_wifi_setup => {
+                let wifi_setup =
+                    registry.bind::<DeckWifiSetupV1, _, _>(name, version.min(1), qh, ());
+                self.wifi_setup = Some(wifi_setup);
+                self.pending_wifi_setup
+                    .push(crate::overlay::WifiSetupEvent::Offered);
+            }
+            "deck_platform_v1" => {
+                let platform = registry.bind::<DeckPlatformV1, _, _>(name, version.min(5), qh, ());
+                self.platform = Some(platform);
+            }
+            _ => {}
         }
     }
 }
