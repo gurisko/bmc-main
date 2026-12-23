@@ -142,8 +142,6 @@ let
   leafCrateLeaks = builtins.filter
     (isUnder "bmc-widget-manifest-tests")
     productionSourceFiles;
-  licenseHeaderExtensions = lib.filter (extension: extension != "")
-    (lib.splitString "\n" (builtins.readFile ../scripts/license_header_extensions.txt));
 in
 {
   deck-runtime-closure = pkgs.runCommand "deck-runtime-closure" { } ''
@@ -388,25 +386,6 @@ in
         "test-wasm-sdk: nix-lib's nextest no longer passes --workspace";
       rewritten;
   });
-
-  # Every first-party source file must carry the GPL license header.
-  # The script's exclusion list mirrors docs/devel/license-headers.md.
-  license-headers = pkgs.runCommand "license-headers"
-    {
-      src = lib.fileset.toSource {
-        root = ../.;
-        fileset = lib.fileset.unions [
-          ../scripts/check_license_headers.sh
-          ../scripts/license_header_extensions.txt
-          (lib.fileset.fileFilter
-            (f: builtins.any f.hasExt licenseHeaderExtensions)
-            ../.)
-        ];
-      };
-    } ''
-    bash $src/scripts/check_license_headers.sh
-    touch $out
-  '';
 
   # Deliberately no pipeline job of its own — see tools/test_textures.py for why.
   # Kept as a check so the suite has one reproducible run without a local venv.

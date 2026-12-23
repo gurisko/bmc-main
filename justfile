@@ -92,10 +92,6 @@ format:
     # and handing it to both leaves them fighting for style.
     {{ NIX_DEV }} ruff format bmc-tui bmc-virt/harness web-probe bmc-intl/sweep
 
-# Stamp the `.license.tpl` GPL header onto any first-party source missing it.
-license-fix:
-    scripts/check_license_headers.sh --fix
-
 # Cargo clippy with the workspace's pedantic lints.
 clippy:
     cargo clippy \
