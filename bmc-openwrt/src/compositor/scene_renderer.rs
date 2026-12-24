@@ -123,7 +123,7 @@ impl RowOrder {
     /// Every DMA-BUF client in this repo paints straight into its buffer
     /// through a GL framebuffer, which writes the bottom row first;
     /// one presenting through an EGL window surface would arrive top-down and show inverted.
-    /// An SHM client writes rows top-down, as `layer-shell-test-client` does.
+    /// An SHM client writes rows top-down.
     fn of(buffer: &WlBuffer) -> Self {
         if get_dmabuf(buffer).is_ok() {
             Self::BottomUp
