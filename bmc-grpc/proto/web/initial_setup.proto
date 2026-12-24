@@ -41,7 +41,9 @@ message SettingsRequest {
   braiins.bmc.web.DateFormat date_format = 3;
   braiins.bmc.web.NumberFormat number_format = 4;
   optional string password = 5;
-  bool data_collection = 6;
+  // Retired data_collection; reusing its number or name would let an older client misread a new field.
+  reserved 6;
+  reserved "data_collection";
   braiins.bmc.web.TemperatureUnit temperature_unit = 7;
   braiins.bmc.web.UnitSystem unit_system = 8;
   braiins.bmc.web.NetworkConfig network = 9;
@@ -55,7 +57,9 @@ message SettingsDataResponse {
   string timezone_id = 3;
   braiins.bmc.web.DateFormat date_format = 4;
   braiins.bmc.web.NumberFormat number_format = 5;
-  google.protobuf.BoolValue data_collection = 6;
+  // Retired data_collection; reusing its number or name would let an older client misread a new field.
+  reserved 6;
+  reserved "data_collection";
   braiins.bmc.web.TemperatureUnit temperature_unit = 7;
   braiins.bmc.web.UnitSystem unit_system = 8;
   PoolConfig pool = 9;

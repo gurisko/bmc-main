@@ -99,8 +99,8 @@ Deck, or the BMC application on a Mini Miner, whose screen is smaller and which 
   or a tap beside the dialog returns to the address.
 - Continue finishes the setup: the button shows the Deck setting up and Back is unavailable until it is done. The Deck
   then says it is ready, with the hint to swipe down for its controls, and shows the clock.
-- The Deck changes none of its settings. The time zone, formats, units and data-collection choice stay as that Deck
-  came, and no password is set. Automatic upgrades are turned on, as after the settings page.
+- The Deck changes none of its settings. The time zone, formats and units stay as that Deck came, and no password is
+  set. Automatic upgrades are turned on, as after the settings page.
 - If finishing fails, the dialog says so and Continue tries again. The Deck stays at the address meanwhile.
 - A Mini Miner does not offer it: its pool is set on the settings page.
 

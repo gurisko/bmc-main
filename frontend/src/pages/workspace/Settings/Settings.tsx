@@ -156,7 +156,6 @@ interface State {
         timeFormat: FieldState<pb.TimeFormat>;
         dateFormat: FieldState<pb.DateFormat>;
         numberFormat: FieldState<pb.NumberFormat>;
-        dataCollection: FieldState<boolean>;
         // showSecondsStatusBar: LeafState<boolean>;
         firstDayOfWeek: FieldState<pb.Weekday>;
         temperatureUnit: FieldState<pb.TemperatureUnit>;
@@ -217,7 +216,6 @@ const getInitialState = (): State => ({
         timeFormat: getFieldStateDefault(),
         dateFormat: getFieldStateDefault(),
         numberFormat: getFieldStateDefault(),
-        dataCollection: getFieldStateDefault(),
         // showSecondsStatusBar: getEmptyLeafState(),
         firstDayOfWeek: getFieldStateDefault(),
         temperatureUnit: getFieldStateDefault(),
@@ -456,10 +454,6 @@ class View extends Component<Props, State> {
                     numberFormat: getFieldStateDefault({
                         value: d.numberFormat,
                         errors: s.values.numberFormat.errors,
-                    }),
-                    dataCollection: getFieldStateDefault({
-                        value: d.dataCollection,
-                        errors: s.values.dataCollection.errors,
                     }),
                     // showSecondsStatusBar: getFieldStateDefault({
                     //     value: d.showSecondsStatusBar,
@@ -806,35 +800,6 @@ class View extends Component<Props, State> {
         }
     };
 
-    // private generalSetDataCollectionAbort = pb.abort.get();
-    // #generalSetDataCollection = async (value: boolean): Promise<void> => {
-    //     const { formatMessage } = this.props.intl;
-    //
-    //     try {
-    //         // Optimistic update & saving flag
-    //         this.#setField('dataCollection', s => ({ ...s, value, isSaving: true, errors: [] }));
-    //
-    //         // Submit
-    //         const { signal } = this.generalSetDataCollectionAbort.replace();
-    //         await pb.rpc.config.setDataCollection({ value }, { signal });
-    //
-    //         toast.success(
-    //             value
-    //                 ? formatMessage({ defaultMessage: 'Data collection enabled' })
-    //                 : formatMessage({ defaultMessage: 'Data collection disabled' }),
-    //         );
-    //     } catch ($) {
-    //         if (pb.abort.is($)) return;
-    //
-    //         let message = pb.collectAllErrorsAsFormattedList($);
-    //         message ||= formatMessage({ defaultMessage: 'Failed to save NumberFormat' });
-    //         toast.error(message, 'general-set-number-format');
-    //     } finally {
-    //         await this.#generalFetch();
-    //         this.#setField('dataCollection', s => getFieldStateDefault(s.value));
-    //     }
-    // };
-
     #generalFactoryReset = async (): Promise<void> => {
         const { formatMessage } = this.props.intl;
 
@@ -876,7 +841,6 @@ class View extends Component<Props, State> {
                 // showSecondsStatusBar,
                 timezone,
                 language,
-                // dataCollection,
             },
         } = this.state;
 
@@ -909,8 +873,6 @@ class View extends Component<Props, State> {
                 onFactoryReset={this.#generalFactoryReset}
                 onSystemReboot={this.#generalSystemReboot}
                 onDownloadSupportArchive={this.#generalDownloadSupportArchive}
-                // Usage data
-                // usageData={this.#getFieldStruct(dataCollection, this.#generalSetDataCollection)}
             />
         );
     };

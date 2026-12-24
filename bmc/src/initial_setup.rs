@@ -306,7 +306,6 @@ impl<T: BmcManager, F: FirmwareIndex> InitialSetup<T, F> {
         config_guard.set_date_format(config.date_format);
         config_guard.set_number_format(config.number_format);
         config_guard.set_time_system(config.time_system);
-        config_guard.set_data_collection(config.data_collection);
         config_guard.set_temperature_unit(config.temperature_unit);
         config_guard.set_unit_system(config.unit_system);
         config_guard
@@ -318,7 +317,6 @@ impl<T: BmcManager, F: FirmwareIndex> InitialSetup<T, F> {
             date_format = ?config.date_format,
             number_format = ?config.number_format,
             time_system = ?config.time_system,
-            data_collection = config.data_collection,
             temperature_unit = ?config.temperature_unit,
             unit_system = ?config.unit_system,
             "Device configuration saved"
@@ -798,7 +796,6 @@ pub(crate) struct DeviceSetupConfig {
     pub(crate) time_system: TimeSystem,
     pub(crate) date_format: DateLayout,
     pub(crate) number_format: NumberStyle,
-    pub(crate) data_collection: bool,
     pub(crate) temperature_unit: TemperatureUnit,
     pub(crate) unit_system: UnitSystem,
 }

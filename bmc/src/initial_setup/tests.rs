@@ -82,7 +82,6 @@ impl Device {
         config.set_time_system(TimeSystem::Hour12);
         config.set_temperature_unit(TemperatureUnit::Fahrenheit);
         config.set_unit_system(UnitSystem::Imperial);
-        config.set_data_collection(false);
         config
             .save()
             .await
@@ -549,7 +548,6 @@ fn miner_setup() -> MinerSetupParams {
             time_system: TimeSystem::default(),
             date_format: DateLayout::default(),
             number_format: NumberStyle::default(),
-            data_collection: false,
             temperature_unit: TemperatureUnit::default(),
             unit_system: UnitSystem::default(),
         },

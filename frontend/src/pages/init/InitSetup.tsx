@@ -104,7 +104,6 @@ class View extends Component<Props, State> {
                 numberFormat: v.numberFormat || undefined,
                 temperatureUnits: v.temperatureUnit || undefined,
                 unitSystem: v.unitSystem || undefined,
-                // dataCollection: v.dataCollection,
 
                 // Mining variant prefill; the backend supplies the current
                 // network config, hostname, and the solo pool default for
@@ -197,9 +196,6 @@ class View extends Component<Props, State> {
             password1,
             password2,
 
-            // Privacy
-            // dataCollection,
-
             // Time & format
             timezone,
             dateFormat,
@@ -250,7 +246,6 @@ class View extends Component<Props, State> {
                   }),
               })
             : pb.create(pb.SettingsRequestSchema, {
-                  // dataCollection,
                   dateFormat,
                   numberFormat,
                   password: password1,
@@ -480,13 +475,6 @@ class View extends Component<Props, State> {
                                 error: this.#getFieldError('password2'),
                                 onChange: this.#handleChange('password2'),
                             }}
-                            // // Privacy
-                            // dataCollection={{
-                            //     disabled,
-                            //     value: values.dataCollection || null,
-                            //     error: this.#getFieldError('dataCollection'),
-                            //     onChange: this.#handleChange('dataCollection'),
-                            // }}
                             // Form
                             onSubmit={this.#submit}
                             submitDisabled={pb.hasFormErrors(errors)}

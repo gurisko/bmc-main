@@ -26,7 +26,6 @@
     "enabled": true
   },
   "boot_sound_enabled": true,
-  "data_collection": false,
   "localization": {
     "date_format": "DdMmYyyyDot",
     "first_day_of_week": "Monday",

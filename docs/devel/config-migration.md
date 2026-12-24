@@ -162,12 +162,12 @@ over the added complexity of per-scene geometry salvage.
 
 ## Settings pass-through and account reshape
 
-The top-level settings kept their shape across the schema change: `scene_cycling`, `localization`, `data_collection`,
-`brightness_pct`, `night_mode`, `sound_volume_pct`, `alarms`, `led_enabled`, `boot_sound_enabled`, `autoupgrade`. Each
-is carried as raw JSON in `v0::Config` and re-parsed into its current typed form during the upgrade
-(`passthrough_setting`) — a validate step, not a transformation. A value that fails the re-parse is dropped with a
-`warn!` naming the field; a single bad setting never fails the migration, and the dropped field falls back to the same
-default a field-less current config would use.
+The top-level settings kept their shape across the schema change: `scene_cycling`, `localization`, `brightness_pct`,
+`night_mode`, `sound_volume_pct`, `alarms`, `led_enabled`, `boot_sound_enabled`, `autoupgrade`. Each is carried as raw
+JSON in `v0::Config` and re-parsed into its current typed form during the upgrade (`passthrough_setting`) — a validate
+step, not a transformation. A value that fails the re-parse is dropped with a `warn!` naming the field; a single bad
+setting never fails the migration, and the dropped field falls back to the same default a field-less current config
+would use.
 
 **Accounts are transformed, not passed through** (as of v2). A v1 account
 (`{ type: "braiins_pool", authentication: { api_key } }`) becomes a typed credential instance

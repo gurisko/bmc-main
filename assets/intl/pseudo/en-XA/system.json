@@ -1089,11 +1089,6 @@
     "translation": "[{uploaded} ħȧȧş ŧħḗḗ ŭŭīḓ ǿǿƒ ŧħḗḗ īƞşŧȧȧŀŀḗḗḓ ẇīḓɠḗḗŧ {installed}: ǿǿƞŀẏ ǿǿƞḗḗ ǿǿƒ ŧħḗḗḿ ẇǿǿŭŭŀḓ şħǿǿẇ.]",
     "description": "Error when an uploaded widget has the identifier of an installed one; uploaded and installed are folder names; uid is short for unique identifier"
   },
-  "Q2f5ufkQwL": {
-    "source": "Failed to save the data collection setting!",
-    "translation": "[Ƒȧȧīŀḗḗḓ ŧǿǿ şȧȧṽḗḗ ŧħḗḗ ḓȧȧŧȧȧ ƈǿǿŀŀḗḗƈŧīǿǿƞ şḗḗŧŧīƞɠ!]",
-    "description": "Error when the device could not store whether it may collect usage data"
-  },
   "Q8SgKnJKOg": {
     "source": "Widget package rejected: widget was built with WASM protocol v{package}, but this device supports only v{device}. Rebuild it with a matching SDK, or update the device if the widget's protocol is newer.",
     "translation": "[Ẇīḓɠḗḗŧ ƥȧȧƈķȧȧɠḗḗ řḗḗĵḗḗƈŧḗḗḓ: ẇīḓɠḗḗŧ ẇȧȧş ƀŭŭīŀŧ ẇīŧħ ẆȦŞḾ ƥřǿǿŧǿǿƈǿǿŀ ṽ{package}, ƀŭŭŧ ŧħīş ḓḗḗṽīƈḗḗ şŭŭƥƥǿǿřŧş ǿǿƞŀẏ ṽ{device}. Řḗḗƀŭŭīŀḓ īŧ ẇīŧħ ȧȧ ḿȧȧŧƈħīƞɠ ŞḒĶ, ǿǿř ŭŭƥḓȧȧŧḗḗ ŧħḗḗ ḓḗḗṽīƈḗḗ īƒ ŧħḗḗ ẇīḓɠḗḗŧ'ş ƥřǿǿŧǿǿƈǿǿŀ īş ƞḗḗẇḗḗř.]",

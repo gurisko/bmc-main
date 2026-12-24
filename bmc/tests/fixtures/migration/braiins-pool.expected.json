@@ -23,7 +23,6 @@
     "enabled": true
   },
   "brightness_pct": 45,
-  "data_collection": false,
   "localization": {
     "date_format": "DdMmYyyyDot",
     "first_day_of_week": "Sunday",
