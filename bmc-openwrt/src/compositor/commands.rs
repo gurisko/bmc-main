@@ -146,6 +146,10 @@ pub enum CompositorCommand {
         snooze_allowed: bool,
     },
     StopAlarm,
+    AskInstallConfirmation(bmc::compositor::InstallPrompt),
+    WithdrawInstallConfirmation {
+        request_id: u32,
+    },
     SetDeviceState {
         state: BmcState,
     },

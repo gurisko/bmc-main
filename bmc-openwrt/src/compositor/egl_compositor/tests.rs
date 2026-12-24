@@ -158,6 +158,7 @@ fn make_app_state() -> AppState {
     let (settings_tx, _) = mpsc::unbounded_channel();
     let (alarm_tx, _) = mpsc::unbounded_channel();
     let (alarm_management_tx, _) = mpsc::unbounded_channel();
+    let (install_confirm_tx, _) = mpsc::unbounded_channel();
     let (scene_management_tx, _) = mpsc::unbounded_channel();
     let (wifi_setup_tx, _) = mpsc::unbounded_channel();
     let (device_info_tx, _) = mpsc::unbounded_channel();
@@ -175,6 +176,7 @@ fn make_app_state() -> AppState {
         settings_tx,
         alarm_tx,
         alarm_management_tx,
+        install_confirm_tx,
         scene_management_tx,
         wifi_setup_tx,
         device_info_tx,

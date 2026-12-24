@@ -21,7 +21,9 @@
 mod edits;
 mod kind;
 mod layout;
+mod placed_widget;
 mod platform;
+mod remove_everywhere;
 
 use std::sync::Arc;
 

@@ -534,6 +534,19 @@ pub enum ActionPayload {
         /// just that request.
         request_id: LedRequestId,
     },
+    ListInstallableWidgets {},
+    InstallWidget {
+        request_id: u32,
+        package: String,
+    },
+    InstallWidgetFile {
+        request_id: u32,
+        package: PackageFile,
+    },
+    UninstallWidget {
+        request_id: u32,
+        package: String,
+    },
 }
 
 /// The most bytes a widget package file sent with `install_widget_file` may hold.
