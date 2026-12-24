@@ -8,11 +8,10 @@ Run it via `nix run .#bmc-tui -- <init|deploy|sysupgrade> --help`.
 
 ## Architecture
 
-For BMM101 upgrade testing through Boser's REST upgrade API, use `nix run .#bmc-tui -- boser-upgrade-e2e --help`. See
-the [Boser upgrade E2E procedure](../docs/devlogs/BDK-787/e2e-usage.md) for host inputs and the manual device
-preparation. The runner serves test indexes/cache and, once the operator reports the device prepared, checks, starts and
-follows one upgrade over REST, then verifies the device over SSH (boot id, `/etc/bos_version`, profile generation and
-manifest) and fails the run when the device disagrees with the offer.
+For BMM101 upgrade testing through Boser's REST upgrade API, use `nix run .#bmc-tui -- boser-upgrade-e2e --help`. The
+runner serves test indexes/cache and, once the operator reports the device prepared, checks, starts and follows one
+upgrade over REST, then verifies the device over SSH (boot id, `/etc/bos_version`, profile generation and manifest) and
+fails the run when the device disagrees with the offer.
 
 A procedure is a flat sequence of stages; each stage is a typed function guarded by prose verbs that carry the
 run/skip/fail verdict.

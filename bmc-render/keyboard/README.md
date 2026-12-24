@@ -80,17 +80,11 @@ Per-key style resolves through a cascade: explicit `KeyOverride` → group defau
 palette lookup. `KeyOverride::Char` matches case-insensitively for ASCII letters only; non-ASCII chars compare exactly.
 Skin assets bind through `Renderer::register_icon`/`register_font` by stable \[`SoundTag`\]-style string keys.
 
-See [`docs/devlogs/BDK-296-keyboard/keyboard-skinning.md`](../../docs/devlogs/BDK-296-keyboard/keyboard-skinning.md) for
-the design rationale and the font-fallback / theme cascade history.
-
 ## Layouts
 
 Layouts are compiled from AOSP LatinIME XML at build time. The pipeline unconditionally surfaces the number row and
 dedups the AOSP super/subscript keys that the Deck's small grid can't usefully render. Popup keys (long-press
 alternates) are resolved at compile time and shifted into the variants the runtime renders.
-
-See [`docs/devlogs/BDK-296-keyboard/layout-update.md`](../../docs/devlogs/BDK-296-keyboard/layout-update.md) for the XML
-pipeline and the popup/dedup decisions.
 
 ## Device integration
 

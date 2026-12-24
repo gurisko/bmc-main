@@ -5,9 +5,6 @@ progress, an offline indicator, a swipe-from-top quick-settings panel, a full-sc
 confirmation prompt, upgrade-progress surfaces, and later notifications. They are `wlr-layer-shell` clients, not
 `deck_widget` widgets, and they stack above the active scene.
 
-The protocol rationale — why these are layer-shell surfaces rather than widgets, and why two small Wayland extensions
-are vendored — is recorded in
-[`../../devlogs/BDK-416/non-widget-ui-protocol-strategy.md`](../../devlogs/BDK-416/non-widget-ui-protocol-strategy.md).
 This directory documents how the framework, compositor support, protocols, and concrete overlays are actually built.
 
 ## Why not widgets
@@ -17,8 +14,7 @@ params, settings delivery, action requests, and a lifecycle tied to scene cyclin
 protocol — it stays owned by the scene configuration and the compositor. Overlays are not placed in scenes at all and
 need z-ordering above scenes, edge anchoring, exclusive zones, and explicit input regions — exactly what
 `wlr-layer-shell` models. Smithay ships server-side layer-shell support, so the compositor work is wiring and policy
-rather than protocol design. Keeping shell concerns out of the widget protocol is the
-[recorded decision](../../devlogs/BDK-416/non-widget-ui-protocol-strategy.md).
+rather than protocol design. Shell concerns stay out of the widget protocol.
 
 ## Geometry versus capability
 

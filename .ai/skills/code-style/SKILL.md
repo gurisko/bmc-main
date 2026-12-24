@@ -19,7 +19,7 @@ just because it feels familiar.
 
 Before picking a number:
 
-1. Search `docs/` and `docs/devlogs/` for the relevant target.
+1. Search `docs/` for the relevant target.
 2. If multiple sources conflict, surface the conflict to the user and let them pick. Don't silently average or pick one.
 3. For runtime code, prefer exposing the knob via an existing config surface (`RuntimeConfig`, etc.) so different host
    integrations can override.

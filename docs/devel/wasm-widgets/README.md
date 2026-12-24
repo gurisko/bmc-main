@@ -45,6 +45,3 @@ Two ways to find where a widget spends time, for different questions:
 
 Compare two runs with `tools/perf_compare.py` (fuel-delta table — the metric for "did this optimization help"); inspect
 a single report with `tools/perf_analyze.py`.
-
-For why fuel beats wall-clock, the report format, and a worked ISS example, see the
-[profiling-tooling devlog](../../devlogs/BDK-304-iss-position-wasm/profiling-tooling.md).
