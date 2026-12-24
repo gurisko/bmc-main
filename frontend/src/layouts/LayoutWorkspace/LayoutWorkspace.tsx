@@ -55,8 +55,6 @@ import {
     Network_2 as IconNetwork,
     Alarm as IconAlarm,
     Api_1 as IconApi,
-    // Tag as IconPriceAlerts,
-    // Notification as IconNotification,
 } from '@carbon/icons-react';
 
 import css from './LayoutWorkspace.scss';
@@ -148,10 +146,6 @@ class Base extends Component<Props, State> {
                         label={formatMessage({ defaultMessage: 'Alarms' })}
                     />
                 )}
-                {/*
-                <SideLink icon={IconPriceAlerts} url={URLS.pages.priceAlerts} label={formatMessage({ defaultMessage: 'Price Alerts' })} />
-                <SideLink icon={IconNotification} url={URLS.pages.notifications} label={formatMessage({ defaultMessage: 'Notifications' })} />
-                */}
             </Fragment>
         );
     };
