@@ -372,6 +372,7 @@ fn commit_submitted_frame(
 ) {
     let had_interaction = !result.clicks.is_empty() || !result.drags.is_empty();
     state.tree_clicks = std::mem::take(&mut result.clicks);
+    state.tap_gate.frame(!state.tree_clicks.is_empty());
     state.tree_drags = std::mem::take(&mut result.drags);
     state.last_timings = frame.timings;
     state.frame_schedule.has_active_animations = frame.has_active;

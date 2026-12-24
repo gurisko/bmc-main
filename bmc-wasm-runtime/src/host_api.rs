@@ -1147,6 +1147,8 @@ pub(crate) struct HostState {
     /// One-shot clicks on buttons and interactive canvases (on finger-up)
     pub tree_clicks: HashMap<String, bmc_render::tree::TouchHit>,
 
+    pub(crate) tap_gate: crate::tap_gate::TapGate,
+
     /// Active drag positions on interactive canvases (while finger is down)
     pub tree_drags: HashMap<String, bmc_render::tree::TouchHit>,
 
@@ -1417,8 +1419,14 @@ pub(crate) struct HostState {
     /// is unavailable.
     pub led_request_sender: Option<mpsc::Sender<crate::led_request::LedRequest>>,
 
+    /// Sender for the widget's catalogue requests, bounded so a widget cannot queue without limit.
+    /// `None` when the host has no store.
+    pub store_request_sender: Option<mpsc::SyncSender<crate::store_request::StoreRequest>>,
+
+    pub store_request_alloc: crate::request_id::RequestIdAllocator,
+
     /// Per-guest allocator for non-zero LED request ids.
-    pub led_request_alloc: crate::led_request::LedRequestIdAllocator,
+    pub led_request_alloc: crate::request_id::RequestIdAllocator,
 
     /// Registered audio samples + tag dedup + active playback sinks.
     /// The host stores original encoded data and decodes on each play.
@@ -1665,6 +1673,7 @@ impl HostState {
             },
             frame_schedule: FrameScheduleState::new(),
             tree_clicks: HashMap::new(),
+            tap_gate: crate::tap_gate::TapGate::default(),
             tree_drags: HashMap::new(),
             delta_ms: 0,
             last_repaint: FrameRepaint::NoTree,
@@ -1749,7 +1758,9 @@ impl HostState {
             #[cfg(feature = "testing")]
             mdns_captured_events: Vec::new(),
             led_request_sender: None,
-            led_request_alloc: crate::led_request::LedRequestIdAllocator::new(),
+            store_request_sender: None,
+            store_request_alloc: crate::request_id::RequestIdAllocator::new(),
+            led_request_alloc: crate::request_id::RequestIdAllocator::new(),
             audio: AudioRegistry::new(),
             instance_id: InstanceId(instance_id),
             asset_cache: None,
@@ -1784,6 +1795,15 @@ impl HostState {
     /// Reset per-frame flags.
     pub fn begin_render_frame(&mut self) {
         self.frame_schedule.begin_render_frame();
+        self.tap_gate.render_started();
+    }
+
+    /// Lets the fetch `request_id`, starting now, carry the tap in hand to an install.
+    pub(crate) fn note_fetch_tap(&mut self, request_id: FetchRequestId) {
+        let (fetches, bodies) = (&self.fetches, &self.active_fetch_bodies);
+        self.tap_gate.fetch_started(request_id, |earlier| {
+            fetches.contains(earlier) || bodies.contains_key(&earlier)
+        });
     }
 
     #[must_use]

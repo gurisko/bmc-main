@@ -167,6 +167,7 @@ fn register_fetch_now_import(linker: &mut Linker<HostState>) -> Result<()> {
                 return 0;
             }
             let request_id = FetchRequestId::alloc(&mut state.next_request_id);
+            state.note_fetch_tap(request_id);
             let key = FetchRequestKey::new(&method, &url);
             let settle = state.fetches.accept(request_id, key.clone());
             tracing::debug!(request_id = request_id.to_wire(), %method, %url, "starting HTTP fetch");
@@ -276,6 +277,7 @@ fn register_fetch_after_import(linker: &mut Linker<HostState>) -> Result<()> {
                 return 0;
             }
             let request_id = FetchRequestId::alloc(&mut state.next_request_id);
+            state.note_fetch_tap(request_id);
 
             let fire_at_ms = state.monotonic_ms + u64::from(delay_ms);
             state.fetches.queue_delayed(DelayedFetch {
