@@ -29,7 +29,7 @@ dev = [
 [tool.pytest.ini_options]
 cache_dir = ".tmp/pytest_cache"
 # importlib mode keeps the two same-named `tests` dirs from colliding.
-addopts = "--import-mode=importlib --cov --cov-report=term-missing --cov-report=xml"
+addopts = "--import-mode=importlib --cov --cov-report=term-missing"
 testpaths = [
     "bmc-intl/sweep/tests",
     "bmc-tui/tests",
@@ -49,11 +49,6 @@ data_file = ".tmp/coverage/python/.coverage"
 
 [tool.coverage.report]
 show_missing = true
-
-# coverage.py's XML report is Cobertura, which is what GitLab ingests to annotate a diff;
-# `python-check` in `.gitlab-ci.yml` names this path and has to move with it.
-[tool.coverage.xml]
-output = ".tmp/coverage/python/coverage.xml"
 
 [tool.coverage.html]
 directory = ".tmp/coverage/python/html"

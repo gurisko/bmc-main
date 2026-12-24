@@ -35,8 +35,8 @@ Read the checklists that match the changed paths:
 
 - any `*.rs` → [rust.md](rust.md)
 - any code or test change → [tests.md](tests.md)
-- any code or asset change, and `*.nix`, `flake.lock`, `Cargo.toml`, `Cargo.lock`, `justfile`, `*.justfile`, `*.just`,
-  `.gitlab-ci.yml` → [build.md](build.md)
+- any code or asset change, and `*.nix`, `flake.lock`, `Cargo.toml`, `Cargo.lock`, `justfile`, `*.justfile`, `*.just` →
+  [build.md](build.md)
 - `frontend/` → [frontend.md](frontend.md)
 - always → [architecture.md](architecture.md) and [docs-commits.md](docs-commits.md)
 

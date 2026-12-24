@@ -136,7 +136,8 @@ runs as a shell line, so `just bounded 'cmd && other | filter'` works too.
 
 ### CI/Nix Checks
 
-We use GitLab, the checks are in `.gitlab-ci.yml`, mostly using flake outputs.
+No CI runs yet. The checks are flake outputs (`nix/checks.nix`); run them locally with `just validate` and
+`nix flake check`.
 
 ## Code Style and Linting
 
