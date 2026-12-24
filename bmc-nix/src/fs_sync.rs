@@ -76,6 +76,26 @@ pub fn fsync_dir(path: &Path) -> Result<(), std::io::Error> {
     std::fs::File::open(path)?.sync_all()
 }
 
+/// Replaces `path` with `contents` through `tmp_path`, so a crash leaves the old file or the new one.
+pub fn write_atomically(
+    path: &Path,
+    tmp_path: &Path,
+    contents: &[u8],
+) -> Result<(), std::io::Error> {
+    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        std::fs::create_dir_all(parent)?;
+    }
+    let mut tmp = std::fs::File::create(tmp_path)?;
+    std::io::Write::write_all(&mut tmp, contents)?;
+    tmp.sync_all()?;
+    drop(tmp);
+    std::fs::rename(tmp_path, path)?;
+    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        fsync_dir(parent)?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
