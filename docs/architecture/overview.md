@@ -83,8 +83,7 @@ Communication between threads uses two channels:
 
 Virtual GPUs (virtio-gpu) require `DRM_IOCTL_MODE_DIRTYFB` after each render to notify the host that the dumb buffer
 contents changed. Real hardware with write-combine mapped memory does not need this — mmap writes are immediately
-visible. Without the dirty ioctl, the display freezes after the initial modeset. See BDK-383 DEVLOG for the full
-investigation.
+visible. Without the dirty ioctl, the display freezes after the initial modeset.
 
 ## Display Pipeline
 

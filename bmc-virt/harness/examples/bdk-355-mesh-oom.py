@@ -20,8 +20,7 @@
 
 """BDK-355 — mesh OOM repro and memory profile harness.
 
-Drives the per-DieType memory experiment from the OOM analysis at
-``docs/devlogs/BDK_355/hw-oom-on-second-mesh.md``. Each tap window is gated
+Drives the per-DieType memory experiment. Each tap window is gated
 by ``ui.instruct_user`` so the operator delivers the input on the device or
 in a VNC client, and ``vm.metrics`` records labelled before/after snapshots
 plus a 0.5 s background poll of system + per-process RSS.

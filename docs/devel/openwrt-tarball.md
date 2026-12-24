@@ -35,8 +35,7 @@ feed-linked server resolves to the index published for that firmware. Enabled di
 indexes still join the merged view. The Forge release server is required, so its failure aborts keep-current; optional
 third-party server failures warn and are skipped when another source succeeds.
 
-See [`upgrades.md`](upgrades.md#firmware-upgrades) for how this plugs into the overall upgrade flow, and
-[`../devlogs/BDK-212/nix/nix-concepts.md`](../devlogs/BDK-212/nix/nix-concepts.md) for the ambient concepts.
+See [`upgrades.md`](upgrades.md#firmware-upgrades) for how this plugs into the overall upgrade flow.
 
 ## What `bmc-nix-cli` Does From The Tarball
 
