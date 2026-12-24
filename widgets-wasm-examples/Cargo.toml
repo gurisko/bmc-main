@@ -14,15 +14,12 @@ workspace = true
 resolver = "3"
 members = [
     "anim-stress",
-    "calendar",
     "hello-widget",
-    "home-assistant",
     "media-control",
     "mesh-demo",
     "metronome",
     "params-demo",
     "picture-demo",
-    "pomodoro",
     "stress-test",
 ]
 
