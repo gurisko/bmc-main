@@ -77,10 +77,6 @@ wasmWidgetCrates // {
     path = "bmc-virt/relay";
     packageName = "bmc-virt-relay";
   };
-  widget-flip-clock = defineCrate {
-    path = "widgets/flip-clock";
-    packageName = "bmc-widget-flip-clock";
-  };
   wasm-thin = defineCrate {
     path = "bmc-wasm-thin";
     packageName = "bmc-wasm-thin";

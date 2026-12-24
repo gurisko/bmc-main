@@ -74,9 +74,6 @@ impl ReleasedBuffer {
 }
 
 /// Block until a Wayland event arrives, then dispatch all pending events.
-///
-/// Shared implementation used by both [`crate::surface::XdgSurfaceClient`] and
-/// [`crate::surface::DeckWidgetSurfaceClient`].
 pub(crate) fn blocking_dispatch_impl<S: 'static>(
     queue: &mut EventQueue<S>,
     state: &mut S,
@@ -88,10 +85,6 @@ pub(crate) fn blocking_dispatch_impl<S: 'static>(
 }
 
 /// Destroy all cached `wl_buffer`s and return the number destroyed.
-///
-/// Shared implementation for
-/// [`crate::surface::XdgSurfaceClient::invalidate_cached_buffers`] and
-/// [`crate::surface::DeckWidgetSurfaceClient::invalidate_cached_buffers`].
 ///
 /// This also removes pending release notifications for cached buffers that
 /// were actually destroyed. Release notifications for unrelated tracked
@@ -310,9 +303,6 @@ pub enum StoreReply {
 }
 
 /// Common interface for widget surface clients.
-///
-/// Abstracts over XDG toplevel (standalone) and `deck_widget` (production)
-/// backends so widget render loops can work with either.
 pub trait WidgetSurface {
     /// Whether the event loop should keep running.
     fn running(&self) -> bool;
@@ -407,7 +397,6 @@ where
 
 /// Generate common `Dispatch` impls for a surface state type.
 ///
-/// These impls are identical for both XDG and deck_widget surface clients.
 /// The state type must have `frame_count: u32` and `needs_render: bool` fields.
 macro_rules! impl_common_dispatch {
     ($state:ty) => {

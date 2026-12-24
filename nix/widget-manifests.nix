@@ -23,14 +23,12 @@
 { lib
 , runCommand
 , writeShellScript
-, widgets
 , wasmWidgetCatalog
 }:
 let
   inherit (import ./public-asset.nix { inherit lib; }) mkPublicIcon;
   manifests =
-    lib.mapAttrs (_: entry: entry.manifest) (lib.filterAttrs (_: entry: entry.isShippable) wasmWidgetCatalog)
-    // lib.mapAttrs (name: _: ../widgets + "/${name}/manifest.json") widgets;
+    lib.mapAttrs (_: entry: entry.manifest) (lib.filterAttrs (_: entry: entry.isShippable) wasmWidgetCatalog);
   # The registry requires each program a manifest declares to be executable.
   stub = writeShellScript "bmc-widget-stub" ''
     echo "$0: widget-manifests ships no programs; build .#widgets to run one" >&2

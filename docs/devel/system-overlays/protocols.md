@@ -363,8 +363,7 @@ Anything else the board can tell an overlay about itself goes here as a version 
 New for setting up Wi-Fi from the device's own screen: the device-info overlay scans, lists the networks and joins the
 one the owner picks. Like `deck_alarm_v1` it is a relay, because bmc owns the Wi-Fi driver and the setup's join. Only
 the device-info overlay binds it. That holds by construction rather than by a client filter, which no global has: a wasm
-widget has no host call that reaches a Wayland global, and a native widget is first-party code, trusted as it is with
-`deck_settings_v1`.
+widget has no host call that reaches a Wayland global.
 
 ### `deck_wifi_setup_v1` (version 1)
 

@@ -41,8 +41,7 @@ let
   defaultPkgsVersion = "20260715";
   defaultProfilePath = "/nix/var/nix/gcroots/profiles/bmc";
 
-  # Ship every widget package (manifest-derived WASM widgets plus the
-  # native flip-clock) alongside the core runtime.
+  # Ship every widget package alongside the core runtime.
   widgetNames =
     lib.attrNames (lib.filterAttrs (_: p: (p.category or "") == "widget") packages);
 

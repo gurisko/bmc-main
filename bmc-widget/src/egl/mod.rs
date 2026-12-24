@@ -20,11 +20,10 @@
 
 //! GBM/EGL rendering backend for DMA-BUF widget surfaces.
 //!
-//! Provides the common GPU infrastructure shared by all GPU-rendering widgets:
-//! GPU device setup, EGL context creation, and DMA-BUF-exportable buffer
-//! management. Widgets compose their own rendering pipeline on top — direct
-//! FBO rendering (flip-clock) or a shared femtovg FBO retargeted at each
-//! export buffer (wasm).
+//! Provides the common GPU infrastructure of the wasm host and the system overlays:
+//! GPU device setup, EGL context creation, and DMA-BUF-exportable buffer management.
+//! Each client composes its own rendering pipeline on top, such as the wasm host's
+//! shared femtovg FBO retargeted at each export buffer.
 
 use std::cell::RefCell;
 use std::ffi::c_void;
@@ -1240,10 +1239,6 @@ impl DoubleBufferState {
     }
 
     /// Destroy all allocated buffers, freeing GPU resources.
-    ///
-    /// Low-level helper for owners that manage the associated [`EglContext`]
-    /// themselves. Prefer [`DoubleBufferedEglState`] when possible so this
-    /// cleanup happens automatically in `Drop`.
     pub fn destroy_all(&mut self, ctx: &EglContext) {
         for buffer in &mut self.buffers {
             if let Some(buf) = buffer.take() {
@@ -1262,117 +1257,6 @@ impl DoubleBufferState {
         } else {
             false
         }
-    }
-}
-
-/// Owning EGL + double-buffer helper with automatic buffer cleanup.
-///
-/// This pairs [`EglContext`] with the internal double-buffer state so their
-/// destruction order is always correct: allocated export buffers are destroyed
-/// first, while the EGL/GL context is still alive, and only then is the
-/// context dropped. Widgets with direct-FBO double-buffer pipelines can use
-/// this instead of managing manual export-buffer cleanup in `Drop`.
-pub struct DoubleBufferedEglState {
-    ctx: EglContext,
-    buffers: DoubleBufferState,
-}
-
-impl fmt::Debug for DoubleBufferedEglState {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("DoubleBufferedEglState")
-            .field("ctx", &self.ctx)
-            .field("buffers", &self.buffers)
-            .finish()
-    }
-}
-
-impl DoubleBufferedEglState {
-    /// Create EGL context and empty double-buffer state at the given size.
-    pub fn new(width: u32, height: u32, attachment: Attachment) -> Result<Self> {
-        Ok(Self {
-            ctx: EglContext::new()?,
-            buffers: DoubleBufferState::new(width, height, attachment),
-        })
-    }
-
-    /// Get the glow OpenGL ES context.
-    pub fn gl(&self) -> &glow::Context {
-        self.ctx.gl()
-    }
-
-    /// Borrow the underlying [`EglContext`].
-    ///
-    /// Useful for callers that need to allocate sibling resources
-    /// (e.g. [`WidgetExportBuffer`]) against the same context.
-    #[must_use]
-    pub fn ctx(&self) -> &EglContext {
-        &self.ctx
-    }
-
-    /// Ensure the current back buffer is allocated, return a reference to it.
-    pub fn ensure_current(&mut self) -> Result<&ExportBuffer> {
-        self.buffers.ensure_current(&self.ctx)
-    }
-
-    /// Get a reference to the current back buffer (`None` if not yet allocated).
-    #[must_use]
-    pub fn current_ref(&self) -> Option<&ExportBuffer> {
-        self.buffers.current_ref()
-    }
-
-    #[must_use]
-    pub fn current_slot(&self) -> usize {
-        self.buffers.current_slot()
-    }
-
-    #[must_use]
-    pub fn allocated_slots(&self) -> [bool; EXPORT_BUFFER_SLOTS] {
-        self.buffers.allocated_slots()
-    }
-
-    /// Buffer width in pixels.
-    #[must_use]
-    pub fn width(&self) -> u32 {
-        self.buffers.width()
-    }
-
-    /// Buffer height in pixels.
-    #[must_use]
-    pub fn height(&self) -> u32 {
-        self.buffers.height()
-    }
-
-    /// Export the current buffer as DMA-BUF and swap to the next buffer.
-    ///
-    /// Returns the DMA-BUF info and the slot index of the exported buffer.
-    pub fn export_and_swap(&mut self) -> Result<(DmaBufInfo, usize)> {
-        self.buffers.export_and_swap()
-    }
-
-    /// Resize and drop any existing export buffers.
-    pub fn resize(&mut self, width: u32, height: u32) {
-        self.buffers.resize(&self.ctx, width, height);
-    }
-
-    pub fn destroy_slot(&mut self, slot: usize) -> bool {
-        self.buffers.destroy_slot(&self.ctx, slot)
-    }
-
-    /// Destroy all allocated export buffers, freeing the underlying CMA
-    /// memory immediately. Buffers will be lazily reallocated on the
-    /// next call to [`Self::ensure_current`] (and therefore on the next
-    /// frame).
-    ///
-    /// Used by lifecycle-aware widgets to release render-target memory
-    /// while the surface is in the `dormant` lifecycle state.
-    pub fn destroy_buffers(&mut self) {
-        self.buffers.destroy_all(&self.ctx);
-    }
-}
-
-impl Drop for DoubleBufferedEglState {
-    fn drop(&mut self) {
-        self.buffers.destroy_all(&self.ctx);
     }
 }
 

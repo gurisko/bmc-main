@@ -23,7 +23,7 @@ the init system set up for BMC).
 `WidgetEnv`, which contains only the Wayland display. At each spawn, `WaylandSpawner` receives that UUID as its
 `widget_key` argument and serializes it into `BMC_WIDGET_KEY`. The client supplies it to `get_widget_surface`. The
 compositor accepts only when the key names an `Accepting` retained registration. The key is routing identity, not a
-secret or an authentication boundary: all native widget components currently run as root and may read or reuse it.
+secret or an authentication boundary: all widget processes currently run as root and may read or reuse it.
 
 The coordinator registers a configured instance before spawning its process. That registration survives child crashes,
 ordinary stops, and upgrade pauses, and holds the latest placement and initial configuration. A registration is either
@@ -99,7 +99,7 @@ also re-emittable: when widget params change without a size change, the composit
 blob on the existing surface instead of stopping and respawning the widget process. Even on position changes, the widget
 does not respawn as positioning is a compositor concern, not a widget concern. The widget client surfaces the
 post-`configure_done` `params` event as a separate runtime event (`ParamUpdate`) so per-widget code can re-bind its
-state in place — plain Rust state plus a needs-render flag for the flip-clock, etc.
+state in place.
 
 Changes that *do* affect viewport size or shape still respawn — the widget only receives `configure(...)` and
 `display_info(...)` once, during the initial batch, so a new geometry needs a fresh process to size its renderer for.

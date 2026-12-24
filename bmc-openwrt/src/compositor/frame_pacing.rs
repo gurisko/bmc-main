@@ -27,7 +27,7 @@ pub use bmc_widget_protocol::FramePacing;
 
 /// The least time between two callbacks to one widget at half rate,
 /// about every second vblank of the 63 Hz panel: a ceiling near 30 Hz, not a target,
-/// since widgets render at their own content rate (flip-clock peaks at about 12 Hz).
+/// since widgets render at their own content rate.
 /// 32 ms rather than 1/30 s locks the cap to every other vblank,
 /// so submissions land on a flip instead of drifting across frames.
 const HALF_RATE_CALLBACK_INTERVAL: Duration = Duration::from_millis(32);

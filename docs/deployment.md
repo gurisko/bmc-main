@@ -37,8 +37,8 @@ ssh root@192.168.1.2 'umount /nix 2>/dev/null; rm -rf /mnt/data/nix /nix'
 ## deck deploy — Deploy packages to an initialized device
 
 `nix run .#bmc-tui -- deploy` is the primary means of deployment throughout day-to-day development. This kind of
-deployment always builds Nix packages, though. So for faster iteration on a single component, like a native widget or
-compositor, you might prefer `nix-cargo-deploy.sh`.
+deployment always builds Nix packages, though. So for faster iteration on a single component, like the compositor or the
+wasm host, you might prefer `nix-cargo-deploy.sh`.
 
 It builds Nix flake packages and copies their entire closures to the device's `/nix/store` using `nix copy`, then
 installs them into the bmc profile via one `bmc-nix-cli` call. That call runs the `bmc-nix-cli` built from the same
@@ -121,11 +121,8 @@ Copies a locally cargo-built native binary directly to the device for fast devel
 to `/mnt/data/tmp/cargo-deploy/`, and the existing profile entry under `/run/current-profile/` is repointed to that
 staged binary via symlink. Dynamic linker and rpath dependencies are copied over with `nix copy`.
 
-This script handles only native binaries (compositor, wasm host and native widgets). **Wasm widgets are never deployed
-through this script** — use `deck deploy` for wasm widgets.
-
-This is not suitable for deploying a brand new widget package directly. It only redeploys targets that already exist in
-the profile. Deploy the widget package first via `deck deploy`, then iterate with `nix-cargo-deploy.sh`.
+This script handles only native binaries (the compositor and the wasm host). **Wasm widgets are never deployed through
+this script** — use `deck deploy` for wasm widgets.
 
 The device must already have the packages deployed via `deck deploy` (so the target paths exist).
 
@@ -137,10 +134,6 @@ The device must already have the packages deployed via `deck deploy` (so the tar
 
 # Deploy the wasm host (bmc-wasm-host) along with its font store path
 ./scripts/nix-cargo-deploy.sh host 192.168.1.2
-
-# Deploy a native widget by name (built for armv7-unknown-linux-gnueabihf)
-./scripts/nix-cargo-deploy.sh widget flip-clock 192.168.1.2
-DEVICE_IP=192.168.1.2 ./scripts/nix-cargo-deploy.sh widget flip-clock
 ```
 
 In case you need to add extra cargo flags, such as a --features flag, use `CARGO_EXTRA_FLAGS` environment variable.
@@ -148,11 +141,10 @@ In case you need to add extra cargo flags, such as a --features flag, use `CARGO
 The script resolves Cargo `target_directory` dynamically (so `CARGO_TARGET_DIR` and Cargo config overrides are honored).
 With default settings, binaries are expected at these standard cross-compilation output paths:
 
-| Command         | Local binary path                                                |
-| --------------- | ---------------------------------------------------------------- |
-| `compositor`    | `target/armv7-unknown-linux-gnueabihf/release/bmc-openwrt`       |
-| `host`          | `target/armv7-unknown-linux-gnueabihf/release/bmc-wasm-host`     |
-| `widget <name>` | `target/armv7-unknown-linux-gnueabihf/release/bmc-widget-<name>` |
+| Command      | Local binary path                                            |
+| ------------ | ------------------------------------------------------------ |
+| `compositor` | `target/armv7-unknown-linux-gnueabihf/release/bmc-openwrt`   |
+| `host`       | `target/armv7-unknown-linux-gnueabihf/release/bmc-wasm-host` |
 
 The script will build these binaries itself through `cargo build`. The script assumes you're in a dev shell, such as
 ".#armv7-glibc-release". As a one-liner, use

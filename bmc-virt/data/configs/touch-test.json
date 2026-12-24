@@ -11,10 +11,8 @@
           "row": 0,
           "col": 0,
           "size": "full",
-          "widget_type_id": "550e8400-e29b-41d4-a716-446655440002",
-          "params": {
-            "mode": "flat"
-          }
+          "widget_type_id": "fbc867c9-b722-4bdb-8738-c15d20fe2b88",
+          "params": {}
         }
       ]
     },
@@ -28,10 +26,8 @@
           "row": 0,
           "col": 0,
           "size": "full",
-          "widget_type_id": "550e8400-e29b-41d4-a716-446655440002",
-          "params": {
-            "mode": "extruded"
-          }
+          "widget_type_id": "fbc867c9-b722-4bdb-8738-c15d20fe2b88",
+          "params": {}
         }
       ]
     },

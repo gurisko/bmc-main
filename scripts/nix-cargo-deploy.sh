@@ -28,12 +28,10 @@
 # Commands:
 #   compositor [device-ip]        - deploy bmc-openwrt binary
 #   host [device-ip]              - deploy bmc-wasm-host binary and its font store path
-#   widget <name> [device-ip]     - deploy a widget by name (e.g. flip-clock)
 #
 # Examples:
 #   ./scripts/nix-cargo-deploy.sh compositor 192.168.1.2
-#   ./scripts/nix-cargo-deploy.sh widget flip-clock 192.168.1.2
-#   DEVICE_IP=192.168.1.2 ./scripts/nix-cargo-deploy.sh widget flip-clock
+#   DEVICE_IP=192.168.1.2 ./scripts/nix-cargo-deploy.sh host
 #
 # Prerequisites:
 #   - Executed in a devshell, such as .#armv7-glibc-release
@@ -48,9 +46,8 @@ deploy_dir="/mnt/data/tmp/cargo-deploy"
 # Store paths the binary reads at runtime, copied along with its linker and libraries.
 store_paths=()
 
-cmd="${1:?Usage: nix-cargo-deploy.sh <compositor|host|widget> ...}"
+cmd="${1:?Usage: nix-cargo-deploy.sh <compositor|host> ...}"
 shift
-label="$cmd"
 
 # Honor CARGO_TARGET_DIR / config.toml overrides instead of assuming ./target.
 target_dir=$(cargo metadata --format-version=1 --no-deps \
@@ -77,18 +74,9 @@ host)
     profile_path="${profile}/bin/bmc-wasm-host"
     store_paths=("$BMC_FONTS_DIR")
     ;;
-widget)
-    name="${1:?Usage: nix-cargo-deploy.sh widget <name> [device-ip]}"
-    shift
-    device="${1:-${DEVICE_IP:?Set DEVICE_IP or pass as argument}}"
-    local_bin="${bin_dir}/bmc-widget-${name}"
-    bin_name="bmc-widget-${name}"
-    profile_path="${profile}/lib/bmc-widgets/${name}/bin/bmc-widget-${name}"
-    label="widget ${name}"
-    ;;
 *)
     echo "Unknown command: ${cmd}"
-    echo "Usage: nix-cargo-deploy.sh <compositor|host|widget> ..."
+    echo "Usage: nix-cargo-deploy.sh <compositor|host> ..."
     exit 1
     ;;
 esac
@@ -123,7 +111,7 @@ if [ "$cmd" = "compositor" ]; then
     fi
 fi
 
-echo "Deploying ${label} to ${device}..."
+echo "Deploying ${cmd} to ${device}..."
 
 # Copy nix store paths (dynamic linker + rpath libraries) to the device
 interp=$(patchelf --print-interpreter "$local_bin")

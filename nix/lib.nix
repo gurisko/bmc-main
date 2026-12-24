@@ -46,6 +46,4 @@ in
   inherit (serviceLib) mkOpenWrtService mkOpenWrtDaemon;
   inherit mkIndex mkTarball mkPackageFeed;
   mkCorePackage = import ./pkgs/core/package.nix { inherit pkgs lib; };
-  inherit (import ./widget.nix { inherit pkgs lib autopatchelfBinaries; })
-    mkWidgetPackage mkAllWidgets;
 }

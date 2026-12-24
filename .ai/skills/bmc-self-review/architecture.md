@@ -50,7 +50,7 @@ For each changed path, re-read the matching docs and fix whatever the diff made 
 | Changed paths                                   | Docs                                                                                              |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | `bmc-wasm-host/`, `bmc-wasm-runtime/`           | `docs/devel/wasm-host/`                                                                           |
-| `bmc-widget*/`, `widgets-wasm/`, `widgets/`     | `docs/devel/wasm-widgets/`, `docs/devel/widget-*.md`                                              |
+| `bmc-widget*/`, `widgets-wasm/`                 | `docs/devel/wasm-widgets/`, `docs/devel/widget-*.md`                                              |
 | `system-overlays/`, `deck-*-v1/`                | `docs/devel/system-overlays/`                                                                     |
 | `bmc-grpc/proto/`                               | `docs/devel/grpc/`, `docs/devel/frontend.md`                                                      |
 | `bmc-upgrade/`, `bmc-nix/`                      | `docs/devel/upgrades.md`, `docs/devel/profiles.md`, `docs/devel/firmware-package-interlinking.md` |

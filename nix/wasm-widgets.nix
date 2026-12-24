@@ -47,7 +47,7 @@
 , wasmReleaseProfiles    # attrset { wasmExamples = profile; wasmWidgets = profile; ... }
 , crates                 # bmc.crates
 , autopatchelfBinaries   # bmc.lib.autopatchelfBinaries
-, widgetRuntimeDeps      # deps.widgetRuntimeDeps (expects .native fn)
+, widgetRuntimeDeps      # deps.widgetRuntimeDeps, a function of the target pkgs
 , fonts                  # deps.fonts, baked into the host as BMC_FONTS_DIR
 , widgetCatalog          # workspace.nix:wasmWidgetCatalog (name → entry)
 , wasmAssets             # native bmc-wasm-assets extractor
@@ -129,25 +129,20 @@ let
   wasmWidgets = lib.mapAttrs (name: _: mkWidgetWasm name) widgetCatalog;
 
   # Per-widget thin wrapper binary. One build, any number of widgets
-  # exec it. autopatchelfBinaries (not mkWidgetPackage) — the thin has
-  # no manifest of its own. The binary ends up at $out/bin/bmc-wasm-thin.
+  # exec it. The binary ends up at $out/bin/bmc-wasm-thin.
   thin = autopatchelfBinaries {
     drv = profile.buildCrate crates.wasm-thin { };
-    runtimeDeps = widgetRuntimeDeps.native profile.pkgs;
+    runtimeDeps = widgetRuntimeDeps profile.pkgs;
   };
 
   # Shared host binary (one build, any number of widgets use it).
-  # autopatchelfBinaries (not mkWidgetPackage) — the host has no manifest
-  # of its own. The binary ends up at $out/bin/bmc-wasm-host.
+  # The binary ends up at $out/bin/bmc-wasm-host.
   host = autopatchelfBinaries {
     drv = profile.buildCrate crates.wasm-host {
       features = hostFeatures;
       env.BMC_FONTS_DIR = "${fonts}";
     };
-    # widgetRuntimeDeps.native is a function; call with the profile's
-    # target pkgs (armv7Pkgs for glibc arm profiles) — same convention
-    # mkWidgetPackage uses internally.
-    runtimeDeps = widgetRuntimeDeps.native profile.pkgs;
+    runtimeDeps = widgetRuntimeDeps profile.pkgs;
   };
 
   mkWasmLauncher = { thin }:

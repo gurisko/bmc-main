@@ -491,14 +491,9 @@ def copy_closures(nix: Nix, dev: Device, plan: Deployment) -> str:
 # Removal is advisory — a device without the package is already right,
 # so a failure never blocks a deploy.
 
-# Predates the `widget-` prefix and shares store paths with its successor,
-# so leaving it makes add-packages fail on a symlink conflict.
-_COLLIDING: dict[str, tuple[str, ...]] = {
-    "flip-clock": ("widget-flip-clock",),
-}
-
 # No longer ships, so a device keeping it shows a catalog entry with no binary.
 _RETIRED: dict[str, tuple[str, ...]] = {
+    "widget-flip-clock": ("widget-clock",),
     "widget-mining-info": (
         "widget-miner-info-mining",
         "widget-miner-info-geek",
@@ -530,7 +525,7 @@ def remove_superseded_packages(dev: Device, plan: Deployment) -> str:
     built = {b.name for b in plan.built}
     names = [
         name
-        for name, successors in (_COLLIDING | _RETIRED).items()
+        for name, successors in _RETIRED.items()
         if any(successor in built for successor in successors)
     ]
     done_if(not names)

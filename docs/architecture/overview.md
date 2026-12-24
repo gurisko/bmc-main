@@ -24,7 +24,7 @@ bmc-main and bos-main share some libraries (`bmc-net-types`, `bmc-net-drv`, `tim
 ### Core logic
 
 - **bmc** — state machine, startup orchestration, web server, gRPC API; also owns the persisted scene-cycling and
-  account data structures (rendering itself lives in the per-widget crates under `widgets/`).
+  account data structures (rendering itself lives in the wasm widgets under `widgets-wasm/`).
 
 ### Hardware drivers
 
@@ -123,7 +123,8 @@ compositor thread, which updates which widget surfaces are visible and which sce
 - **OpenWrt image** — built from source via Nix flake (`bmc-virt/flake.nix`). Custom kernel with
   `CONFIG_PROC_PAGE_MONITOR=y` for rr debugger support.
 - **Compositor** — Smithay-based Wayland server in `bmc-openwrt/src/compositor/`, rendering through EGL/GLES2 onto a
-  DRM/GBM output. Widgets are separate Wayland-client crates under `widgets/`, packaged into `lib/bmc-widgets`.
+  DRM/GBM output. Widgets are wasm modules under `widgets-wasm/`, run by the `bmc-wasm-host` Wayland client and packaged
+  into `lib/bmc-widgets`.
 
 ## Emulation (bmc-virt)
 

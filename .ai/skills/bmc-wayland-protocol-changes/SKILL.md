@@ -5,10 +5,10 @@ description: Use when changing one of this repo's Wayland protocols (`deck-widge
 
 # Changing a Wayland protocol
 
-The compositor (`bmc-openwrt`) and its clients (`bmc-widget`, which every widget host and native widget links, and the
-overlays through `bmc-system-overlay`) are built from the same XML, but they do not always ship together: a widget
-package built against an older protocol keeps running on a newer compositor. Every change has to stay readable by a peer
-built from the XML as it was before it.
+The compositor (`bmc-openwrt`) and its clients (`bmc-widget`, which the wasm widget host links, and the overlays through
+`bmc-system-overlay`) are built from the same XML, but they do not always ship together: a widget package built against
+an older protocol keeps running on a newer compositor. Every change has to stay readable by a peer built from the XML as
+it was before it.
 
 ## Opcodes are positions
 
