@@ -596,9 +596,6 @@ let
       archConfigs))
   );
 
-  armv7lPkgs = pkgs.pkgsCross.armv7l-hf-multiplatform.pkgsStatic;
-  bmc-video-play-armv7 = armv7lPkgs.callPackage ./bmc-video/package.nix { };
-
   # Native individual widget packages (for bmc-mock)
   nativeWidgetPackages = builtins.listToAttrs (lib.mapAttrsToList
     (name: widget: {
@@ -742,7 +739,6 @@ in
     inherit sounds fonts;
   };
   packages = cratePackages // widgetPackages // combinedWidgetPackages // nativeWidgetPackages // specialPackages // initArtifacts.packages // {
-    inherit bmc-video-play-armv7;
     bmc-mock = bmc.profiles.fast.buildCrate bmc.crates.bmc-mock { };
     bmc-nix-cli = bmc.profiles.fast.buildCrate bmc.crates.bmc-nix-cli { };
     wasm-test-runner = bmc.profiles.ci-optimised.buildCrate bmc.crates.wasm-test-runner {
