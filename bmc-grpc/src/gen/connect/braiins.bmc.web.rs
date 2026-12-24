@@ -2922,12 +2922,6 @@ pub const CONFIGURATION_SERVICE_SET_NUMBER_FORMAT_SPEC: ::connectrpc::Spec = ::c
         ::connectrpc::StreamType::Unary,
     )
     .with_idempotency_level(::connectrpc::IdempotencyLevel::Unknown);
-/// Static [`Spec`](::connectrpc::Spec) for the `SetDataCollection` RPC, as seen by the server; the generated client passes it with [`origin`](::connectrpc::Spec::origin) `Client` (compare across sides with [`Spec::same_method`](::connectrpc::Spec::same_method)).
-pub const CONFIGURATION_SERVICE_SET_DATA_COLLECTION_SPEC: ::connectrpc::Spec = ::connectrpc::Spec::server(
-        "/braiins.bmc.web.ConfigurationService/SetDataCollection",
-        ::connectrpc::StreamType::Unary,
-    )
-    .with_idempotency_level(::connectrpc::IdempotencyLevel::Unknown);
 /// Static [`Spec`](::connectrpc::Spec) for the `ShowSecondsInStatusBar` RPC, as seen by the server; the generated client passes it with [`origin`](::connectrpc::Spec::origin) `Client` (compare across sides with [`Spec::same_method`](::connectrpc::Spec::same_method)).
 pub const CONFIGURATION_SERVICE_SHOW_SECONDS_IN_STATUS_BAR_SPEC: ::connectrpc::Spec = ::connectrpc::Spec::server(
         "/braiins.bmc.web.ConfigurationService/ShowSecondsInStatusBar",
@@ -3347,29 +3341,6 @@ pub trait ConfigurationService: Send + Sync + 'static {
         request: ::connectrpc::ServiceRequest<
             '_,
             crate::proto::braiins::bmc::web::SetNumberFormatRequest,
-        >,
-    ) -> impl ::std::future::Future<
-        Output = ::connectrpc::ServiceResult<
-            impl ::connectrpc::Encodable<
-                ::buffa_types::google::protobuf::Empty,
-            > + Send + use<'a, Self>,
-        >,
-    > + Send;
-    /// Handle the SetDataCollection RPC.
-    ///
-    /// `'a` lets the response body borrow from `&self` (e.g. server-resident state).
-    ///
-    /// `request` is borrowed from the request body and is valid for the
-    /// duration of the call; message fields are read directly on it
-    /// (zero-copy). The response cannot borrow from `request` — use
-    /// `.to_owned_message()` (or copy the specific fields) for anything
-    /// returned, stored, or moved into `tokio::spawn`.
-    fn set_data_collection<'a>(
-        &'a self,
-        ctx: ::connectrpc::RequestContext,
-        request: ::connectrpc::ServiceRequest<
-            '_,
-            ::buffa_types::google::protobuf::BoolValue,
         >,
     ) -> impl ::std::future::Future<
         Output = ::connectrpc::ServiceResult<
@@ -4045,33 +4016,6 @@ impl<S: ConfigurationService> ConfigurationServiceExt for S {
             .with_spec(CONFIGURATION_SERVICE_SET_NUMBER_FORMAT_SPEC)
             .route_view(
                 CONFIGURATION_SERVICE_SERVICE_NAME,
-                "SetDataCollection",
-                {
-                    let svc = ::std::sync::Arc::clone(&self);
-                    ::connectrpc::view_handler_fn(move |
-                        ctx,
-                        req: ::buffa::view::OwnedView<
-                            ::buffa_types::google::protobuf::__buffa::view::BoolValueView<
-                                'static,
-                            >,
-                        >,
-                        format|
-                    {
-                        let svc = ::std::sync::Arc::clone(&svc);
-                        async move {
-                            let sreq = ::connectrpc::ServiceRequest::<
-                                ::buffa_types::google::protobuf::BoolValue,
-                            >::from_parts(req.reborrow(), req.bytes());
-                            svc.set_data_collection(ctx, sreq)
-                                .await?
-                                .encode::<::buffa_types::google::protobuf::Empty>(format)
-                        }
-                    })
-                },
-            )
-            .with_spec(CONFIGURATION_SERVICE_SET_DATA_COLLECTION_SPEC)
-            .route_view(
-                CONFIGURATION_SERVICE_SERVICE_NAME,
                 "ShowSecondsInStatusBar",
                 {
                     let svc = ::std::sync::Arc::clone(&self);
@@ -4512,12 +4456,6 @@ for ConfigurationServiceServer<T> {
                         .with_spec(CONFIGURATION_SERVICE_SET_NUMBER_FORMAT_SPEC),
                 )
             }
-            "SetDataCollection" => {
-                Some(
-                    ::connectrpc::dispatcher::codegen::MethodDescriptor::unary(false)
-                        .with_spec(CONFIGURATION_SERVICE_SET_DATA_COLLECTION_SPEC),
-                )
-            }
             "ShowSecondsInStatusBar" => {
                 Some(
                     ::connectrpc::dispatcher::codegen::MethodDescriptor::unary(false)
@@ -4886,26 +4824,6 @@ for ConfigurationServiceServer<T> {
                         crate::proto::braiins::bmc::web::SetNumberFormatRequest,
                     >::from_parts(&req, &body);
                     svc.set_number_format(ctx, req)
-                        .await?
-                        .encode::<::buffa_types::google::protobuf::Empty>(format)
-                })
-            }
-            "SetDataCollection" => {
-                let svc = ::std::sync::Arc::clone(&self.inner);
-                Box::pin(async move {
-                    let body = ::connectrpc::dispatcher::codegen::request_proto_bytes::<
-                        ::buffa_types::google::protobuf::BoolValue,
-                    >(request.encoded()?, format)?;
-                    let req: ::buffa_types::google::protobuf::__buffa::view::BoolValueView<
-                        '_,
-                    > = ::connectrpc::dispatcher::codegen::decode_borrowed_request_view(
-                        &body,
-                        ctx.decode_options(),
-                    )?;
-                    let req = ::connectrpc::ServiceRequest::<
-                        ::buffa_types::google::protobuf::BoolValue,
-                    >::from_parts(&req, &body);
-                    svc.set_data_collection(ctx, req)
                         .await?
                         .encode::<::buffa_types::google::protobuf::Empty>(format)
                 })
@@ -5851,47 +5769,6 @@ where
                 &self.transport,
                 &self.config,
                 CONFIGURATION_SERVICE_SET_NUMBER_FORMAT_SPEC
-                    .with_origin(::connectrpc::SpecOrigin::Client),
-                request,
-                options,
-            )
-            .await
-    }
-    /// Call the SetDataCollection RPC. Sends a request to /braiins.bmc.web.ConfigurationService/SetDataCollection.
-    pub async fn set_data_collection(
-        &self,
-        request: ::buffa_types::google::protobuf::BoolValue,
-    ) -> Result<
-        ::connectrpc::client::UnaryResponse<
-            ::buffa::view::OwnedView<
-                ::buffa_types::google::protobuf::__buffa::view::EmptyView<'static>,
-            >,
-        >,
-        ::connectrpc::ConnectError,
-    > {
-        self.set_data_collection_with_options(
-                request,
-                ::connectrpc::client::CallOptions::default(),
-            )
-            .await
-    }
-    /// Call the SetDataCollection RPC with explicit per-call options. Options override [`ClientConfig`](::connectrpc::client::ClientConfig) defaults.
-    pub async fn set_data_collection_with_options(
-        &self,
-        request: ::buffa_types::google::protobuf::BoolValue,
-        options: ::connectrpc::client::CallOptions,
-    ) -> Result<
-        ::connectrpc::client::UnaryResponse<
-            ::buffa::view::OwnedView<
-                ::buffa_types::google::protobuf::__buffa::view::EmptyView<'static>,
-            >,
-        >,
-        ::connectrpc::ConnectError,
-    > {
-        ::connectrpc::client::call_unary(
-                &self.transport,
-                &self.config,
-                CONFIGURATION_SERVICE_SET_DATA_COLLECTION_SPEC
                     .with_origin(::connectrpc::SpecOrigin::Client),
                 request,
                 options,

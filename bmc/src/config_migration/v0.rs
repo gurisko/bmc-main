@@ -48,7 +48,6 @@ pub struct Config {
     /// single field that fails — never the whole migration.
     pub scene_cycling: Option<serde_json::Value>,
     pub localization: Option<serde_json::Value>,
-    pub data_collection: Option<serde_json::Value>,
     pub brightness_pct: Option<serde_json::Value>,
     pub night_mode: Option<serde_json::Value>,
     pub sound_volume_pct: Option<serde_json::Value>,

@@ -39,8 +39,6 @@ import {
 import css from './Setup.scss';
 
 export interface SetupProps extends LocalizationFieldsProps, PasswordFieldsProps {
-    // dataCollection: iField<boolean>;
-
     onSubmit(): void;
     submitDisabled?: boolean;
     submitting?: boolean;
@@ -84,26 +82,6 @@ export function Setup(props: SetupProps) {
             <Form className={css.form} onKeyDownCapture={catchEscapeKey}>
                 <LocalizationFields $={$} {...fields} />
                 <PasswordFields $={$} {...fields} />
-
-                {/*
-                <FieldSet title={formatMessage({ defaultMessage: 'Usage Data' })}>
-                    <Field
-                        variant="light"
-                        title={formatMessage({ defaultMessage: 'Data Collection' })}
-                        description={formatMessage({
-                            defaultMessage: 'Allow anonymous data collection to improve the product',
-                        })}
-                        disabled={dataCollection.disabled}
-                    >
-                        <Toggle
-                            id={$('data-collection')}
-                            toggled={!!dataCollection.value}
-                            onToggle={dataCollection.onChange}
-                            disabled={dataCollection.disabled}
-                        />
-                    </Field>
-                </FieldSet>
-                */}
             </Form>
         </Layout>
     );

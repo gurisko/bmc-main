@@ -4135,11 +4135,6 @@ pub struct GeneralSettingsDataResponse {
     pub date_format: ::buffa::EnumValue<DateFormat>,
     /// Field 3: `number_format`
     pub number_format: ::buffa::EnumValue<NumberFormat>,
-    /// Field 4: `data_collection`
-    pub data_collection: ::buffa::MessageField<
-        ::buffa_types::google::protobuf::BoolValue,
-        ::buffa::Inline<::buffa_types::google::protobuf::BoolValue>,
-    >,
     /// Field 5: `show_seconds_status_bar`
     pub show_seconds_status_bar: ::buffa::MessageField<
         ::buffa_types::google::protobuf::BoolValue,
@@ -4163,7 +4158,6 @@ impl ::core::fmt::Debug for GeneralSettingsDataResponse {
             .field("time_format", &self.time_format)
             .field("date_format", &self.date_format)
             .field("number_format", &self.number_format)
-            .field("data_collection", &self.data_collection)
             .field("show_seconds_status_bar", &self.show_seconds_status_bar)
             .field("first_day_of_week", &self.first_day_of_week)
             .field("temperature_unit", &self.temperature_unit)
@@ -4229,14 +4223,6 @@ impl ::buffa::Message for GeneralSettingsDataResponse {
                 size += 1u64 + ::buffa::types::int32_encoded_len(val) as u64;
             }
         }
-        if self.data_collection.is_set() {
-            let __slot = __cache.reserve();
-            let inner_size = self.data_collection.compute_size(__cache);
-            __cache.set(__slot, inner_size);
-            size
-                += 1u64 + ::buffa::encoding::varint_len(inner_size as u64) as u64
-                    + inner_size as u64;
-        }
         if self.show_seconds_status_bar.is_set() {
             let __slot = __cache.reserve();
             let inner_size = self.show_seconds_status_bar.compute_size(__cache);
@@ -4292,14 +4278,6 @@ impl ::buffa::Message for GeneralSettingsDataResponse {
             if val != 0 {
                 ::buffa::types::put_int32_field(3u32, val, buf);
             }
-        }
-        if self.data_collection.is_set() {
-            ::buffa::types::put_len_delimited_header(
-                4u32,
-                u64::from(__cache.consume_next()),
-                buf,
-            );
-            self.data_collection.write_to(__cache, buf);
         }
         if self.show_seconds_status_bar.is_set() {
             ::buffa::types::put_len_delimited_header(
@@ -4369,17 +4347,6 @@ impl ::buffa::Message for GeneralSettingsDataResponse {
                     ::buffa::types::decode_int32(buf)?,
                 );
             }
-            4u32 => {
-                ::buffa::encoding::check_wire_type(
-                    tag,
-                    ::buffa::encoding::WireType::LengthDelimited,
-                )?;
-                ::buffa::Message::merge_length_delimited(
-                    self.data_collection.get_or_insert_default(),
-                    buf,
-                    ctx,
-                )?;
-            }
             5u32 => {
                 ::buffa::encoding::check_wire_type(
                     tag,
@@ -4440,7 +4407,6 @@ impl ::buffa::Message for GeneralSettingsDataResponse {
         self.time_format = ::buffa::EnumValue::from(0);
         self.date_format = ::buffa::EnumValue::from(0);
         self.number_format = ::buffa::EnumValue::from(0);
-        self.data_collection = ::buffa::MessageField::none();
         self.show_seconds_status_bar = ::buffa::MessageField::none();
         self.first_day_of_week = ::buffa::EnumValue::from(0);
         self.temperature_unit = ::buffa::EnumValue::from(0);
@@ -11126,8 +11092,6 @@ pub struct SettingsRequest {
     pub number_format: ::buffa::EnumValue<NumberFormat>,
     /// Field 5: `password`
     pub password: ::core::option::Option<::buffa::alloc::string::String>,
-    /// Field 6: `data_collection`
-    pub data_collection: bool,
     /// Field 7: `temperature_unit`
     pub temperature_unit: ::buffa::EnumValue<TemperatureUnit>,
     /// Field 8: `unit_system`
@@ -11147,7 +11111,6 @@ impl ::core::fmt::Debug for SettingsRequest {
             .field("date_format", &self.date_format)
             .field("number_format", &self.number_format)
             .field("password", &self.password)
-            .field("data_collection", &self.data_collection)
             .field("temperature_unit", &self.temperature_unit)
             .field("unit_system", &self.unit_system)
             .field("network", &self.network)
@@ -11229,9 +11192,6 @@ impl ::buffa::Message for SettingsRequest {
         if let Some(ref v) = self.password {
             size += 1u64 + ::buffa::types::string_encoded_len(v) as u64;
         }
-        if self.data_collection {
-            size += 1u64 + ::buffa::types::BOOL_ENCODED_LEN as u64;
-        }
         {
             let val = self.temperature_unit.to_i32();
             if val != 0 {
@@ -11295,9 +11255,6 @@ impl ::buffa::Message for SettingsRequest {
         }
         if let Some(ref v) = self.password {
             ::buffa::types::put_string_field(5u32, v, buf);
-        }
-        if self.data_collection {
-            ::buffa::types::put_bool_field(6u32, self.data_collection, buf);
         }
         {
             let val = self.temperature_unit.to_i32();
@@ -11388,13 +11345,6 @@ impl ::buffa::Message for SettingsRequest {
                     buf,
                 )?;
             }
-            6u32 => {
-                ::buffa::encoding::check_wire_type(
-                    tag,
-                    ::buffa::encoding::WireType::Varint,
-                )?;
-                self.data_collection = ::buffa::types::decode_bool(buf)?;
-            }
             7u32 => {
                 ::buffa::encoding::check_wire_type(
                     tag,
@@ -11459,7 +11409,6 @@ impl ::buffa::Message for SettingsRequest {
         self.date_format = ::buffa::EnumValue::from(0);
         self.number_format = ::buffa::EnumValue::from(0);
         self.password = ::core::option::Option::None;
-        self.data_collection = false;
         self.temperature_unit = ::buffa::EnumValue::from(0);
         self.unit_system = ::buffa::EnumValue::from(0);
         self.network = ::buffa::MessageField::none();
@@ -11479,11 +11428,6 @@ pub struct SettingsDataResponse {
     pub date_format: ::buffa::EnumValue<DateFormat>,
     /// Field 5: `number_format`
     pub number_format: ::buffa::EnumValue<NumberFormat>,
-    /// Field 6: `data_collection`
-    pub data_collection: ::buffa::MessageField<
-        ::buffa_types::google::protobuf::BoolValue,
-        ::buffa::Inline<::buffa_types::google::protobuf::BoolValue>,
-    >,
     /// Field 7: `temperature_unit`
     pub temperature_unit: ::buffa::EnumValue<TemperatureUnit>,
     /// Field 8: `unit_system`
@@ -11503,7 +11447,6 @@ impl ::core::fmt::Debug for SettingsDataResponse {
             .field("timezone_id", &self.timezone_id)
             .field("date_format", &self.date_format)
             .field("number_format", &self.number_format)
-            .field("data_collection", &self.data_collection)
             .field("temperature_unit", &self.temperature_unit)
             .field("unit_system", &self.unit_system)
             .field("pool", &self.pool)
@@ -11580,14 +11523,6 @@ impl ::buffa::Message for SettingsDataResponse {
                 size += 1u64 + ::buffa::types::int32_encoded_len(val) as u64;
             }
         }
-        if self.data_collection.is_set() {
-            let __slot = __cache.reserve();
-            let inner_size = self.data_collection.compute_size(__cache);
-            __cache.set(__slot, inner_size);
-            size
-                += 1u64 + ::buffa::encoding::varint_len(inner_size as u64) as u64
-                    + inner_size as u64;
-        }
         {
             let val = self.temperature_unit.to_i32();
             if val != 0 {
@@ -11656,14 +11591,6 @@ impl ::buffa::Message for SettingsDataResponse {
             if val != 0 {
                 ::buffa::types::put_int32_field(5u32, val, buf);
             }
-        }
-        if self.data_collection.is_set() {
-            ::buffa::types::put_len_delimited_header(
-                6u32,
-                u64::from(__cache.consume_next()),
-                buf,
-            );
-            self.data_collection.write_to(__cache, buf);
         }
         {
             let val = self.temperature_unit.to_i32();
@@ -11754,17 +11681,6 @@ impl ::buffa::Message for SettingsDataResponse {
                     ::buffa::types::decode_int32(buf)?,
                 );
             }
-            6u32 => {
-                ::buffa::encoding::check_wire_type(
-                    tag,
-                    ::buffa::encoding::WireType::LengthDelimited,
-                )?;
-                ::buffa::Message::merge_length_delimited(
-                    self.data_collection.get_or_insert_default(),
-                    buf,
-                    ctx,
-                )?;
-            }
             7u32 => {
                 ::buffa::encoding::check_wire_type(
                     tag,
@@ -11829,7 +11745,6 @@ impl ::buffa::Message for SettingsDataResponse {
         self.timezone_id.clear();
         self.date_format = ::buffa::EnumValue::from(0);
         self.number_format = ::buffa::EnumValue::from(0);
-        self.data_collection = ::buffa::MessageField::none();
         self.temperature_unit = ::buffa::EnumValue::from(0);
         self.unit_system = ::buffa::EnumValue::from(0);
         self.pool = ::buffa::MessageField::none();
@@ -27023,10 +26938,6 @@ pub mod __buffa {
             pub date_format: ::buffa::EnumValue<super::super::DateFormat>,
             /// Field 3: `number_format`
             pub number_format: ::buffa::EnumValue<super::super::NumberFormat>,
-            /// Field 4: `data_collection`
-            pub data_collection: ::buffa::MessageFieldView<
-                ::buffa_types::google::protobuf::__buffa::view::BoolValueView<'a>,
-            >,
             /// Field 5: `show_seconds_status_bar`
             pub show_seconds_status_bar: ::buffa::MessageFieldView<
                 ::buffa_types::google::protobuf::__buffa::view::BoolValueView<'a>,
@@ -27105,31 +27016,6 @@ pub mod __buffa {
                         view.number_format = ::buffa::EnumValue::from(
                             ::buffa::types::decode_int32(&mut cur)?,
                         );
-                    }
-                    4u32 => {
-                        ::buffa::encoding::check_wire_type(
-                            tag,
-                            ::buffa::encoding::WireType::LengthDelimited,
-                        )?;
-                        let __sub_ctx = ctx.descend()?;
-                        let sub = ::buffa::types::borrow_bytes(&mut cur)?;
-                        match view.data_collection.as_mut() {
-                            Some(existing) => {
-                                ::buffa::MessageView::merge_into_view(
-                                    existing,
-                                    sub,
-                                    __sub_ctx,
-                                )?
-                            }
-                            None => {
-                                view.data_collection = ::buffa::MessageFieldView::set(
-                                    <::buffa_types::google::protobuf::__buffa::view::BoolValueView as ::buffa::MessageView>::decode_view_ctx(
-                                        sub,
-                                        __sub_ctx,
-                                    )?,
-                                );
-                            }
-                        }
                     }
                     5u32 => {
                         ::buffa::encoding::check_wire_type(
@@ -27219,15 +27105,6 @@ pub mod __buffa {
                     time_format: self.time_format,
                     date_format: self.date_format,
                     number_format: self.number_format,
-                    data_collection: match self.data_collection.as_option() {
-                        Some(v) => {
-                            ::buffa::MessageField::<
-                                ::buffa_types::google::protobuf::BoolValue,
-                                ::buffa::Inline<::buffa_types::google::protobuf::BoolValue>,
-                            >::some(v.to_owned_from_source(__buffa_src)?)
-                        }
-                        None => ::buffa::MessageField::none(),
-                    },
                     show_seconds_status_bar: match self
                         .show_seconds_status_bar
                         .as_option()
@@ -27271,14 +27148,6 @@ pub mod __buffa {
                     if val != 0 {
                         size += 1u64 + ::buffa::types::int32_encoded_len(val) as u64;
                     }
-                }
-                if self.data_collection.is_set() {
-                    let __slot = __cache.reserve();
-                    let inner_size = self.data_collection.compute_size(__cache);
-                    __cache.set(__slot, inner_size);
-                    size
-                        += 1u64 + ::buffa::encoding::varint_len(inner_size as u64) as u64
-                            + inner_size as u64;
                 }
                 if self.show_seconds_status_bar.is_set() {
                     let __slot = __cache.reserve();
@@ -27336,14 +27205,6 @@ pub mod __buffa {
                     if val != 0 {
                         ::buffa::types::put_int32_field(3u32, val, buf);
                     }
-                }
-                if self.data_collection.is_set() {
-                    ::buffa::types::put_len_delimited_header(
-                        4u32,
-                        u64::from(__cache.consume_next()),
-                        buf,
-                    );
-                    self.data_collection.write_to(__cache, buf);
                 }
                 if self.show_seconds_status_bar.is_set() {
                     ::buffa::types::put_len_delimited_header(
@@ -27488,15 +27349,6 @@ pub mod __buffa {
                 &self,
             ) -> ::buffa::EnumValue<super::super::NumberFormat> {
                 self.0.reborrow().number_format
-            }
-            /// Field 4: `data_collection`
-            #[must_use]
-            pub fn data_collection(
-                &self,
-            ) -> &::buffa::MessageFieldView<
-                ::buffa_types::google::protobuf::__buffa::view::BoolValueView<'_>,
-            > {
-                &self.0.reborrow().data_collection
             }
             /// Field 5: `show_seconds_status_bar`
             #[must_use]
@@ -41046,8 +40898,6 @@ pub mod __buffa {
             pub number_format: ::buffa::EnumValue<super::super::NumberFormat>,
             /// Field 5: `password`
             pub password: ::core::option::Option<&'a str>,
-            /// Field 6: `data_collection`
-            pub data_collection: bool,
             /// Field 7: `temperature_unit`
             pub temperature_unit: ::buffa::EnumValue<super::super::TemperatureUnit>,
             /// Field 8: `unit_system`
@@ -41139,13 +40989,6 @@ pub mod __buffa {
                             ::buffa::encoding::WireType::LengthDelimited,
                         )?;
                         view.password = Some(::buffa::types::borrow_str(&mut cur)?);
-                    }
-                    6u32 => {
-                        ::buffa::encoding::check_wire_type(
-                            tag,
-                            ::buffa::encoding::WireType::Varint,
-                        )?;
-                        view.data_collection = ::buffa::types::decode_bool(&mut cur)?;
                     }
                     7u32 => {
                         ::buffa::encoding::check_wire_type(
@@ -41253,7 +41096,6 @@ pub mod __buffa {
                     date_format: self.date_format,
                     number_format: self.number_format,
                     password: self.password.map(|s| s.to_string()),
-                    data_collection: self.data_collection,
                     temperature_unit: self.temperature_unit,
                     unit_system: self.unit_system,
                     network: match self.network.as_option() {
@@ -41311,9 +41153,6 @@ pub mod __buffa {
                 }
                 if let Some(ref v) = self.password {
                     size += 1u64 + ::buffa::types::string_encoded_len(v) as u64;
-                }
-                if self.data_collection {
-                    size += 1u64 + ::buffa::types::BOOL_ENCODED_LEN as u64;
                 }
                 {
                     let val = self.temperature_unit.to_i32();
@@ -41379,9 +41218,6 @@ pub mod __buffa {
                 }
                 if let Some(ref v) = self.password {
                     ::buffa::types::put_string_field(5u32, v, buf);
-                }
-                if self.data_collection {
-                    ::buffa::types::put_bool_field(6u32, self.data_collection, buf);
                 }
                 {
                     let val = self.temperature_unit.to_i32();
@@ -41535,11 +41371,6 @@ pub mod __buffa {
             pub fn password(&self) -> ::core::option::Option<&'_ str> {
                 self.0.reborrow().password
             }
-            /// Field 6: `data_collection`
-            #[must_use]
-            pub fn data_collection(&self) -> bool {
-                self.0.reborrow().data_collection
-            }
             /// Field 7: `temperature_unit`
             #[must_use]
             pub fn temperature_unit(
@@ -41613,10 +41444,6 @@ pub mod __buffa {
             pub date_format: ::buffa::EnumValue<super::super::DateFormat>,
             /// Field 5: `number_format`
             pub number_format: ::buffa::EnumValue<super::super::NumberFormat>,
-            /// Field 6: `data_collection`
-            pub data_collection: ::buffa::MessageFieldView<
-                ::buffa_types::google::protobuf::__buffa::view::BoolValueView<'a>,
-            >,
             /// Field 7: `temperature_unit`
             pub temperature_unit: ::buffa::EnumValue<super::super::TemperatureUnit>,
             /// Field 8: `unit_system`
@@ -41701,31 +41528,6 @@ pub mod __buffa {
                         view.number_format = ::buffa::EnumValue::from(
                             ::buffa::types::decode_int32(&mut cur)?,
                         );
-                    }
-                    6u32 => {
-                        ::buffa::encoding::check_wire_type(
-                            tag,
-                            ::buffa::encoding::WireType::LengthDelimited,
-                        )?;
-                        let __sub_ctx = ctx.descend()?;
-                        let sub = ::buffa::types::borrow_bytes(&mut cur)?;
-                        match view.data_collection.as_mut() {
-                            Some(existing) => {
-                                ::buffa::MessageView::merge_into_view(
-                                    existing,
-                                    sub,
-                                    __sub_ctx,
-                                )?
-                            }
-                            None => {
-                                view.data_collection = ::buffa::MessageFieldView::set(
-                                    <::buffa_types::google::protobuf::__buffa::view::BoolValueView as ::buffa::MessageView>::decode_view_ctx(
-                                        sub,
-                                        __sub_ctx,
-                                    )?,
-                                );
-                            }
-                        }
                     }
                     7u32 => {
                         ::buffa::encoding::check_wire_type(
@@ -41857,15 +41659,6 @@ pub mod __buffa {
                     timezone_id: self.timezone_id.to_string(),
                     date_format: self.date_format,
                     number_format: self.number_format,
-                    data_collection: match self.data_collection.as_option() {
-                        Some(v) => {
-                            ::buffa::MessageField::<
-                                ::buffa_types::google::protobuf::BoolValue,
-                                ::buffa::Inline<::buffa_types::google::protobuf::BoolValue>,
-                            >::some(v.to_owned_from_source(__buffa_src)?)
-                        }
-                        None => ::buffa::MessageField::none(),
-                    },
                     temperature_unit: self.temperature_unit,
                     unit_system: self.unit_system,
                     pool: match self.pool.as_option() {
@@ -41928,14 +41721,6 @@ pub mod __buffa {
                     if val != 0 {
                         size += 1u64 + ::buffa::types::int32_encoded_len(val) as u64;
                     }
-                }
-                if self.data_collection.is_set() {
-                    let __slot = __cache.reserve();
-                    let inner_size = self.data_collection.compute_size(__cache);
-                    __cache.set(__slot, inner_size);
-                    size
-                        += 1u64 + ::buffa::encoding::varint_len(inner_size as u64) as u64
-                            + inner_size as u64;
                 }
                 {
                     let val = self.temperature_unit.to_i32();
@@ -42006,14 +41791,6 @@ pub mod __buffa {
                     if val != 0 {
                         ::buffa::types::put_int32_field(5u32, val, buf);
                     }
-                }
-                if self.data_collection.is_set() {
-                    ::buffa::types::put_len_delimited_header(
-                        6u32,
-                        u64::from(__cache.consume_next()),
-                        buf,
-                    );
-                    self.data_collection.write_to(__cache, buf);
                 }
                 {
                     let val = self.temperature_unit.to_i32();
@@ -42171,15 +41948,6 @@ pub mod __buffa {
                 &self,
             ) -> ::buffa::EnumValue<super::super::NumberFormat> {
                 self.0.reborrow().number_format
-            }
-            /// Field 6: `data_collection`
-            #[must_use]
-            pub fn data_collection(
-                &self,
-            ) -> &::buffa::MessageFieldView<
-                ::buffa_types::google::protobuf::__buffa::view::BoolValueView<'_>,
-            > {
-                &self.0.reborrow().data_collection
             }
             /// Field 7: `temperature_unit`
             #[must_use]

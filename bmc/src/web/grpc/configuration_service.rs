@@ -355,22 +355,16 @@ impl<T: DisplayBacklightDriver> GrpcConfigurationService for ConfigurationServic
         _ctx: RequestContext,
         _request: ServiceRequest<'_, Empty>,
     ) -> ServiceResult<GeneralSettingsDataResponse> {
-        let (localization, data_collection) = {
-            let config = self.config_handle.read().await;
-            let localization = config.localization_config().clone();
-
-            let data_collection = config.data_collection();
-            (localization, data_collection)
-        };
+        let localization = self
+            .config_handle
+            .read()
+            .await
+            .localization_config()
+            .clone();
         let languages = self.i18n.languages();
         let (date_format, number_format) = localization.formats(languages);
 
         Response::ok(GeneralSettingsDataResponse {
-            data_collection: BoolValue {
-                value: data_collection,
-                ..Default::default()
-            }
-            .into(),
             time_format: map_time_system_to_proto(localization.time_system).into(),
             date_format: map_date_layout_to_proto(date_format).into(),
             number_format: map_number_style_to_proto(number_format).into(),
@@ -458,26 +452,6 @@ impl<T: DisplayBacklightDriver> GrpcConfigurationService for ConfigurationServic
                 intl,
                 default_message: "Failed to save the date format!",
                 description: "Error when the device could not store how dates are written",
-            ))
-        })?;
-
-        Response::ok(Empty::default())
-    }
-
-    async fn set_data_collection(
-        &self,
-        ctx: RequestContext,
-        request: ServiceRequest<'_, BoolValue>,
-    ) -> ServiceResult<Empty> {
-        let mut config = self.config_handle.write().await;
-        config.set_data_collection(request.value);
-
-        config.save().await.map_err(|e| {
-            error!("Failed to save data_collection, error {e}");
-            ConnectError::internal(format_message!(
-                intl(&ctx),
-                default_message: "Failed to save the data collection setting!",
-                description: "Error when the device could not store whether it may collect usage data",
             ))
         })?;
 

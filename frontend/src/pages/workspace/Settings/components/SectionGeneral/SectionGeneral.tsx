@@ -69,9 +69,6 @@ export interface SectionGeneralProps {
     onFactoryReset(): void;
     onSystemReboot(): void;
     onDownloadSupportArchive(): void;
-
-    // Data collection
-    // usageData: iField<boolean>;
 }
 interface Props extends SectionGeneralProps {
     intl: IntlShape;
@@ -179,7 +176,6 @@ class View extends Component<Props> {
             temperatureUnits,
             unitSystem,
             numberFormat,
-            // usageData,
 
             // System actions
             systemActionsOwned,
@@ -407,29 +403,6 @@ class View extends Component<Props> {
                         </Field>
                     </FieldSet>
                 )}
-
-                {/*}
-                <FieldSet title={formatMessage({ defaultMessage: 'Usage Data' })}>
-                    <Field
-                        title={formatMessage({ defaultMessage: 'Data Collection' })}
-                        description={formatMessage({
-                            defaultMessage: 'Allow anonymous usage data collection to improve the product',
-                        })}
-                        disabled={usageData.disabled}
-                    >
-                        <CarbonFormField error={usageData.error}>
-                            <Toggle
-                                id={$('data-collection')}
-                                size="md"
-                                aria-invalid={!!usageData.error}
-                                toggled={!!usageData.value}
-                                onToggle={usageData.onChange}
-                                disabled={usageData.disabled}
-                            />
-                        </CarbonFormField>
-                    </Field>
-                </FieldSet>
-                */}
             </Form>
         );
     }

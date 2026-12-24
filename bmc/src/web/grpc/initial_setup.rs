@@ -49,7 +49,7 @@ use bmc_intl::{Intl, format_message};
 use bmc_net_types::network::HostnameError;
 use bmc_platform::HardwareProfile;
 use buffa::EnumValue;
-use buffa_types::google::protobuf::{BoolValue, Empty};
+use buffa_types::google::protobuf::Empty;
 use connectrpc::{ConnectError, RequestContext, Response, ServiceRequest, ServiceResult};
 
 const SOLO_POOL_URL: &str = "stratum+tcp://solo.stratum.braiins.com:3333";
@@ -247,11 +247,6 @@ where
         Response::ok(SettingsDataResponse {
             timezones,
             timezone_id: Timezone::default().iana().to_owned(),
-            data_collection: BoolValue {
-                value: true,
-                ..Default::default()
-            }
-            .into(),
             time_format: TimeFormat::TimeFormat24Hour.into(),
             date_format: map_date_layout_to_proto(date_format).into(),
             number_format: map_number_style_to_proto(number_format).into(),
@@ -611,7 +606,6 @@ fn parse_device_setup(
         time_system,
         number_format,
         date_format,
-        data_collection: value.data_collection,
         temperature_unit,
         unit_system,
     })

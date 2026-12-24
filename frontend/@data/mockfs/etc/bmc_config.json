@@ -364,7 +364,6 @@
     "temperature_unit": "Celsius",
     "unit_system": "Metric"
   },
-  "data_collection": false,
   "alarms": [
     {
       "id": "ec91af30-a760-45b6-a792-b62a8e58512a",

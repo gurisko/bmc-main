@@ -251,7 +251,6 @@ pub(super) fn upgrade_with_report(v0: v0::Config) -> (Config, Report, Vec<Value>
     let settings = MigratedSettings {
         scene_cycling: migrate_scene_cycling(v0.scene_cycling),
         localization: passthrough_setting("localization", v0.localization),
-        data_collection: passthrough_setting("data_collection", v0.data_collection),
         brightness_pct: passthrough_setting("brightness_pct", v0.brightness_pct),
         night_mode: passthrough_setting("night_mode", v0.night_mode),
         sound_volume_pct: passthrough_setting("sound_volume_pct", v0.sound_volume_pct),
@@ -2106,7 +2105,10 @@ mod tests {
         assert_eq!(out["sound_volume_pct"], 45);
         assert_eq!(out["led_enabled"], false);
         assert_eq!(out["boot_sound_enabled"], true);
-        assert_eq!(out["data_collection"], false);
+        assert!(
+            out.get("data_collection").is_none(),
+            "the retired data_collection setting must not survive the upgrade"
+        );
         assert_eq!(out["night_mode"]["from"], "21:00:00");
         assert_eq!(out["alarms"][0]["time"], "07:00:00");
     }

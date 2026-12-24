@@ -71,7 +71,9 @@ message GeneralSettingsDataResponse {
   braiins.bmc.web.TimeFormat time_format = 1;
   braiins.bmc.web.DateFormat date_format = 2;
   braiins.bmc.web.NumberFormat number_format = 3;
-  google.protobuf.BoolValue data_collection = 4;
+  // Retired data_collection; reusing its number or name would let an older client misread a new field.
+  reserved 4;
+  reserved "data_collection";
   google.protobuf.BoolValue show_seconds_status_bar = 5;
   braiins.bmc.web.Weekday first_day_of_week = 6;
   braiins.bmc.web.TemperatureUnit temperature_unit = 7;
@@ -134,7 +136,6 @@ service ConfigurationService {
   rpc SetTimeFormat(SetTimeFormatRequest) returns (google.protobuf.Empty);
   rpc SetDateFormat(SetDateFormatRequest) returns (google.protobuf.Empty);
   rpc SetNumberFormat(SetNumberFormatRequest) returns (google.protobuf.Empty);
-  rpc SetDataCollection(google.protobuf.BoolValue) returns (google.protobuf.Empty);
   rpc ShowSecondsInStatusBar(google.protobuf.BoolValue) returns (google.protobuf.Empty);
   rpc SetFirstDayOfWeek(SetFirstDayOfWeekRequest) returns (google.protobuf.Empty);
   rpc SetTemperatureUnit(SetTemperatureUnitRequest) returns (google.protobuf.Empty);

@@ -194,8 +194,6 @@ pub struct Config {
     #[serde(skip_serializing_if = "Option::is_none")]
     localization: Option<LocalizationConfig>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    data_collection: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     brightness_pct: Option<u8>,
     #[serde(skip_serializing_if = "Option::is_none")]
     night_mode: Option<NightModeConfigData>,
@@ -241,14 +239,6 @@ impl Config {
     #[cfg(test)]
     pub(crate) fn localization_mut(&mut self) -> Option<&mut LocalizationConfig> {
         self.localization.as_mut()
-    }
-
-    pub fn data_collection(&self) -> bool {
-        self.data_collection.unwrap_or_default()
-    }
-
-    pub fn set_data_collection(&mut self, data_collection: bool) {
-        self.data_collection = Some(data_collection);
     }
 
     pub fn led_enabled(&self) -> bool {
@@ -399,7 +389,6 @@ impl Config {
 pub(crate) struct MigratedSettings {
     pub scene_cycling: Option<SceneCycling>,
     pub localization: Option<LocalizationConfig>,
-    pub data_collection: Option<bool>,
     pub brightness_pct: Option<u8>,
     pub night_mode: Option<NightModeConfigData>,
     pub sound_volume_pct: Option<u8>,
@@ -423,7 +412,6 @@ impl Config {
         let MigratedSettings {
             scene_cycling,
             localization,
-            data_collection,
             brightness_pct,
             night_mode,
             sound_volume_pct,
@@ -437,7 +425,6 @@ impl Config {
             scenes,
             scene_cycling,
             localization,
-            data_collection,
             brightness_pct,
             night_mode,
             sound_volume_pct,
@@ -455,7 +442,6 @@ impl Config {
             scenes: defaults::scenes_for(product),
             scene_cycling: Some(defaults::scene_cycling_for(product)),
             localization: None,
-            data_collection: None,
             brightness_pct: None,
             night_mode: None,
             sound_volume_pct: None,
