@@ -4,15 +4,16 @@
   change that moves dependency resolution comes with its lock change. A dependency change comes with every fixed-output
   hash it affects, on every platform that carries one. Each commit builds on its own, so a lock fixed two commits later
   is still a broken commit.
-- **Build what CI doesn't.** A flake output or build profile the diff affects that no job in `.gitlab-ci.yml` builds is
-  built locally. After a rebase, rebuild in the CI environment (`nix develop .#ci`) when the toolchain or inputs moved.
+- **Build what validation doesn't.** A flake output or build profile the diff affects that neither `just validate` nor a
+  flake check builds is built locally. After a rebase, rebuild in the CI environment (`nix develop .#ci`) when the
+  toolchain or inputs moved.
 - **Filesets carry every input.** A new file a build or check reads (an embedded asset, a manifest, a tool config) is in
   that derivation's fileset. Read the fileset, don't infer it from a passing local build.
-- **CI runs it.** A new check, test target, or package output is built by a blocking job in `.gitlab-ci.yml`. A package
-  output isn't a check, and an `allow_failure` job doesn't gate. A target CI never runs rots.
+- **A check runs it.** A new check or test target is wired into `nix/checks.nix` or a `just validate` step. A package
+  output isn't a check. A target nothing runs rots.
 - **New dependencies.** A new crate needs a reason the standard library and existing workspace dependencies don't cover.
-  The `unused-deps` CI job is disabled, so run `nix shell .#pkgs.cargo-machete -c just cargo-machete` inside
-  `nix develop` and judge only the hits in crates whose `Cargo.toml` the branch touched. The rest predates the branch.
+  No check runs `cargo-machete`, so run `nix shell .#pkgs.cargo-machete -c just cargo-machete` inside `nix develop` and
+  judge only the hits in crates whose `Cargo.toml` the branch touched. The rest predates the branch.
 - **Nix style.** A new `.nix` file takes its dependencies as `callPackage` arguments (`{ lib, stdenv, buf, ... }:`), not
   `{ pkgs }:` through `import`, even where older files use `import`. An override that relies on an upstream version or
   attribute asserts it (`lib.assertMsg (lib.versionAtLeast …)`).

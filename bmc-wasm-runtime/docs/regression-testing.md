@@ -13,12 +13,10 @@ internals: capture pipeline, nix wrapper, capture binary, fixture format, replay
 2. **Capture** — headless EGL render per configured (dataset, target) pair (sequential, GPU-bound)
 3. **Compare** — pixel diff against baseline archives, generate HTML report with A/B media for failures
 
-## CI integration
+## Running the gate
 
-The `wasm-regression` job in `.gitlab-ci.yml` runs on every MR pipeline and blocks on failure. Manual trigger is
-available on other pipelines (advisory).
-
-On failure, inspect the CI log for the regression summary.
+`nix build -L .#checks.x86_64-linux.wasm-regression` is the gate; `nix build .#wasm-regression-report` builds the report
+with the A/B media whether or not the gate passes.
 
 ### Nix package
 
