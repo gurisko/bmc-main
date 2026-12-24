@@ -230,6 +230,49 @@ pub enum TouchEvent {
     Cancel,
 }
 
+/// Now on the clock a `wl_touch` event's time is read on,
+/// wrapped to `u32` milliseconds the same way libinput wraps it.
+#[must_use]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "touch times wrap to u32 milliseconds, and gaps are taken with wrapping_sub"
+)]
+pub fn monotonic_ms() -> u32 {
+    let mut now = libc::timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    // SAFETY: `now` is a live, writable timespec for the duration of the call.
+    let status = unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &raw mut now) };
+    assert_eq!(status, 0, "BUG: Linux always has CLOCK_MONOTONIC");
+    let secs = u64::try_from(now.tv_sec).expect("BUG: CLOCK_MONOTONIC never reads negative");
+    let nanos = u32::try_from(now.tv_nsec).expect("BUG: tv_nsec is always within 0..1e9");
+    Duration::new(secs, nanos).as_millis() as u32
+}
+
+/// A touch older than this is taken to come from a compositor clock other than `CLOCK_MONOTONIC`,
+/// and to have happened when it was read.
+const MAX_TOUCH_AGE: Duration = Duration::from_secs(10);
+
+/// The time from `from_ms` to `to_ms` on the wrapping `u32` touch clock.
+pub(crate) fn gap(from_ms: u32, to_ms: u32) -> Duration {
+    Duration::from_millis(to_ms.wrapping_sub(from_ms).into())
+}
+
+/// When a touch the compositor stamped `time_ms` happened, read at `now`, `now_ms` on the same clock.
+/// An event without a stamp, as a cancel is, happened when it was read.
+#[must_use]
+pub fn touched_at(time_ms: Option<u32>, now: Instant, now_ms: u32) -> Instant {
+    let Some(time_ms) = time_ms else {
+        return now;
+    };
+    let age = gap(time_ms, now_ms);
+    if age > MAX_TOUCH_AGE {
+        return now;
+    }
+    now.checked_sub(age).unwrap_or(now)
+}
+
 /// What region of the surface accepts touch input.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InputRegion {
@@ -310,6 +353,22 @@ pub struct PlatformCaps {
 pub enum AlarmRequest {
     Dismiss,
     Snooze,
+}
+
+/// An answer an overlay sends over `deck_widget_confirm_v1`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InstallConfirmRequest {
+    Accept {
+        request_id: u32,
+    },
+    Decline {
+        request_id: u32,
+    },
+    /// Decline and refuse the requester's next requests for a while;
+    /// only for a prompt that offered it.
+    DeclineAndBlock {
+        request_id: u32,
+    },
 }
 
 /// A request an overlay wants to send over `deck_device_info_v1`.
@@ -775,6 +834,59 @@ pub enum AlarmEvent {
     Stop,
 }
 
+/// Where a package to install comes from, as `deck_widget_confirm_v1` reports it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InstallOrigin {
+    /// The device's signed widget catalogue.
+    Catalogue,
+    /// A widget package file the requesting widget supplied.
+    PackageFile,
+}
+
+/// What a prompt over `deck_widget_confirm_v1` asks to do to the widget it names.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ConfirmKind {
+    Install {
+        origin: InstallOrigin,
+    },
+    /// Remove the widget, taking it off the `scenes` it is on.
+    Uninstall {
+        scenes: usize,
+    },
+}
+
+/// A widget's request to install or remove a widget, as the overlay shows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InstallRequested {
+    pub request_id: u32,
+    pub name: String,
+    pub kind: ConfirmKind,
+    /// Display name of the widget that asks.
+    pub requester: String,
+    /// How long the prompt has left before it counts as declined.
+    pub timeout: Duration,
+    /// The prompt's whole deadline, which `timeout` counts down from.
+    pub span: Duration,
+    /// Whether to offer [`InstallConfirmRequest::DeclineAndBlock`].
+    pub offer_block: bool,
+}
+
+/// An incoming `deck_widget_confirm_v1` event, kept in one latest-wins slot like [`AlarmEvent`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum InstallConfirmEvent {
+    Requested(InstallRequested),
+    Withdrawn { request_id: u32 },
+}
+
+impl InstallConfirmEvent {
+    pub(crate) fn deliver(self, overlay: &mut dyn SystemOverlay) {
+        match self {
+            Self::Requested(prompt) => overlay.on_install_requested(prompt),
+            Self::Withdrawn { request_id } => overlay.on_install_withdrawn(request_id),
+        }
+    }
+}
+
 /// Device lifecycle state reported over `deck_device_info_v1`; mirrors bmc's
 /// `BmcState`. Plain enum so overlays never touch the wire type.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -848,6 +960,20 @@ impl LayerConfig {
             namespace: namespace.into(),
             input: InputRegion::Full,
         }
+    }
+
+    /// Whether the surface fills the output and takes every touch on it.
+    #[must_use]
+    pub fn takes_whole_screen(&self) -> bool {
+        self.anchor == Anchor::Top | Anchor::Bottom | Anchor::Left | Anchor::Right
+            && self.size == (0, 0)
+            && [
+                self.margin_top,
+                self.margin_right,
+                self.margin_bottom,
+                self.margin_left,
+            ] == [0; 4]
+            && self.input == InputRegion::Full
     }
 
     /// A small overlay pinned to the bottom-right corner with no input region,
@@ -1317,6 +1443,12 @@ pub trait SystemOverlay {
     /// Handle a touch event (only delivered when input region is not `None`).
     fn on_touch(&mut self, _event: TouchEvent) {}
 
+    /// Handle a touch event that happened at `touched_at`, which can be well before the overlay reads it.
+    /// Default: [`Self::on_touch`], for an overlay to which only the order of touches matters.
+    fn on_touch_at(&mut self, event: TouchEvent, _touched_at: Instant) {
+        self.on_touch(event);
+    }
+
     /// Whether this overlay binds the compositor upgrade-state protocol.
     fn uses_upgrade(&self) -> bool {
         false
@@ -1473,6 +1605,12 @@ pub trait SystemOverlay {
     /// `uses_settings`. Called before `tick`. Default: no-op.
     fn on_preempted(&mut self, _active: bool) {}
 
+    /// Whether another overlay of the same host shows above this one over the whole screen,
+    /// taking every touch, so nothing this overlay draws can be seen or tapped.
+    /// Unlike [`Self::on_preempted`] it ignores this overlay's own surface.
+    /// Delivered only by a host running several overlays, on a change. Default: no-op.
+    fn on_covered(&mut self, _covered: bool) {}
+
     /// Drain control requests the overlay wants to send this pass. Called after
     /// `tick`. Default: none.
     fn drain_settings_requests(&mut self) -> Vec<SettingsRequest> {
@@ -1498,6 +1636,23 @@ pub trait SystemOverlay {
     /// Drain alarm control requests the overlay wants to send this pass. Called
     /// after `tick`. Default: none.
     fn drain_alarm_requests(&mut self) -> Vec<AlarmRequest> {
+        Vec::new()
+    }
+
+    /// Whether this overlay binds `deck_widget_confirm_v1`. `false` (default)
+    /// means the framework neither binds it nor delivers its events.
+    fn uses_install_confirm(&self) -> bool {
+        false
+    }
+
+    /// A widget asks to install a package; show the prompt until it is answered or withdrawn.
+    fn on_install_requested(&mut self, _prompt: InstallRequested) {}
+
+    /// The prompt `request_id` ended without this overlay's answer.
+    fn on_install_withdrawn(&mut self, _request_id: u32) {}
+
+    /// Drain the answers the user gave this pass. Called after `tick`. Default: none.
+    fn drain_install_confirm_requests(&mut self) -> Vec<InstallConfirmRequest> {
         Vec::new()
     }
 
@@ -1755,6 +1910,35 @@ pub(crate) fn deliver_upgrade_update_and_tick(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_touch_happened_its_age_before_it_was_read() {
+        let now = Instant::now();
+
+        let at = touched_at(Some(9_600), now, 10_000);
+
+        assert_eq!(now.duration_since(at), Duration::from_millis(400));
+    }
+
+    #[test]
+    fn a_touch_stamped_just_before_the_clock_wrapped_keeps_its_age() {
+        let now = Instant::now();
+
+        let at = touched_at(Some(u32::MAX - 99), now, 100);
+
+        assert_eq!(now.duration_since(at), Duration::from_millis(200));
+    }
+
+    #[test]
+    fn a_touch_from_another_clock_happened_when_it_was_read() {
+        let now = Instant::now();
+
+        assert_eq!(
+            touched_at(Some(10_000), now, 9_000),
+            now,
+            "a stamp from the future wraps to a huge age"
+        );
+    }
 
     #[test]
     fn fullscreen_config_anchors_all_edges() {

@@ -44,22 +44,24 @@ pub use connectivity::{Snapshot, SnapshotVersion, VersionedSnapshot, snapshot_if
 pub use gpu::{OverlayRenderTarget, export_contents};
 pub use hosted::HostedOverlay;
 pub use icon::register_icon;
+pub use overlay::monotonic_ms;
 pub use overlay::{
     AccessPoint, AlarmEvent, AlarmManagementRequest, AlarmNextRing, AlarmOutcome, AlarmRequest,
-    AlarmResult, Days, DeclineReason, DeviceInfoRequest, DeviceState, DownloadProgress, DraftRing,
-    FrameKind, InputRegion, InstalledWidget, LayerConfig, ListedAlarm, ListedScene, ListedWidget,
-    LocalizationRequest, NextFrame, OverlayViewport, PlatformCaps, RenderOutcome, RestartDeclined,
-    RingKind, SURFACE_LAYERING, SavedWidget, SceneManagementRequest, SceneOutcome, SceneResult,
-    ScreenEdge, SettingsCaps, SettingsRequest, SetupStep, SlotGrid, SystemOverlay, TickOutcome,
-    TimeSystem, TouchEvent, TreeFrameProfile, UpgradeKind, UpgradePhase, UpgradeSnapshot,
-    UpgradeState, UpgradeUpdate, Weekday, WidgetSize, WifiConnectDeclineReason,
-    WifiConnectDeclined, WifiJoinAnswer, WifiJoinTicket, WifiNetworkId, WifiScanEntry,
-    WifiSecurity, WifiSetupRequest, begin_surface_frame, paint_surface_frame,
+    AlarmResult, ConfirmKind, Days, DeclineReason, DeviceInfoRequest, DeviceState,
+    DownloadProgress, DraftRing, FrameKind, InputRegion, InstallConfirmEvent,
+    InstallConfirmRequest, InstallOrigin, InstallRequested, InstalledWidget, LayerConfig,
+    ListedAlarm, ListedScene, ListedWidget, LocalizationRequest, NextFrame, OverlayViewport,
+    PlatformCaps, RenderOutcome, RestartDeclined, RingKind, SURFACE_LAYERING, SavedWidget,
+    SceneManagementRequest, SceneOutcome, SceneResult, ScreenEdge, SettingsCaps, SettingsRequest,
+    SetupStep, SlotGrid, SystemOverlay, TickOutcome, TimeSystem, TouchEvent, TreeFrameProfile,
+    UpgradeKind, UpgradePhase, UpgradeSnapshot, UpgradeState, UpgradeUpdate, Weekday, WidgetSize,
+    WifiConnectDeclineReason, WifiConnectDeclined, WifiJoinAnswer, WifiJoinTicket, WifiNetworkId,
+    WifiScanEntry, WifiSecurity, WifiSetupRequest, begin_surface_frame, paint_surface_frame,
 };
 pub use standalone::run_standalone;
-pub use surface::{LayerSurfaceClient, TouchStamp, TouchStampKind};
+pub use surface::{LayerSurfaceClient, TimedTouch, TouchStamp, TouchStampKind};
 #[cfg(feature = "touch-latency")]
-pub use touch_latency::{HeldTally, TouchLatencyReport, monotonic_ms};
+pub use touch_latency::{HeldTally, TouchLatencyReport};
 pub use tree::{Layering, OverlayFrame, TouchInput, TreeFrame, TreeUi};
 
 // Re-export the layer-shell client enums so overlays can build a LayerConfig

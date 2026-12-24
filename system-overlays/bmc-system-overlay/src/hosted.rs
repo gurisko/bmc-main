@@ -30,13 +30,13 @@ use crate::overlay::{
     AlarmEvent, FenceState, FrameKind, HideFenceAction, HideFenceGate, MIN_INTER_FRAME,
     OverlayFrames, OverlayViewport, PollGate, RenderGate, RenderOutcome, SystemOverlay,
     deliver_localization, deliver_platform_events, deliver_upgrade_update_and_tick,
-    hide_fence_action, hide_fence_after_tick, overlay_needs_hide, overlay_needs_render,
-    overlay_poll_timeout, resize_transition, resolved_configured_size, screen_edge_visible,
-    whole_millis_up,
+    hide_fence_action, hide_fence_after_tick, monotonic_ms, overlay_needs_hide,
+    overlay_needs_render, overlay_poll_timeout, resize_transition, resolved_configured_size,
+    screen_edge_visible, touched_at, whole_millis_up,
 };
 use crate::surface::LayerSurfaceClient;
 #[cfg(feature = "touch-latency")]
-use crate::touch_latency::{Hold, TouchLatency, TouchLatencyReport, monotonic_ms};
+use crate::touch_latency::{Hold, TouchLatency, TouchLatencyReport};
 
 /// Bound on how long `HostedOverlay::hide_with_target_cleanup` waits for its presentation fence
 /// before unmapping anyway.
@@ -84,6 +84,12 @@ pub struct HostedOverlay {
     touch_latency: TouchLatency,
     /// Whether the last paint drew a tree, rather than leaving its buffer transparent.
     painted_tree: bool,
+    /// The layer-shell layer, as its protocol value: a higher one stacks above.
+    layer_rank: u32,
+    /// Whether the surface fills the output and takes every touch on it.
+    takes_whole_screen: bool,
+    /// What [`SystemOverlay::on_covered`] last told the overlay.
+    covered: bool,
 }
 
 impl HostedOverlay {
@@ -93,6 +99,8 @@ impl HostedOverlay {
         let config = overlay.layer_config();
         let config_size = config.size;
         let namespace = config.namespace.clone();
+        let layer_rank = u32::from(config.layer);
+        let takes_whole_screen = config.takes_whole_screen();
         let mut client = LayerSurfaceClient::connect(
             &config,
             crate::surface::ProtocolOptIns::from_overlay(overlay.as_ref()),
@@ -128,6 +136,9 @@ impl HostedOverlay {
             #[cfg(feature = "touch-latency")]
             touch_latency: TouchLatency::default(),
             painted_tree: false,
+            layer_rank,
+            takes_whole_screen,
+            covered: false,
         })
     }
 
@@ -153,8 +164,10 @@ impl HostedOverlay {
     }
 
     fn deliver_touch(&mut self) {
-        for ev in self.client.drain_touch() {
-            self.overlay.on_touch(ev);
+        let (now, now_ms) = (Instant::now(), monotonic_ms());
+        for touch in self.client.drain_touch() {
+            let at = touched_at(touch.time_ms, now, now_ms);
+            self.overlay.on_touch_at(touch.event, at);
         }
         #[cfg(feature = "touch-latency")]
         if let Some(stamp) = self.client.take_touch_stamp() {
@@ -204,6 +217,11 @@ impl HostedOverlay {
                 Some(AlarmEvent::Stop) => self.overlay.on_alarm_stop(),
                 None => {}
             }
+        }
+        if self.overlay.uses_install_confirm()
+            && let Some(event) = self.client.take_install_confirm_event()
+        {
+            event.deliver(&mut *self.overlay);
         }
         if self.overlay.uses_device_info() {
             if let Some((state, boot_flow_delivered)) = self.client.take_device_state() {
@@ -529,6 +547,26 @@ impl HostedOverlay {
         &mut *self.overlay
     }
 
+    /// The layer-shell layer the overlay asked for, as its protocol value.
+    #[must_use]
+    pub fn layer_rank(&self) -> u32 {
+        self.layer_rank
+    }
+
+    /// Whether the overlay shows right now over the whole screen, taking every touch.
+    #[must_use]
+    pub fn shows_over_whole_screen(&self) -> bool {
+        self.visible && self.takes_whole_screen
+    }
+
+    /// Tells the overlay whether another covers it, when that changed.
+    pub fn set_covered(&mut self, covered: bool) {
+        if self.covered != covered {
+            self.covered = covered;
+            self.overlay.on_covered(covered);
+        }
+    }
+
     fn deliver_language(&mut self) {
         deliver_localization(
             &mut *self.overlay,
@@ -713,6 +751,19 @@ impl HostedOverlay {
         for req in self.overlay.drain_alarm_management_requests() {
             if let Err(e) = self.client.send_alarm_management_request(req) {
                 tracing::warn!("alarm management request failed: {e}");
+            }
+        }
+    }
+
+    /// Forward the user's answers to install prompts. No-op unless the overlay
+    /// opted into `deck_widget_confirm_v1`.
+    pub fn forward_install_confirm_requests(&mut self) {
+        if !self.overlay.uses_install_confirm() {
+            return;
+        }
+        for req in self.overlay.drain_install_confirm_requests() {
+            if let Err(e) = self.client.send_install_confirm_request(req) {
+                tracing::warn!("install confirmation answer failed: {e}");
             }
         }
     }

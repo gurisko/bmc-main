@@ -33,8 +33,14 @@ Optional:
 - `prewarm(renderer, viewport)` — Pay one-time renderer setup (SVG icon decode, glyph atlas) at host startup, not on
   first reveal.
 - `on_touch(event)` — Delivered only when the input region is not `None`.
+- `on_touch_at(event, touched_at)` — The same touch with the instant it happened, which can be well before the overlay
+  reads it. Defaults to `on_touch`; an overlay whose answer depends on when a tap landed, as a guarded prompt does,
+  overrides it.
 - `screen_edge() -> Option` — Opt in to edge swipe-reveal (`Top` or `Bottom`); `None` is a normal tick-driven overlay.
 - `on_reveal` — Called once per reveal of an armed edge, before its first frame.
+- `on_covered(covered)` — Another overlay of the same host shows above this one over the whole screen, taking every
+  touch, or stopped doing so. Delivered by `bmc-wasm-host` on a change, before `tick`; a standalone overlay never gets
+  it.
 - `uses_settings() -> bool` — Whether to bind `deck_settings_v1`; gates the settings hooks below.
   - `on_brightness` / `on_volume` / `on_night_mode` / `on_wifi_ap` / `on_restart_declined` / `on_capabilities` —
     Settings events from the compositor, delivered before `tick`.
@@ -84,6 +90,12 @@ Optional:
     order they arrived, so the list that shows a change comes before its answer. Every answer is delivered, one per
     request the overlay sent.
   - `drain_alarm_management_requests` — Requests to send this pass, drained after `render`.
+- `uses_install_confirm() -> bool` — Whether to bind `deck_widget_confirm_v1`, which gates the hooks below.
+  - `on_install_requested` / `on_install_withdrawn` — A prompt to show, for an install or an uninstall, and the end of
+    one nobody answered in time. Delivered before `tick`; a prompt standing when the overlay binds is replayed with the
+    time it has left.
+  - `drain_install_confirm_requests` — The user's answer (accept, decline, or decline and block), drained after
+    `render`.
 - `uses_scene_management() -> bool` — Whether to bind `deck_scene_management_v1`, which gates the hooks below. The
   compositor advertises it only where the display has a slot grid.
   - `on_slot_grid` — The grid a combined scene is laid out on, once on bind, ahead of any list.
@@ -169,8 +181,9 @@ context, runs `init`, and arms the screen edge if the overlay opted in.
 Each host loop pass touches every overlay in a fixed order (`bmc-wasm-host/src/main_loop.rs`):
 
 1. `dispatch_with_target_resize(...)` — drain Wayland events: deliver touch, pick up reveal/hide, settings events
-   (including preemption), alarm ring/stop, the alarm list and answers, platform, localization, device-info and Wi-Fi
-   setup events, translate `wl_buffer.release` into freed export slots, and react to a configure-driven resize.
+   (including preemption), alarm ring/stop, the alarm list and answers, install prompts, platform, localization,
+   device-info and Wi-Fi setup events, translate `wl_buffer.release` into freed export slots, and react to a
+   configure-driven resize.
 2. `tick(now)` — run the overlay's background work and recompute visibility. For a screen-edge overlay, visible means
    *revealed by the compositor* **and** the overlay's own `tick` says it wants to be on screen.
 3. `needs_hide()` → `hide_with_target_cleanup(...)` — if mapped but no longer visible, attach a NULL buffer, round-trip
@@ -178,11 +191,12 @@ Each host loop pass touches every overlay in a fixed order (`bmc-wasm-host/src/m
 4. `needs_render(now)` → `render_hosted_overlay(...)` — if it should draw this pass, render through the shared renderer
    and submit to the overlay's own layer surface.
 5. `forward_settings_requests()` / `forward_alarm_requests()` / `forward_alarm_management_requests()` /
-   `forward_wifi_setup_requests()` / `forward_localization_requests()` / `forward_device_info_requests()` — drain and
-   send any `deck_settings_v1` / `deck_alarm_v1` / `deck_alarm_management_v1` / `deck_wifi_setup_v1` /
-   `deck_localization_v1` / `deck_device_info_v1` requests the overlay produced (a brightness drag, a Stop/Snooze tap, a
-   tap on a network or on Continue is read during `render`, so this runs *after* render so the request goes out the same
-   pass).
+   `forward_install_confirm_requests()` / `forward_scene_management_requests()` / `forward_wifi_setup_requests()` /
+   `forward_localization_requests()` / `forward_device_info_requests()` — drain and send any `deck_settings_v1` /
+   `deck_alarm_v1` / `deck_alarm_management_v1` / `deck_widget_confirm_v1` / `deck_scene_management_v1` /
+   `deck_wifi_setup_v1` / `deck_localization_v1` / `deck_device_info_v1` requests the overlay produced (a brightness
+   drag, a Stop/Snooze tap, a tap on a network or on Continue is read during `render`, so this runs *after* render so
+   the request goes out the same pass).
 
 A failed or disconnected overlay is shut down (freeing its GPU resources) and dropped from the list; a `retain` would
 skip `shutdown(egl)` and leak, because the render target does not free on `Drop`.
