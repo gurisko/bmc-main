@@ -37,8 +37,6 @@ export const URLS = {
         },
         settings: '/settings',
         alarms: '/alarms',
-        priceAlerts: '/price-alerts',
-        notifications: '/notifications',
         network: '/network',
         accounts: '/accounts',
     },

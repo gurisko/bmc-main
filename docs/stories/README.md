@@ -185,7 +185,3 @@ device can stay current even when it is normally offline at night, while per-dev
 ### Authentication & Accounts
 
 *Not yet documented.* User login, password management, multi-account support, and app integration.
-
-### Price Alerts
-
-*Not yet documented.* Cryptocurrency price monitoring with configurable notifications and LED feedback.

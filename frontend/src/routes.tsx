@@ -36,8 +36,6 @@ import PageDisplayList from './pages/workspace/Display/DisplayList';
 import PageDisplayCombined from './pages/workspace/Display/DisplayCombined';
 
 import PageAlarms from './pages/workspace/Alarms';
-import PagePriceAlerts from './pages/workspace/PriceAlerts';
-import PageNotifications from './pages/workspace/Notifications';
 import PageNetwork from './pages/workspace/Network';
 import PageAccounts from './pages/workspace/Accounts';
 
@@ -70,8 +68,6 @@ export default createBrowserRouter([
                     { path: URLS.pages.display.combined.path, Component: PageDisplayCombined },
 
                     { path: URLS.pages.alarms, Component: PageAlarms },
-                    { path: URLS.pages.priceAlerts, Component: PagePriceAlerts },
-                    { path: URLS.pages.notifications, Component: PageNotifications },
                     { path: URLS.pages.network, Component: PageNetwork },
                     { path: URLS.pages.accounts, Component: PageAccounts },
                 ],
