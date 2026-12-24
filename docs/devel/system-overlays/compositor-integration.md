@@ -3,8 +3,8 @@
 This document describes the compositor-side support for system overlays: advertising `wlr-layer-shell`, compositing
 layer surfaces above the active scene, tracking and reclaiming their buffers, hit-testing touch, suppressing scene
 navigation while an overlay is up, preempting the settings tray for a modal overlay, recognizing the edge-reveal
-gesture, and relaying the alarm, scene management, upgrade progress and Wi-Fi setup. The protocols are covered in
-[`protocols.md`](protocols.md), and the client side is in [`framework.md`](framework.md).
+gesture, and relaying the alarm, install prompts, scene management, upgrade progress and Wi-Fi setup. The protocols are
+covered in [`protocols.md`](protocols.md), and the client side is in [`framework.md`](framework.md).
 
 All of this lives under `bmc-openwrt/src/compositor/`.
 
@@ -309,6 +309,19 @@ first on bind. It mirrors the alarm management dispatch:
 (`bmc/src/scene_management/`), spawned only where the display has a slot grid, sends both lists after every change to
 the scenes or the installed widgets and whenever the scene on screen changes, and carries out the requests through the
 scene controller the web app shares, so the list that shows a change always goes out before its answer.
+
+## `deck_widget_confirm_v1` dispatch
+
+The compositor creates the `deck_widget_confirm_v1` global and relays bmc's install and uninstall prompts to the
+install-confirm overlay (`install_confirm.rs`). `InstallConfirmState` holds the bound resources, the one standing prompt
+and the answers waiting for bmc.
+
+- Outgoing: bmc's `ask_install_confirmation` sends the prompt to every live resource and keeps it, with its deadline, so
+  an overlay that binds while it stands is shown it with only the time left. With no overlay bound the prompt is
+  declined at once, since nobody could allow it. `withdraw_install_confirmation` takes an unanswered prompt off every
+  overlay.
+- Incoming: `accept`, `decline` and `decline_and_block` end the standing prompt and are drained each loop pass to bmc;
+  the other overlays are told the prompt is withdrawn. An answer naming a prompt that no longer stands is ignored.
 
 ## `deck_wifi_setup_v1` dispatch
 

@@ -150,6 +150,7 @@ pub struct CompositorState {
     pub alarm_management: crate::compositor::alarm_management::AlarmManagementState,
     pub scene_management: crate::compositor::scene_management::SceneManagementState,
     pub alarm: crate::compositor::alarm::AlarmState,
+    pub install_confirm: crate::compositor::install_confirm::InstallConfirmState,
     pub localization: crate::compositor::localization::LocalizationState,
     pub upgrade: crate::compositor::upgrade::UpgradeState,
     pub device_info: crate::compositor::device_info::DeviceInfoState,
@@ -266,6 +267,7 @@ fn advertise_deck_globals(display: &DisplayHandle, profile: &bmc_platform::Hardw
     super::screen_edge::create_global(display);
     super::alarm::create_global(display);
     super::alarm_management::create_global(display, profile);
+    super::install_confirm::create_global(display);
     super::scene_management::create_global(display, profile);
     super::upgrade::create_global(display);
     super::settings::create_global(display);
@@ -401,6 +403,7 @@ impl CompositorState {
             wifi_setup: crate::compositor::wifi_setup::WifiSetupState::default(),
             alarm: crate::compositor::alarm::AlarmState::default(),
             alarm_management: crate::compositor::alarm_management::AlarmManagementState::default(),
+            install_confirm: crate::compositor::install_confirm::InstallConfirmState::default(),
             scene_management: crate::compositor::scene_management::SceneManagementState::default(),
             localization: crate::compositor::localization::LocalizationState::default(),
             upgrade: crate::compositor::upgrade::UpgradeState::default(),

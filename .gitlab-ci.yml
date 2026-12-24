@@ -154,12 +154,6 @@ public-widget-assets:
   script:
     - nix build -L .#checks.x86_64-linux.public-widget-assets
 
-license-headers:
-  stage: lint
-  needs: []
-  script:
-    - nix build -L .#checks.x86_64-linux.license-headers
-
 binary-lfs-check:
   stage: lint
   needs: []

@@ -21,6 +21,7 @@
 //! The scenes' rules, which every edit goes through, whichever client asks for it:
 //! the web app over gRPC, or an overlay over `deck_scene_management_v1`.
 
+mod catalogue;
 mod layout;
 mod platform;
 mod settings;

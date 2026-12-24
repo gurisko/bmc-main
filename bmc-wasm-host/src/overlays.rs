@@ -77,6 +77,12 @@ fn overlay_specs() -> Vec<OverlaySpec> {
     );
     register_overlay!(
         specs,
+        "overlay-install-confirm",
+        "install-confirm",
+        Box::new(bmc_overlay_install_confirm::InstallConfirmOverlay::default())
+    );
+    register_overlay!(
+        specs,
         "overlay-alarm",
         "alarm",
         Box::new(bmc_overlay_alarm::AlarmOverlay::default())
@@ -113,7 +119,8 @@ fn overlay_specs() -> Vec<OverlaySpec> {
 /// is logged and skipped, never fatal to the host.
 pub fn build_overlays(egl: &EglContext) -> Vec<HostedOverlay> {
     // Layer rank controls cross-layer stacking. Within Top, firmware registers
-    // before alarm so a firing alarm is painted above the upgrade blocker; the
+    // before the install prompt and both before alarm, so a firing alarm is
+    // painted above the upgrade blocker and the prompt; the
     // package card uses Bottom and therefore remains above the Background
     // offline indicator.
     let mut overlays = Vec::new();
@@ -159,6 +166,35 @@ pub fn prewarm_hosted_overlay(
         Ok(())
     })?;
     Ok(())
+}
+
+/// Tells each overlay whether another shows above it over the whole screen.
+pub fn deliver_covered(overlays: &mut [HostedOverlay]) {
+    let stack: Vec<_> = overlays
+        .iter()
+        .map(|overlay| (overlay.layer_rank(), overlay.shows_over_whole_screen()))
+        .collect();
+    for (overlay, covered) in overlays.iter_mut().zip(covered_in(&stack)) {
+        overlay.set_covered(covered);
+    }
+}
+
+/// For each `(layer rank, shows over the whole screen)` in registration order,
+/// whether one stacked above it shows over the whole screen.
+/// A higher layer stacks above a lower one, and within a layer a later surface above an earlier one.
+fn covered_in(stack: &[(u32, bool)]) -> Vec<bool> {
+    stack
+        .iter()
+        .enumerate()
+        .map(|(index, &(rank, _))| {
+            stack
+                .iter()
+                .enumerate()
+                .any(|(other, &(other_rank, shows))| {
+                    shows && (other_rank > rank || (other_rank == rank && other > index))
+                })
+        })
+        .collect()
 }
 
 /// Free what a hidden overlay left in the shared renderer.
@@ -272,11 +308,36 @@ pub fn render_hosted_overlay(
 
 #[cfg(test)]
 mod tests {
-    use super::{overlay_enabled, overlay_specs};
+    use super::{covered_in, overlay_enabled, overlay_specs};
+
+    const TOP: u32 = 2;
+    const OVERLAY: u32 = 3;
+
+    #[test]
+    fn a_later_full_screen_overlay_of_the_layer_covers_an_earlier_one() {
+        assert_eq!(covered_in(&[(TOP, true), (TOP, true)]), [true, false]);
+    }
+
+    #[test]
+    fn only_an_overlay_over_the_whole_screen_covers() {
+        assert_eq!(covered_in(&[(TOP, false), (TOP, true)]), [true, false]);
+        assert_eq!(covered_in(&[(TOP, true), (TOP, false)]), [false, false]);
+    }
+
+    #[test]
+    fn a_higher_layer_covers_whatever_order_it_registered_in() {
+        assert_eq!(covered_in(&[(OVERLAY, true), (TOP, true)]), [false, true]);
+    }
+
+    #[test]
+    fn an_overlay_not_over_the_whole_screen_covers_nothing() {
+        assert_eq!(covered_in(&[(TOP, true), (OVERLAY, false)]), [false, false]);
+    }
 
     #[cfg(all(
         feature = "overlay-alarm",
         feature = "overlay-device-info",
+        feature = "overlay-install-confirm",
         feature = "overlay-offline",
         feature = "overlay-settings-tray",
         feature = "overlay-upgrade"
@@ -289,6 +350,7 @@ mod tests {
             names,
             [
                 "upgrade-firmware",
+                "install-confirm",
                 "alarm",
                 "upgrade-packages",
                 "offline",

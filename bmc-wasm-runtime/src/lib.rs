@@ -122,8 +122,11 @@ mod package_assets;
 pub mod perf_overlay;
 pub mod platform_catalog;
 mod renderer_assets;
+mod request_id;
 mod runtime;
+pub mod store_request;
 pub mod system;
+mod tap_gate;
 
 pub use package_assets::{PackageAssetError, PackageAssetStore};
 
@@ -145,8 +148,9 @@ pub mod unified_fixture;
 pub use bmc_led::data::{LedEffectKind as LedEffect, LedScope, Rgb};
 pub use bmc_render::repaint::FrameRepaint;
 pub use host_api::{FixtureEvent, FixtureEventKind, FixtureEventState};
-pub use led_request::{LED_REQUEST_ID_ALL, LedRequest, LedRequestId, LedRequestIdAllocator};
+pub use led_request::{LED_REQUEST_ID_ALL, LedRequest, LedRequestId};
 pub use network::NetworkInfo;
+pub use request_id::RequestIdAllocator;
 pub use runtime::{
     BoundCredential, CredentialView, EntryPolicy, FetchAgent, InterceptedReply, RenderStatus,
     RendererAssetRestorationObservation, RendererAssetSuspensionObservation, RuntimeConfig,
@@ -155,6 +159,7 @@ pub use runtime::{
 };
 #[cfg(any(test, feature = "hermetic-host"))]
 pub use runtime::{GuestLogSink, GuestPanic, TestExportError};
+pub use store_request::{MAX_STORE_PACKAGE_NAME_BYTES, StoreRequest};
 pub use system::{NextAlarm, SystemSettings, SystemSnapshot};
 
 /// Errors produced by [`parse_params_json`] when an entry violates the wire-format contract.

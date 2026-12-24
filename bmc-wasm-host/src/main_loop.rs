@@ -642,7 +642,7 @@ impl ControlFirstPostPoll for PostPollState<'_> {
                 );
             }
             slot.refresh_next_runtime_frame_after_delivery(now);
-            if slot.flush_led_requests().is_err() {
+            if slot.flush_action_requests().is_err() {
                 self.to_teardown.push(*id);
             }
         }
@@ -810,6 +810,7 @@ fn run_loop(
             crate::overlays::release_hidden_overlay(overlay, renderer_ptr, shared);
         }
 
+        crate::overlays::deliver_covered(overlays);
         for overlay in overlays.iter_mut() {
             let now = Instant::now();
             overlay.tick(now);
@@ -841,6 +842,7 @@ fn run_loop(
             overlay.forward_settings_requests();
             overlay.forward_alarm_requests();
             overlay.forward_alarm_management_requests();
+            overlay.forward_install_confirm_requests();
             overlay.forward_scene_management_requests();
             overlay.forward_wifi_setup_requests();
             overlay.forward_localization_requests();
@@ -902,7 +904,7 @@ fn run_loop(
             // which land after the pre-render flush. Drain them now so an
             // otherwise-idle widget doesn't strand them on poll(-1) until some
             // unrelated event wakes the loop.
-            if !to_teardown.contains(id) && slot.flush_led_requests().is_err() {
+            if !to_teardown.contains(id) && slot.flush_action_requests().is_err() {
                 to_teardown.push(*id);
             }
         }

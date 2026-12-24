@@ -84,23 +84,11 @@ pub enum RegisterError {
 /// fsync, rename, then fsync the parent directory so a power cut can
 /// neither truncate the target nor lose the rename.
 fn write_persisted(path: &Path, tmp_path: &Path, contents: &str) -> Result<(), RegisterError> {
-    (|| -> std::io::Result<()> {
-        if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
-            std::fs::create_dir_all(parent)?;
+    crate::fs_sync::write_atomically(path, tmp_path, contents.as_bytes()).map_err(|source| {
+        RegisterError::Write {
+            path: path.display().to_string(),
+            source,
         }
-        let mut tmp = std::fs::File::create(tmp_path)?;
-        std::io::Write::write_all(&mut tmp, contents.as_bytes())?;
-        tmp.sync_all()?;
-        drop(tmp);
-        std::fs::rename(tmp_path, path)?;
-        if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
-            crate::fs_sync::fsync_dir(parent)?;
-        }
-        Ok(())
-    })()
-    .map_err(|source| RegisterError::Write {
-        path: path.display().to_string(),
-        source,
     })
 }
 

@@ -33,6 +33,7 @@ use std::time::{Duration, Instant};
 
 use ii_stopwatch::{Samples, SamplesSummary};
 
+use crate::overlay::gap;
 use crate::surface::{TouchStamp, TouchStampKind};
 
 /// How often a summary is logged while touches are answered.
@@ -194,30 +195,6 @@ impl TouchLatency {
             || report.release_second_frame.is_some();
         answered.then_some(report)
     }
-}
-
-fn gap(from_ms: u32, to_ms: u32) -> Duration {
-    Duration::from_millis(to_ms.wrapping_sub(from_ms).into())
-}
-
-/// Now on the clock a `wl_touch` event's time is read on,
-/// wrapped to `u32` milliseconds the same way libinput wraps it.
-#[must_use]
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "touch times wrap to u32 milliseconds, and gaps are taken with wrapping_sub"
-)]
-pub fn monotonic_ms() -> u32 {
-    let mut now = libc::timespec {
-        tv_sec: 0,
-        tv_nsec: 0,
-    };
-    // SAFETY: `now` is a live, writable timespec for the duration of the call.
-    let status = unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &raw mut now) };
-    assert_eq!(status, 0, "BUG: Linux always has CLOCK_MONOTONIC");
-    let secs = u64::try_from(now.tv_sec).expect("BUG: CLOCK_MONOTONIC never reads negative");
-    let nanos = u32::try_from(now.tv_nsec).expect("BUG: tv_nsec is always within 0..1e9");
-    Duration::new(secs, nanos).as_millis() as u32
 }
 
 impl fmt::Display for TouchLatencyReport {

@@ -164,8 +164,7 @@ layer-shell compositing/buffer-tracking/edge-gesture support, the overlay protoc
 
 ### [License Headers](license-headers.md)
 
-The copyright and GPLv3 header every first-party source file carries: the exact header format, per-language comment
-styles, how copyright lines are attributed from git authorship, and which third-party or generated files are exempt.
+Which files carry a license header: new code none, and every file that already has a notice keeps it.
 
 ### WASM Host
 
