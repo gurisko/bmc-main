@@ -98,8 +98,6 @@ The overlay crates are grouped under the top-level `system-overlays/` folder, mi
   a widget asked for (Cancel / Install or Remove).
 - `system-overlays/bmc-overlay-upgrade` — upgrade progress: a full-screen firmware blocker and a passive package surface
   (a corner card, or the whole display where one will not fit), two `SystemOverlay` impls from one crate.
-- `system-overlays/layer-shell-test-client` — a standalone layer-shell client used to exercise the compositor support
-  directly.
 
 The overlay protocol crates do **not** live under `system-overlays/`. They are shared between the compositor and the
 overlay framework, so they sit at the workspace root beside `bmc-widget-protocol`, keeping protocol crates grouped and

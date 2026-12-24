@@ -81,7 +81,6 @@ members = [
     "system-overlays/bmc-overlay-settings-tray",
     "system-overlays/bmc-overlay-upgrade",
     "system-overlays/bmc-system-overlay",
-    "system-overlays/layer-shell-test-client",
     "widgets/*",
 ]
 
