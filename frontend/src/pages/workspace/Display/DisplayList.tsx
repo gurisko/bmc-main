@@ -41,7 +41,6 @@ import { uploads } from '@/lib/uploads';
 import * as pb from '@/proto';
 import { getRequestLanguage } from '@/proto/transport';
 import type { Capabilities } from '@/lib/system';
-import { widgetPackageInstallable } from '@/lib/capabilities';
 import { store, useStore } from '@/store';
 import { URLS } from '@/constants';
 import AppContext, { type AppContextType } from '@/context';
@@ -1218,25 +1217,21 @@ class View extends Component<Props, State> {
 
         return (
             <div className={css.headerControls}>
-                {widgetPackageInstallable(this.props.hardwareCapabilities) && (
-                    <>
-                        <Button
-                            id={$('install-widget-package')}
-                            kind="secondary"
-                            renderIcon={IconUpload}
-                            onClick={() => this.setState({ packageDialog: 'open' })}
-                            children={txt.installPackage}
-                        />
-                        {/* Mounted per opening, so a cancelled pick does not come back. */}
-                        {this.state.packageDialog !== 'closed' && (
-                            <Comp.InstallWidgetPackageModal
-                                id={$('install-widget-package-modal')}
-                                installing={this.state.packageDialog === 'installing'}
-                                onClose={this.#closePackageModal}
-                                onInstall={this.#installWidgetPackage}
-                            />
-                        )}
-                    </>
+                <Button
+                    id={$('install-widget-package')}
+                    kind="secondary"
+                    renderIcon={IconUpload}
+                    onClick={() => this.setState({ packageDialog: 'open' })}
+                    children={txt.installPackage}
+                />
+                {/* Mounted per opening, so a cancelled pick does not come back. */}
+                {this.state.packageDialog !== 'closed' && (
+                    <Comp.InstallWidgetPackageModal
+                        id={$('install-widget-package-modal')}
+                        installing={this.state.packageDialog === 'installing'}
+                        onClose={this.#closePackageModal}
+                        onInstall={this.#installWidgetPackage}
+                    />
                 )}
 
                 <ScreenCyclingConfigForm

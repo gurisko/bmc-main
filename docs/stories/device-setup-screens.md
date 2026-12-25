@@ -126,7 +126,6 @@ Deck, or the BMC application on a Mini Miner, whose screen is smaller and which 
 - A failed join says so and goes back to the scenes after a moment or a tap. The Deck stays on the network it was on
   before, so a wrong password never leaves it unreachable.
 - Another change asked for while the Deck is still joining is refused until the first join ends.
-- On products whose network is managed by Boser, the change is made in Boser and the device shows none of this yet.
 
 ### Understand a setup that cannot continue
 

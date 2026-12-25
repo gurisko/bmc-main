@@ -121,7 +121,6 @@ fn a_miner_finishes_its_setup_in_the_browser() {
         wifi: false,
         ethernet: true,
         mining: true,
-        boser_managed: true,
         cable_parks_setup_ap: true,
     });
     assert!(

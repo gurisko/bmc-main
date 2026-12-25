@@ -348,7 +348,7 @@ class View extends Component<Props, State> {
 
         return (
             <Modal
-                id="boser-wifi-connect-custom"
+                id="wifi-connect-custom-dialog"
                 size="sm"
                 selectorPrimaryFocus="input"
                 open={openDialog === 'wifiManualConnect'}
@@ -482,7 +482,7 @@ class View extends Component<Props, State> {
 
         return (
             <Modal
-                id="boser-wifi-password-entry"
+                id="wifi-password-entry-dialog"
                 size="sm"
                 selectorPrimaryFocus="input"
                 open={openDialog === 'wifiPasswordEntry'}

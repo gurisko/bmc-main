@@ -28,7 +28,6 @@ import { mocks } from '@/proto/transport';
 import type { ServiceMocks } from '@/lib/proto';
 import { intlFor } from '@/lib/intl';
 import { pseudoIntl } from '@/mocks/intl';
-import { stubLocation } from '@/mocks/location';
 import { store } from '@/store';
 import { deckCapabilities } from '@/pages/workspace/Display/capabilities.fixture';
 import Root from '@/pages/Root';
@@ -83,33 +82,17 @@ afterEach(() => {
 });
 
 describe('LayoutWorkspace logout', () => {
-    test("next to boser, logout shows without a password and leaves for boser's login", async () => {
-        store.setHardwareCapabilities(deckCapabilities({ boserManaged: true }));
-        // Without a password the session survives the logout.
-        const logout = await signIn(false);
-        const assign = rstest.fn();
-        stubLocation({ assign });
-        renderLayout();
-
-        fireEvent.click(screen.getByRole('button', { name: 'Logout' }));
-
-        await waitFor(() => expect(assign).toHaveBeenCalledWith('/bos/login'));
-        expect(logout).toHaveBeenCalledOnce();
-    });
-
-    test('a standalone Deck without a password offers no logout', async () => {
-        store.setHardwareCapabilities(deckCapabilities({ boserManaged: false }));
+    test('a Deck without a password offers no logout', async () => {
+        store.setHardwareCapabilities(deckCapabilities());
         await signIn(false);
         renderLayout();
 
         expect(screen.queryByRole('button', { name: 'Logout' })).toBeNull();
     });
 
-    test('a standalone Deck with a password logs out to its own login', async () => {
-        store.setHardwareCapabilities(deckCapabilities({ boserManaged: false }));
+    test('a Deck with a password logs out to its own login', async () => {
+        store.setHardwareCapabilities(deckCapabilities());
         const logout = await signIn(true);
-        const assign = rstest.fn();
-        stubLocation({ assign });
         const { default: router } = await import('@/routes');
         renderLayout();
 
@@ -118,13 +101,12 @@ describe('LayoutWorkspace logout', () => {
         await waitFor(() => expect(router.navigate).toHaveBeenCalledWith('/login'));
         expect(router.navigate).toHaveBeenCalledOnce();
         expect(logout).toHaveBeenCalledOnce();
-        expect(assign).not.toHaveBeenCalled();
     });
 });
 
 describe('LayoutWorkspace language', () => {
     test('its header and side navigation follow a language chosen while it is shown', async () => {
-        store.setHardwareCapabilities(deckCapabilities({ boserManaged: false }));
+        store.setHardwareCapabilities(deckCapabilities());
         await signIn(true);
         const view = renderLayout();
         expect(screen.getByRole('navigation', { name: 'Side navigation' })).toBeTruthy();

@@ -38,15 +38,7 @@ import { delay } from '@/lib/async';
 // App
 import * as pb from '@/proto';
 import type { Capabilities } from '@/lib/system';
-import {
-    ledConfigurable,
-    securityManaged,
-    soundConfigurable,
-    soundOrLightConfigurable,
-    systemActionsOwned,
-    timezoneConfigurable,
-    upgradesManaged,
-} from '@/lib/capabilities';
+import { ledConfigurable, soundConfigurable, soundOrLightConfigurable } from '@/lib/capabilities';
 import { URLS } from '@/constants';
 import { store, useStore } from '@/store';
 import AppContext, { type AppContextType } from '@/context';
@@ -85,10 +77,6 @@ const isTabAvailable = (tab: Tab, caps: Capabilities): boolean => {
     switch (tab) {
         case Tab.soundAndLight:
             return soundOrLightConfigurable(caps);
-        case Tab.security:
-            return !securityManaged(caps);
-        case Tab.updates:
-            return !upgradesManaged(caps);
         default:
             return true;
     }
@@ -313,11 +301,16 @@ class View extends Component<Props, State> {
     };
     #fetchData = async (): Promise<void> => {
         const { capabilities } = this.props;
-        const q = [this.#generalFetch(), this.#fetchSystemInfo(), this.#displayFetch()];
+        const q = [
+            this.#generalFetch(),
+            this.#fetchSystemInfo(),
+            this.#displayFetch(),
+            this.#upgradesFeedCheck(),
+            this.#upgradesAutoFetch(),
+        ];
         if (store.state.i18n) q.push(this.#languagesFetch());
         if (soundConfigurable(capabilities)) q.push(this.#soundFetch());
         if (ledConfigurable(capabilities)) q.push(this.#ledFetch());
-        if (!upgradesManaged(capabilities)) q.push(this.#upgradesFeedCheck(), this.#upgradesAutoFetch());
         await Promise.allSettled(q);
     };
 
@@ -850,11 +843,7 @@ class View extends Component<Props, State> {
                 // secondsInStatusbar={this.#generalGetFieldStruct(showSecondsStatusBar, this.#generalSetSecondsInStatusbar)}
 
                 // Regional
-                timezone={
-                    timezoneConfigurable(this.props.capabilities)
-                        ? this.#getFieldStruct(timezone, this.#generalSetTimezone, { items: data.timezones })
-                        : null
-                }
+                timezone={this.#getFieldStruct(timezone, this.#generalSetTimezone, { items: data.timezones })}
                 language={
                     store.state.i18n
                         ? this.#getFieldStruct(language, this.#generalSetLanguage, {
@@ -869,7 +858,6 @@ class View extends Component<Props, State> {
                 unitSystem={this.#getFieldStruct(unitSystem, this.#generalSetUnitSystem)}
                 numberFormat={this.#getFieldStruct(numberFormat, this.#generalSetNumberFormat)}
                 // System actions
-                systemActionsOwned={systemActionsOwned(this.props.capabilities)}
                 onFactoryReset={this.#generalFactoryReset}
                 onSystemReboot={this.#generalSystemReboot}
                 onDownloadSupportArchive={this.#generalDownloadSupportArchive}

@@ -195,7 +195,6 @@ fn the_platform_events_name_the_board_and_its_uplinks() {
         wifi: false,
         ethernet: true,
         mining: true,
-        boser_managed: true,
         cable_parks_setup_ap: true,
     });
     overlay.on_platform_product_name("Braiins Mini Miner");

@@ -36,7 +36,6 @@ use std::path::Path;
 
 use super::configuration_service::{first_day_of_week_unchosen, validate_sound_volume};
 use super::language::offered_language;
-use super::managed_by_boser;
 use super::system::{
     failed_password_check, failed_password_presence, failed_password_set, invalid_timezone,
     wrong_current_password,
@@ -44,13 +43,12 @@ use super::system::{
 use crate::web::session::missing_session;
 
 mod alarm;
-mod boser_managed;
-mod boser_upgrade;
 mod date_format;
 mod language;
 mod metadata;
 mod network;
 mod number_format;
+mod production;
 
 /// Binds `$request` to the `ServiceRequest` of `$message`, decoded from its own wire bytes
 /// as the dispatcher hands it over; the bytes and the view live in the caller's scope.
@@ -217,12 +215,7 @@ pub(crate) fn status_text(error: &ConnectError) -> String {
 
 #[test]
 fn the_access_refusals_are_worded() {
-    assert_worded(|intl| {
-        vec![
-            status_text(&missing_session(intl)),
-            status_text(&managed_by_boser(intl)),
-        ]
-    });
+    assert_worded(|intl| vec![status_text(&missing_session(intl))]);
 }
 
 #[test]

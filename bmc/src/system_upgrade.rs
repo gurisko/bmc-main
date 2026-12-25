@@ -19,7 +19,6 @@
 // under any terms, and such a grant shall be considered distinct from
 // the grant above.
 
-pub(crate) mod boser;
 mod periodic_gc;
 pub(crate) mod stagger;
 mod widget_pause;
@@ -30,7 +29,6 @@ use crate::compositor::{
     DownloadProgress, UpgradeGeneration, UpgradeKind, UpgradePhase, UpgradeRunSnapshot,
     UpgradeRunStatus,
 };
-use bmc_platform::HardwareCapabilities;
 use bmc_scheduler::jobs::to_boxed;
 use bmc_scheduler::scheduler::{JobConfig, Schedule, Task};
 use bmc_scheduler::{Cron, JobScheduler};
@@ -736,20 +734,6 @@ impl StateService {
 
 pub(crate) type RunStatusEvents = UnboundedReceiver<Option<UpgradeRunSnapshot>>;
 
-/// How a Boser execution ended that was never on display while it ran.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct UnseenOutcome {
-    pub(crate) id: ExecutionId,
-    pub(crate) result: Result<(), String>,
-}
-
-/// Everything published about upgrade runs from the moment of subscribing on.
-#[derive(Debug)]
-pub(crate) struct RunUpdates {
-    pub(crate) display: Receiver<Option<UpgradeRunSnapshot>>,
-    pub(crate) unseen_outcomes: Receiver<Option<UnseenOutcome>>,
-}
-
 #[derive(Clone, Debug)]
 pub(crate) struct RunStatusService {
     sender: Arc<watch::Sender<Option<UpgradeRunSnapshot>>>,
@@ -758,9 +742,6 @@ pub(crate) struct RunStatusService {
     /// that the next value overwrites.
     events: tokio::sync::mpsc::UnboundedSender<Option<UpgradeRunSnapshot>>,
     unclaimed_events: Arc<std::sync::Mutex<Option<RunStatusEvents>>>,
-    /// Kept off the display channel: nothing showed these runs,
-    /// so their outcome must not raise an overlay either.
-    unseen_outcomes: Arc<watch::Sender<Option<UnseenOutcome>>>,
     generation: Arc<AtomicUsize>,
 }
 
@@ -768,13 +749,11 @@ impl RunStatusService {
     pub(crate) fn new() -> Self {
         let (sender, _) = watch::channel(None);
         let (events, unclaimed_events) = tokio::sync::mpsc::unbounded_channel();
-        let (unseen_outcomes, _) = watch::channel(None);
 
         Self {
             sender: Arc::new(sender),
             events,
             unclaimed_events: Arc::new(std::sync::Mutex::new(Some(unclaimed_events))),
-            unseen_outcomes: Arc::new(unseen_outcomes),
             generation: Arc::new(AtomicUsize::new(0)),
         }
     }
@@ -819,23 +798,6 @@ impl RunStatusService {
         self.sender.subscribe()
     }
 
-    pub(crate) fn publish_unseen_outcome(&self, outcome: UnseenOutcome) {
-        self.unseen_outcomes.send_if_modified(|current| {
-            if current.as_ref() == Some(&outcome) {
-                return false;
-            }
-            *current = Some(outcome);
-            true
-        });
-    }
-
-    pub(crate) fn subscribe_run_updates(&self) -> RunUpdates {
-        RunUpdates {
-            display: self.sender.subscribe(),
-            unseen_outcomes: self.unseen_outcomes.subscribe(),
-        }
-    }
-
     fn publish_post_reboot_success(&self, kind: UpgradeKind) {
         let generation = self.next_generation();
         // The only durable record of this transient startup decision.
@@ -857,7 +819,6 @@ pub(crate) struct SystemUpgradeService<T: FirmwareIndex, U: BmcManager> {
     scheduler: JobScheduler,
     stagger: MaintenanceStagger,
     started: tokio::time::Instant,
-    hardware_capabilities: HardwareCapabilities,
     autoupgrade: Arc<AutoUpgrade>,
     autoupgrade_enabled: Arc<AtomicBool>,
     run_gate: Arc<Mutex<()>>,
@@ -882,7 +843,6 @@ where
             scheduler: self.scheduler.clone(),
             stagger: self.stagger,
             started: self.started,
-            hardware_capabilities: self.hardware_capabilities,
             autoupgrade: self.autoupgrade.clone(),
             autoupgrade_enabled: Arc::clone(&self.autoupgrade_enabled),
             run_gate: self.run_gate.clone(),
@@ -904,7 +864,6 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
         state_service: StateService,
         scheduler: JobScheduler,
         started: tokio::time::Instant,
-        hardware_capabilities: HardwareCapabilities,
         package_backend: Arc<dyn PackageBackend>,
         widget_lifecycle: Arc<dyn WidgetLifecycle>,
         pending_install_path: PathBuf,
@@ -934,7 +893,6 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
             scheduler,
             stagger,
             started,
-            hardware_capabilities,
             autoupgrade: Arc::new(autoupgrade),
             autoupgrade_enabled: Arc::new(AtomicBool::new(false)),
             run_gate: Arc::new(Mutex::new(())),
@@ -1277,10 +1235,6 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
         id: Option<ExecutionId>,
         upgrade: AvailableSystemUpgrade,
     ) -> UpgradeRunStream {
-        assert!(
-            !self.hardware_capabilities.boser_managed,
-            "BUG: a local upgrade run next to Boser's would flap the widget pause between their generations"
-        );
         let generation = self.run_status_service.next_generation();
         let (kind, run) = match upgrade {
             AvailableSystemUpgrade::Firmware {
@@ -1319,10 +1273,6 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
 
     pub(crate) fn subscribe_run_status(&self) -> Receiver<Option<UpgradeRunSnapshot>> {
         self.run_status_service.subscribe()
-    }
-
-    pub(crate) fn run_status_service(&self) -> RunStatusService {
-        self.run_status_service.clone()
     }
 
     pub(crate) fn publish_post_reboot_success(&self, kind: UpgradeKind) {
@@ -1492,11 +1442,6 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
         if let Err(err) = self.apply_autoupgrade(enabled).await {
             error!(?err, "Failed to reschedule autoupgrade");
         }
-        if self.hardware_capabilities.boser_managed {
-            info!("Skipping local automatic-upgrade scheduling because Boser manages maintenance");
-            return;
-        }
-
         let self_clone = self.clone();
         let notifier = self.autoupgrade.notifier.clone();
 
@@ -1518,10 +1463,6 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
     }
 
     pub(crate) async fn gc_init(&self, gc_config_path: PathBuf) {
-        if self.hardware_capabilities.boser_managed {
-            info!("Skipping local Nix garbage collection because Boser manages maintenance");
-            return;
-        }
         let gc = Arc::new(periodic_gc::PeriodicGc::new(
             self.started,
             Arc::clone(&self.run_gate),
@@ -1600,7 +1541,6 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
     }
 
     pub async fn apply_autoupgrade(&self, enabled: bool) -> anyhow::Result<()> {
-        let enabled = enabled && !self.hardware_capabilities.boser_managed;
         // Flip the run-side gate before touching the scheduler: a tick firing
         // between this store and the cancellation below already sees the new
         // state instead of racing it.
@@ -1637,9 +1577,7 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
     /// Queue an enabled automatic check through the runtime trigger loop,
     /// bypassing the scheduled task's boot floor.
     pub(crate) fn autoupgrade_check_now(&self) {
-        if !self.hardware_capabilities.boser_managed {
-            self.autoupgrade.notifier.notify_one();
-        }
+        self.autoupgrade.notifier.notify_one();
     }
 }
 
@@ -2908,7 +2846,7 @@ mod tests {
     mod service {
         use super::*;
         use crate::test_support::{StubFirmwareIndex, StubManager, StubWidgetLifecycle};
-        use bmc_platform::{BosPlatform, HardwareProfile, Product};
+        use bmc_platform::BosPlatform;
         use bmc_shared_time::time::Timezone;
         use bmc_upgrade::firmware::{FirmwareDownloadError, UpgradeMetadata};
         use bmc_upgrade::packages::{
@@ -2917,7 +2855,6 @@ mod tests {
         };
         use tokio::sync::watch;
 
-        mod boser_managed;
         mod catalogue_widget;
         mod display_id;
         mod firmware_pause;
@@ -2925,10 +2862,6 @@ mod tests {
         mod widget_uninstall;
 
         const UNREACHABLE: &str = "BUG: a gated auto-upgrade must not reach the service's stubs";
-
-        fn capabilities(product: Product) -> HardwareCapabilities {
-            HardwareProfile::for_product(product).capabilities()
-        }
 
         #[derive(Debug)]
         struct StubBackend(Option<Arc<std::sync::Mutex<Vec<DiscoveryCall>>>>);
@@ -3018,37 +2951,12 @@ mod tests {
             SystemUpgradeService<StubFirmwareIndex, StubManager>,
             watch::Sender<Timezone>,
         ) {
-            stub_service_with_capabilities(capabilities(Product::Bmc100)).await
-        }
-
-        async fn stub_service_with_capabilities(
-            hardware_capabilities: HardwareCapabilities,
-        ) -> (
-            SystemUpgradeService<StubFirmwareIndex, StubManager>,
-            watch::Sender<Timezone>,
-        ) {
-            discovery_service_with_capabilities(
-                StubFirmwareIndex,
-                Arc::new(StubBackend(None)),
-                hardware_capabilities,
-            )
-            .await
+            discovery_service(StubFirmwareIndex, Arc::new(StubBackend(None))).await
         }
 
         async fn discovery_service<T: FirmwareIndex>(
             index: T,
             backend: Arc<dyn PackageBackend>,
-        ) -> (
-            SystemUpgradeService<T, StubManager>,
-            watch::Sender<Timezone>,
-        ) {
-            discovery_service_with_capabilities(index, backend, capabilities(Product::Bmc100)).await
-        }
-
-        async fn discovery_service_with_capabilities<T: FirmwareIndex>(
-            index: T,
-            backend: Arc<dyn PackageBackend>,
-            hardware_capabilities: HardwareCapabilities,
         ) -> (
             SystemUpgradeService<T, StubManager>,
             watch::Sender<Timezone>,
@@ -3062,7 +2970,6 @@ mod tests {
                 StateService::new(),
                 scheduler,
                 tokio::time::Instant::now(),
-                hardware_capabilities,
                 backend,
                 Arc::new(StubWidgetLifecycle),
                 PathBuf::from("/nonexistent/pending-install"),

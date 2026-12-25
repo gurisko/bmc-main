@@ -26,12 +26,6 @@ How the compositor presents a frame on each panel: the `BGR565` swizzle pass the
 adjustment it applies, the partial transfers that send their SPI panels only what changed, and why screen captures show
 design colors rather than what the panel receives.
 
-### [Boser-managed Platform Ownership](boser-managed-platforms.md)
-
-How the `boser_managed` capability divides post-setup gRPC mutations and local maintenance between BMC and Boser while
-preserving BMC-owned initial setup and presentation behavior and translating or rejecting `UpgradeService` on managed
-products.
-
 ### [BMC Profiles](profiles.md)
 
 How `bmc-nix` builds custom profile generations, how the optimized symlink tree is structured, and where hooks,

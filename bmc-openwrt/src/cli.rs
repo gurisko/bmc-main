@@ -38,8 +38,7 @@ pub struct Args {
     #[clap(long)]
     pub headless_compositor: bool,
 
-    /// HTTP server bind address (default 0.0.0.0:80 on every product; where
-    /// boser is managed it sits behind this binary, not beside it).
+    /// HTTP server bind address (default 0.0.0.0:80).
     #[clap(long)]
     pub address: Option<SocketAddr>,
 
@@ -51,11 +50,4 @@ pub struct Args {
     /// Defaults to `auto`, which uses the platform from /etc/bos_platform.
     #[clap(long = "hardware-profile", default_value = "auto")]
     pub hardware_profile: String,
-
-    /// Override for boser's address. Where the platform reports boser as
-    /// managed, requests this binary does not serve itself are forwarded to
-    /// boser on its loopback port by default; elsewhere the server stays
-    /// standalone unless this is set.
-    #[clap(long)]
-    pub boser_address: Option<SocketAddr>,
 }

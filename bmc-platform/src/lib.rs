@@ -27,12 +27,10 @@ pub mod generic_backlight_driver;
 pub mod linux_input;
 pub mod serial_number;
 
-use bmc_net_types::network::BmcState;
 use index_bmc::BmcPlatform as IndexBmcPlatform;
 use serde::Serialize;
 use serial_number::{BoardSerial, PcbVersion};
 use std::fmt::Display;
-use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::{fs, io};
@@ -340,14 +338,7 @@ pub struct HardwareCapabilities {
     pub wifi_supported: bool,
     pub ethernet_supported: bool,
     pub mining_supported: bool,
-    pub boser_managed: bool,
     pub product_name: &'static str,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ResetButtonOwner {
-    Bmc,
-    Boser,
 }
 
 impl HardwareCapabilities {
@@ -356,22 +347,6 @@ impl HardwareCapabilities {
     #[must_use]
     pub fn cable_parks_setup_ap(&self) -> bool {
         self.wifi_supported && self.ethernet_supported
-    }
-
-    /// BMC owns the reset button during initial setup, when boser stays stopped.
-    pub async fn reset_button_owner(
-        &self,
-        state: impl Future<Output = BmcState>,
-    ) -> ResetButtonOwner {
-        if !self.boser_managed {
-            return ResetButtonOwner::Bmc;
-        }
-        match state.await {
-            BmcState::FactoryDefault | BmcState::SetupPending => ResetButtonOwner::Bmc,
-            BmcState::Operational | BmcState::WifiReconfiguration | BmcState::Unsupported => {
-                ResetButtonOwner::Boser
-            }
-        }
     }
 }
 
@@ -621,11 +596,11 @@ impl HardwareProfile {
 
     #[must_use]
     pub fn capabilities(&self) -> HardwareCapabilities {
-        let (sound_supported, wifi_supported, ethernet_supported, mining_supported, boser_managed) =
+        let (sound_supported, wifi_supported, ethernet_supported, mining_supported) =
             match self.product {
-                Product::Bmc100 => (true, true, false, false, false),
-                Product::Bmm100 => (false, false, true, true, true),
-                Product::Bmm101 | Product::Bfm100 => (false, true, true, true, true),
+                Product::Bmc100 => (true, true, false, false),
+                Product::Bmm100 => (false, false, true, true),
+                Product::Bmm101 | Product::Bfm100 => (false, true, true, true),
             };
         let led_supported = self.led_strip.is_some();
         HardwareCapabilities {
@@ -642,7 +617,6 @@ impl HardwareProfile {
             wifi_supported,
             ethernet_supported,
             mining_supported,
-            boser_managed,
             product_name: self.product.display_name(),
         }
     }

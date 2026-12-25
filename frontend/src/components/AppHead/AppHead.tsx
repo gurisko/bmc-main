@@ -20,12 +20,8 @@
 
 import { Helmet } from '@dr.pogodin/react-helmet';
 
-import { useStore } from '@/store';
-
 const DECK_NAME = 'Braiins DECK';
 
-/** Tab title: the Deck's own, or the managing boser's brand name on a BMM. `boser-tab.js` swaps the icon. */
 export function AppHead() {
-    const name = useStore(x => x.state.brand?.name) ?? DECK_NAME;
-    return <Helmet defaultTitle={name} titleTemplate={`%s | ${name}`} />;
+    return <Helmet defaultTitle={DECK_NAME} titleTemplate={`%s | ${DECK_NAME}`} />;
 }

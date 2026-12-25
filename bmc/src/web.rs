@@ -43,7 +43,6 @@ use crate::session::Manager as SessionManager;
 use crate::shutdown::{DRAIN_DEADLINE, DRAIN_QUIET};
 use crate::sound::SoundController;
 use crate::system_manager::SystemManager;
-use crate::system_upgrade::boser::UpgradeRoute;
 use crate::widget::WidgetRegistry;
 use crate::{BmcManager, system_upgrade::SystemUpgradeService};
 use anyhow::Result;
@@ -78,19 +77,12 @@ pub(crate) struct WebService<
     sound_controller: SoundController,
     alarm_controller: Option<AlarmController>,
     hardware_capabilities: HardwareCapabilities,
-    upgrade_route: UpgradeRoute,
     upload_collector: Arc<crate::uploads::UploadCollector>,
 }
 
 impl<T: BmcManager, S: SessionManager, U: FirmwareIndex, V: DisplayBacklightDriver>
     WebService<T, S, U, V>
 {
-    /// gRPC package our own services live under.
-    const GRPC_OWN_PACKAGE_PREFIX: &'static str = "/braiins.bmc.";
-    /// gRPC's own namespace (reflection, health). Nothing is served there,
-    /// but a probe gets our UNIMPLEMENTED rather than being forwarded to boser.
-    const GRPC_RESERVED_PREFIX: &'static str = "/grpc.";
-
     #[expect(clippy::too_many_arguments)]
     pub(crate) fn new(
         manager: Arc<T>,
@@ -108,7 +100,6 @@ impl<T: BmcManager, S: SessionManager, U: FirmwareIndex, V: DisplayBacklightDriv
         sound_controller: SoundController,
         alarm_controller: Option<AlarmController>,
         hardware_capabilities: HardwareCapabilities,
-        upgrade_route: UpgradeRoute,
         upload_collector: Arc<crate::uploads::UploadCollector>,
     ) -> Self {
         Self {
@@ -127,7 +118,6 @@ impl<T: BmcManager, S: SessionManager, U: FirmwareIndex, V: DisplayBacklightDriv
             sound_controller,
             alarm_controller,
             hardware_capabilities,
-            upgrade_route,
             upload_collector,
         }
     }
@@ -152,14 +142,12 @@ impl<T: BmcManager, S: SessionManager, U: FirmwareIndex, V: DisplayBacklightDriv
             self.sound_controller,
             self.alarm_controller,
             self.hardware_capabilities,
-            self.upgrade_route,
             I18nMarker::new(self.config.i18n_marker.clone()),
         );
         (self.config, grpc_web)
     }
 
     pub(crate) async fn run(self, listener: TcpListener) -> Result<()> {
-        let boser_proxied = self.config.boser.is_some();
         let manager = self.manager.clone();
         let session_manager = self.session_manager.clone();
         let widget_registry = self.widget_registry.clone();
@@ -168,7 +156,6 @@ impl<T: BmcManager, S: SessionManager, U: FirmwareIndex, V: DisplayBacklightDriv
         let widget_upload = widget_upload::router(
             session_manager.clone(),
             Arc::new(self.system_upgrade_service.clone()),
-            widget_upload::InstallTarget::from(&self.upgrade_route),
         );
         let uploads = uploads::router(session_manager.clone(), Arc::clone(&self.upload_collector));
         let (config, grpc_web) = self.into_grpc_web();
@@ -197,21 +184,11 @@ impl<T: BmcManager, S: SessionManager, U: FirmwareIndex, V: DisplayBacklightDriv
                     .get(CONTENT_TYPE)
                     .map(axum::http::HeaderValue::as_bytes)
                     .unwrap_or_default();
-                if !content_type.starts_with(b"application/grpc") {
-                    return HTTP;
+                if content_type.starts_with(b"application/grpc") {
+                    GRPC
+                } else {
+                    HTTP
                 }
-                let path = req.uri().path();
-                let ours = path.starts_with(Self::GRPC_OWN_PACKAGE_PREFIX)
-                    || path.starts_with(Self::GRPC_RESERVED_PREFIX);
-                // Only our own services are mounted on the gRPC router. Of the
-                // rest, gRPC-web is boser's and goes to the HTTP router to be
-                // forwarded; it is the only flavour that crosses the HTTP/1.1
-                // proxy, and boser's native gRPC has its own listener anyway.
-                // Everything else stays with the gRPC router, which answers
-                // UNIMPLEMENTED rather than the HTTP router's 405.
-                let boser_web =
-                    boser_proxied && !ours && content_type.starts_with(b"application/grpc-web");
-                if boser_web { HTTP } else { GRPC }
             },
         );
 
@@ -272,10 +249,6 @@ pub struct ServerConfig {
     pub www_root_path: PathBuf,
     pub www_assets_path: PathBuf,
     pub www_var_path: PathBuf,
-    /// boser's address. On a display device this binary owns `:80`, so
-    /// anything it does not serve itself is forwarded there; `None` keeps the
-    /// server standalone and unknown requests stay local.
-    pub boser: Option<SocketAddr>,
     /// See [`crate::i18n`].
     pub i18n_marker: PathBuf,
 }
@@ -284,12 +257,6 @@ impl ServerConfig {
     #[must_use]
     pub fn set_i18n_marker(mut self, i18n_marker: PathBuf) -> Self {
         self.i18n_marker = i18n_marker;
-        self
-    }
-
-    #[must_use]
-    pub fn set_boser(mut self, boser: Option<SocketAddr>) -> Self {
-        self.boser = boser;
         self
     }
 
@@ -322,7 +289,6 @@ impl Default for ServerConfig {
             www_root_path: PathBuf::from(DEFAULT_ROOT),
             www_assets_path: PathBuf::from(DEFAULT_ROOT).join("assets"),
             www_var_path: PathBuf::from(DEFAULT_ROOT).join("var"),
-            boser: None,
             i18n_marker: PathBuf::from(crate::i18n::MARKER_PATH),
         }
     }

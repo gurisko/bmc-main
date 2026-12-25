@@ -129,10 +129,7 @@ Periodic garbage collection shares the exact minute and second drawn from that s
 Upgrade checks use the odd-hour pattern `{second} {minute} 1/2 * * *`; collection uses the corresponding even-hour grid.
 The jobs therefore alternate exactly one hour apart on a device, while independent draws stagger devices across a fleet.
 The grid follows the device's civil time, so a DST fall-back stretches one check interval to three elapsed hours. This
-is accepted, like the single occurrence a clock correction can cost; the two-hour cadence otherwise holds. On
-`HardwareCapabilities::boser_managed` products, `bmc` registers neither maintenance job. It preserves the persisted
-auto-upgrade preference so older firmware can restore scheduling after a rollback, but that preference has no local
-effect; see [Boser-managed platform ownership](boser-managed-platforms.md).
+is accepted, like the single occurrence a clock correction can cost; the two-hour cadence otherwise holds.
 
 The first job whose hour parity matches the drawn target runs between 30 minutes and one hour after a process startup.
 The opposite-parity job first runs exactly one hour later, between 90 minutes and two hours after a process startup.
@@ -144,19 +141,16 @@ User-facing and gRPC configuration exposes only the enabled flag, with no freque
 The derived `cron` value remains in the on-disk config solely so older firmware can schedule upgrades after a rollback.
 Current firmware derives its schedule from the maintenance stagger and never reads the compatibility field.
 
-On self-managed hardware, initial device setup enables the recurring schedule and queues a one-shot check immediately
-after the setup completes. This check bypasses the startup floor so a new device does not wait for its first scheduled
-occurrence.
+Initial device setup enables the recurring schedule and queues a one-shot check immediately after the setup completes.
+This check bypasses the startup floor so a new device does not wait for its first scheduled occurrence.
 
 ### Developer Opt-Out
 
 Before it changes anything on the device, `deck deploy` turns automatic upgrades off, so a scheduled check cannot
 replace the packages it is about to register. It reaches the device API through an SSH tunnel, and authorizes the call
-with a ubus session it creates as root over SSH, so it needs no device password: the BMC application and Boser both
-accept any live ubus session. Deploy calls `UpgradeService.SetAutoUpgrade` first. Boser-managed products reject it, as
-Boser owns the setting there, so deploy sends Boser's `PATCH /api/v1/upgrade/auto-upgrade` instead. When the BMC
-application does not answer, deploy goes on, so it can install a fix for a crashing build, and turns automatic upgrades
-off once the deployed packages are active.
+with a ubus session it creates as root over SSH, so it needs no device password: the BMC application accepts any live
+ubus session. Deploy calls `UpgradeService.SetAutoUpgrade`. When the BMC application does not answer, deploy goes on, so
+it can install a fix for a crashing build, and turns automatic upgrades off once the deployed packages are active.
 
 The package servers stay registered, and manual checks and upgrades keep working. Where the web UI shows the Upgrades
 tab, it can turn automatic upgrades back on, but it cannot turn them off.
@@ -228,101 +222,6 @@ subsequent upgrades resume the ordinary application-layer flow using remote inde
 There is no code path in the firmware-upgrade flow that activates the profile immediately — treating `--next-boot` as
 optional here would risk activating a generation whose services expect kernel/userland facilities the current (about to
 be replaced) BOS does not provide.
-
-## Managed Upgrades
-
-On Boser-managed products (`HardwareCapabilities::boser_managed`) the BMC application runs no upgrade itself: the
-automatic-upgrade methods of `UpgradeService` answer `Unimplemented`, the other three are translated to Boser (below),
-and one task follows Boser's `GET /api/v1/upgrade/state/events` stream so the display and the restart block behave as
-they do for a local upgrade on Deck. The stream transport lives in `bmc/src/boser.rs` and is shared by every Boser state
-stream the BMC application observes; `bmc/src/system_upgrade/boser.rs` holds the upgrade stream's sink, which projects
-each state onto the display.
-
-The stream is authenticated with Boser's local API token from `/var/run/boser-api.token`
-(`Configuration::boser_token_path`). The observer reads the file on every connection, strips its trailing newline, and
-sends it as a Bearer token, so Boser's token replacement takes effect at the next reconnect.
-
-Two Boser flows feed the stream and never overlap. An execution reports `RUNNING` with its id, kind and phase, then
-`REBOOTING`, `COMPLETED` or `FAILED`. The legacy BOS+ download reports id-less `DOWNLOADING_IMAGE` progress that ends in
-`DOWNLOAD_FAILED`, or in `NONE` when the image is fine, after which the web UI starts an execution of its own for the
-apply.
-
-The executions the projection presents originate in Boser: from its API entry points, which the translated
-`StartUpgrade` is one caller of, or from its automatic-upgrade scheduler.
-
-### Upgrade RPCs on a managed product
-
-`CheckForUpgrade`, `GetInstallableWidgets` and `StartUpgrade` are translated to Boser's REST API
-(`POST /api/v1/upgrade/check`, `GET /api/v1/upgrade/packages/installable`, `POST /api/v1/upgrade/start`) by
-`BoserUpgrade` in `bmc/src/system_upgrade/boser/client.rs`. Firmware offers are returned and started like package ones.
-The managed frontend still hides the Upgrades tab; these calls exist for widget installation.
-
-- **Credential.** The calls carry the caller's own session id as a Bearer token, never the local file token: that token
-  authenticates only `GET`, and a start must belong to a logged-in user. The BMC application and Boser share the rpcd
-  session store, so the id is valid for both. The upgrade client neither logs nor stores the session id.
-- **Route.** Startup picks one `UpgradeRoute`: `Local` on a self-managed product, `Boser` on a managed one, and
-  `BoserUnavailable` on a managed product with no Boser address, where the three calls answer `UNAVAILABLE`. A managed
-  product never runs the local upgrade path.
-- **Errors.** No answer is `UNAVAILABLE`; 401 is `UNAUTHENTICATED`; Boser's `BUSY` is `UNAVAILABLE`, `EXPIRED`,
-  `NOT_ENOUGH_SPACE` and an unusable package store are `FAILED_PRECONDITION`, `INVALID_ARGUMENT` stays itself, and
-  everything else is `INTERNAL`. The message never carries the cause, which names Boser's address; the cause goes to the
-  log. A start request that connected and got no answer may still have been admitted, so the stream follows the run as
-  if Boser had accepted it; one that never connected did not start.
-- **Progress.** `StartUpgrade` does not open a second connection to Boser. The display snapshot carries the execution id
-  and the failure reason, and the stream turns the snapshots of its own execution into progress events
-  (`bmc/src/system_upgrade/boser/progress.rs`). A package run ends with `finished`, a failed one with `INTERNAL` and a
-  fixed sentence, Boser's reason going to the log. A firmware run reports `FIRMWARE_UPGRADE_PHASE_APPLYING` and ends
-  cleanly when Boser reaches `REBOOTING`, as a local run does at its handoff. Boser's `FLASHING` is not reported: it
-  precedes the staging of the target firmware's packages, whose phases and failure still reach the stream. A failure
-  Boser reports after the handoff is shown on the display only.
-- **End on loss.** The stream is a convenience and ends with `UNAVAILABLE` whenever it can no longer follow its run: the
-  display was cleared or shows another execution after this one, or the run did not appear within 30 s of the start
-  being accepted or left unanswered. A run the observer only ever sees finished is not presented, but its outcome still
-  reaches its stream, on a channel the display does not read. A package run that replaces the BMC application restarts
-  it, and the stream breaks with the process, possibly before `finished`; this holds on a self-managed product too. A
-  client that loses the stream during a package run has to reconcile by the server instance id
-  (`MetadataService.GetServerInstance`), as after a firmware reboot, rather than report a failure. The upgrade itself
-  may still be running. Dropping the gRPC stream does not cancel the upgrade.
-- **Widget re-scan.** Profile activation signals the compositor service, which re-scans the widget registry, so
-  `finished` can arrive a moment before a new widget is placeable.
-
-The projection keeps one execution on display at a time, keyed by Boser's id or by the fixed download key, under one
-display generation:
-
-- a snapshot that continues the execution on display updates the presentation; a terminal one presents success or
-  failure, releases the restart block, and is hidden by the compositor's deadline;
-- `NONE`, or a snapshot of another execution, while something is on display ends that execution without an observed
-  outcome: the display and the restart block are cleared and the LED animation stops without a flash, then the new
-  snapshot is handled as if nothing had been on display;
-- a phase stage, firmware step, or package step newer than this build's copy stays a running presentation without a
-  named phase; the restart block remains held and the compatible snapshot emits no mismatch warning;
-- other valid JSON that does not fit the wire contract — for example a newer state or kind, or a missing required field
-  — ends the execution on display the same way and leaves the connection open; it is logged with the raw payload and
-  warned once per run of snapshots it cannot decode. Boser replays its retained state on every connection, so dropping
-  the stream over one would never recover. A frame whose data is not JSON at all is corruption rather than a contract
-  this build is behind: it counts as a broken connection and takes the reconnect path below;
-- with nothing on display, only a non-terminal snapshot starts a presentation. A retained `COMPLETED` at boot, a
-  terminal replayed after a reconnect, and a `DOWNLOAD_FAILED` without a preceding download are kept off the display.
-  The outcome of an execution never seen running is published apart, for the `StartUpgrade` stream that started it.
-
-Completing an upgrade after the reboot stays with bmc on a managed product, as it is on Deck: bmc consumes
-`/etc/upgrade_result` on startup and runs the Device Info firmware-success sequence from it. Boser dropped its own
-display support and no longer reads that file, so there is no second authority on that screen — which is also why the
-projection ignores a `COMPLETED` replayed at boot: presenting it would claim the same completion a second time, from a
-stream that cannot say whether the device has rebooted in between.
-
-While the stream is down Boser's status is unknown: the last picture and its restart block stay together through a
-30-second reconnect grace. A decoded state cancels the grace and either continues or ends the execution. Otherwise, the
-first failed attempt at or after the grace clears both without claiming an outcome. Because expiry is sampled at attempt
-boundaries, 30 seconds is a lower bound rather than an exact display lifetime. The LED animation follows the block, so
-it keeps running through the grace, stops when the execution is cleared, and starts again if a later `RUNNING` replay
-begins a fresh presentation. Reconnects run every 5 s without backoff. A connection is dropped when the headers do not
-arrive within 10 s, when the replayed current state does not arrive within 10 s of them, or when no bytes arrive for 60
-s; Boser's keep-alive comments count as bytes. A response that is not a 2xx is rejected on the spot with its status,
-redirects included, since the client follows none of them. Each outage is logged once at warn and its recovery at info,
-recovery counting only once a state decodes. Until the first frame of the process arrives the log stays at debug: the
-compositor starts before Boser, so a refused connection is the boot order rather than a fault. After a dozen attempts,
-about a minute, it warns once all the same. A missing or empty token follows the same grace.
 
 ## Deferred Activation (`--next-boot`)
 
@@ -447,9 +346,6 @@ changes (glibc or compiler bumps). `bmc-nix::gc` reclaims space in two stages:
 - Matching parity first runs in that window.
 - Opposite parity runs exactly one hour later, 90 minutes to just under two hours after startup.
 - The shared offset keeps both jobs one hour apart, while independent per-device draws stagger the fleet.
-
-On `HardwareCapabilities::boser_managed` products, `bmc` does not register this job; Boser owns garbage collection as
-described in [Boser-managed platform ownership](boser-managed-platforms.md).
 
 Clock corrections or a DST fall-back can defer collection by one further occurrence.
 

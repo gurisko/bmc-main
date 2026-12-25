@@ -37,7 +37,6 @@ use connectrpc::{
     ConnectError, RequestContext, Response, ServiceRequest, ServiceResult, ServiceStream,
 };
 use futures::stream::StreamExt;
-use std::marker::PhantomData;
 use std::sync::Arc;
 use tokio::sync::{Mutex, RwLock};
 use tracing::{error, warn};
@@ -48,63 +47,49 @@ use super::shared::{StatusExt as _, ToStatus, version_undetected};
 use crate::BmcManager;
 use crate::compositor::UpgradePhase;
 use crate::config::ConfigHandle;
-use crate::installable_widgets;
 use crate::scene_controller::PlatformDescriptor;
-use crate::session::{Handle as _, Manager as SessionManager};
-use crate::system_upgrade::boser::UpgradeRoute;
 use crate::system_upgrade::{
     CheckOutcome, Disruption, PackagesPreview, SystemPackageChange, SystemUpgradeError,
     UpgradeRunState,
 };
-use crate::web::session::extract_session;
 
-mod managed;
-
-pub(crate) struct UpgradeService<T, U, S>
+pub(crate) struct UpgradeService<T, U>
 where
     T: BmcManager,
     U: FirmwareIndex,
-    S: SessionManager,
 {
     system_upgrade: SystemUpgradeService<U, T>,
     config_handle: Arc<RwLock<ConfigHandle>>,
     platform: PlatformDescriptor,
-    route: UpgradeRoute,
     /// Serializes the save-apply-rollback transition in `set_auto_upgrade`;
     /// the config lock alone cannot, since it is released before the
     /// scheduler call.
     autoupgrade_transition: Mutex<()>,
-    session_manager: PhantomData<fn() -> S>,
 }
 
-impl<T, U, S> UpgradeService<T, U, S>
+impl<T, U> UpgradeService<T, U>
 where
     T: BmcManager,
     U: FirmwareIndex,
-    S: SessionManager,
 {
     pub(crate) fn new(
         system_upgrade: SystemUpgradeService<U, T>,
         config_handle: Arc<RwLock<ConfigHandle>>,
         hardware_capabilities: &HardwareCapabilities,
-        route: UpgradeRoute,
     ) -> Self {
         Self {
             system_upgrade,
             config_handle,
             platform: PlatformDescriptor::from(hardware_capabilities),
-            route,
             autoupgrade_transition: Mutex::new(()),
-            session_manager: PhantomData,
         }
     }
 }
 
-impl<T, U, S> GrpcUpgradeService for UpgradeService<T, U, S>
+impl<T, U> GrpcUpgradeService for UpgradeService<T, U>
 where
     T: BmcManager,
     U: FirmwareIndex,
-    S: SessionManager,
 {
     async fn check_for_upgrade(
         &self,
@@ -113,23 +98,13 @@ where
     ) -> ServiceResult<CheckForUpgradeResponse> {
         let intl = intl(&ctx);
         let install = request.to_owned_message().install_packages;
-        match &self.route {
-            UpgradeRoute::Local => {
-                let outcome = self
-                    .system_upgrade
-                    .check_for_upgrade(install)
-                    .await
-                    .or_status(&intl)?;
+        let outcome = self
+            .system_upgrade
+            .check_for_upgrade(install)
+            .await
+            .or_status(&intl)?;
 
-                Response::ok(outcome_to_response(outcome))
-            }
-            UpgradeRoute::Boser(boser) => {
-                let session_id = extract_session::<S>(ctx.headers(), ctx.extensions())?.id();
-                let response = boser.check(&session_id, install).await.or_status(&intl)?;
-                Response::ok(managed::check_response(response))
-            }
-            UpgradeRoute::BoserUnavailable => Err(managed::boser_unavailable(&intl)),
-        }
+        Response::ok(outcome_to_response(outcome))
     }
 
     async fn get_installable_widgets(
@@ -138,19 +113,11 @@ where
         _request: ServiceRequest<'_, Empty>,
     ) -> ServiceResult<GetInstallableWidgetsResponse> {
         let intl = intl(&ctx);
-        let widgets = match &self.route {
-            UpgradeRoute::Local => self
-                .system_upgrade
-                .list_installable_widgets()
-                .await
-                .or_status(&intl)?,
-            UpgradeRoute::Boser(boser) => {
-                let session_id = extract_session::<S>(ctx.headers(), ctx.extensions())?.id();
-                let packages = boser.installable(&session_id).await.or_status(&intl)?;
-                installable_widgets::from_packages(packages)
-            }
-            UpgradeRoute::BoserUnavailable => return Err(managed::boser_unavailable(&intl)),
-        };
+        let widgets = self
+            .system_upgrade
+            .list_installable_widgets()
+            .await
+            .or_status(&intl)?;
         Response::ok(GetInstallableWidgetsResponse {
             widgets: widgets
                 .into_iter()
@@ -166,18 +133,12 @@ where
     ) -> ServiceResult<ServiceStream<UpgradeProgress>> {
         let intl = intl(&ctx);
         let upgrade_id = request.upgrade_id.to_owned();
-        let stream = match &self.route {
-            UpgradeRoute::Local => {
-                let run = self.system_upgrade.start_upgrade(upgrade_id).await;
-                run.map(move |state| run_state_to_progress(&intl, state))
-                    .boxed()
-            }
-            UpgradeRoute::Boser(boser) => {
-                let session_id = extract_session::<S>(ctx.headers(), ctx.extensions())?.id();
-                managed::start(intl, boser, &session_id, &upgrade_id).await
-            }
-            UpgradeRoute::BoserUnavailable => managed::only(managed::boser_unavailable(&intl)),
-        };
+        let stream = self
+            .system_upgrade
+            .start_upgrade(upgrade_id)
+            .await
+            .map(move |state| run_state_to_progress(&intl, state))
+            .boxed();
 
         Ok(Response::stream(stream))
     }

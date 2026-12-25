@@ -707,7 +707,6 @@ name = "bmc"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "async-stream",
  "async-trait",
  "axum",
  "axum-extra",
@@ -739,12 +738,10 @@ dependencies = [
  "chrono",
  "chrono-tz",
  "connectrpc",
- "eventsource-stream",
  "futures",
  "http",
  "humantime-serde",
  "hyper",
- "hyper-util",
  "image",
  "indexmap",
  "indoc",
@@ -1381,14 +1378,12 @@ name = "bmc-platform"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "bmc-net-types",
  "index-bmc",
  "packed_struct",
  "serde",
  "strum",
  "tempfile",
  "thiserror 1.0.69",
- "tokio",
  "tracing",
 ]
 
@@ -1618,7 +1613,6 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
- "utoipa",
  "uuid",
 ]
 
@@ -3557,17 +3551,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f1a05365e3b1c6d1650318537c7460c6923f1abdd272ad6842baa2b509957a06"
 dependencies = [
  "num-traits",
-]
-
-[[package]]
-name = "eventsource-stream"
-version = "0.2.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "74fef4569247a5f429d9156b9d0a2599914385dd189c539334c625d8099d90ab"
-dependencies = [
- "futures-core",
- "nom",
- "pin-project-lite",
 ]
 
 [[package]]
@@ -9632,30 +9615,6 @@ name = "utf8parse"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "06abde3611657adf66d383f00b093d7faecc7fa57071cce2578660c9f1010821"
-
-[[package]]
-name = "utoipa"
-version = "5.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8bde15df68e80b16c7d16b9616e80770ad158988daa56a27dccd1e55558b0160"
-dependencies = [
- "indexmap",
- "serde",
- "serde_json",
- "utoipa-gen",
-]
-
-[[package]]
-name = "utoipa-gen"
-version = "5.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6ba0b99ee52df3028635d93840c797102da61f8a7bb3cf751032455895b52ef8"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 2.0.119",
- "uuid",
-]
 
 [[package]]
 name = "uuid"

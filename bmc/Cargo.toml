@@ -60,19 +60,17 @@ buffa-types.workspace = true
 chrono = { workspace = true }
 chrono-tz.workspace = true
 connectrpc.workspace = true
-eventsource-stream.workspace = true
 futures.workspace = true
 http.workspace = true
 humantime-serde.workspace = true
-hyper = { workspace = true, features = ["client", "http1"] }
-hyper-util.workspace = true
+hyper.workspace = true
 image.workspace = true
 indexmap.workspace = true
 itertools.workspace = true
 libc.workspace = true
 mime_guess.workspace = true
 rand.workspace = true
-reqwest = { workspace = true, features = ["stream"] }
+reqwest.workspace = true
 semver.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -102,7 +100,6 @@ uuid.workspace = true
 nix = { workspace = true, features = ["time"] }
 
 [dev-dependencies]
-async-stream.workspace = true
 bmc-field-schema = { workspace = true, features = ["test-support"] }
 bmc-grpc = { workspace = true, features = ["client"] }
 bmc-intl-pseudo.workspace = true

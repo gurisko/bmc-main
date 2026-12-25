@@ -21,11 +21,11 @@
 import type { Capabilities } from '@/lib/system';
 
 export function ethernetConfigurable(caps: Capabilities): boolean {
-    return caps.ethernetSupported && !caps.boserManaged;
+    return caps.ethernetSupported;
 }
 
 export function wifiConfigurable(caps: Capabilities): boolean {
-    return caps.wifiSupported && !caps.boserManaged;
+    return caps.wifiSupported;
 }
 
 export function networkConfigurable(caps: Capabilities): boolean {
@@ -47,39 +47,4 @@ export function soundOrLightConfigurable(caps: Capabilities): boolean {
 // The backend derives alarm support from its outputs; a second rule here could drift from it.
 export function alarmsAvailable(caps: Capabilities): boolean {
     return caps.alarmSupported;
-}
-
-function boserManaged(caps: Capabilities): boolean {
-    return caps.boserManaged;
-}
-
-// What boser's own UI covers on a managed device. All track `boserManaged` today;
-// BMC and boser upgrade independently, so the split is kept per feature.
-export function securityManaged(caps: Capabilities): boolean {
-    return boserManaged(caps);
-}
-
-export function upgradesManaged(caps: Capabilities): boolean {
-    return boserManaged(caps);
-}
-
-// Widget packages would land in the profile boser owns on a managed miner.
-export function widgetPackageInstallable(caps: Capabilities): boolean {
-    return !boserManaged(caps);
-}
-
-export function timezoneConfigurable(caps: Capabilities): boolean {
-    return !boserManaged(caps);
-}
-
-export function systemActionsOwned(caps: Capabilities): boolean {
-    return boserManaged(caps);
-}
-
-export function loginOwned(caps: Capabilities): boolean {
-    return boserManaged(caps);
-}
-
-export function boserChrome(caps: Capabilities): boolean {
-    return boserManaged(caps);
 }

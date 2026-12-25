@@ -37,11 +37,6 @@ use tracing::info;
 
 /// How long widgets stay stopped after their run clears the display without
 /// an outcome, in case another firmware run takes its place.
-/// Boser's legacy download ends in a bare `None`,
-/// and the frontend starts the flash as a new execution right after.
-/// A Boser stream lost past its outage grace clears the display the same way,
-/// so widgets return even if Boser is still downloading:
-/// the BMC cannot tell a dead Boser from a silent one.
 pub(crate) const REPLACEMENT_GRACE: Duration = Duration::from_secs(30);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,9 +44,8 @@ enum Stage {
     Preparing,
     /// Never lapses: going quiet now normally means the board is going down for the flash,
     /// and a board left without widgets beats widgets started next to a flash.
-    /// Only a reported failure or the reboot brings them back; a Boser that restarts
-    /// or stays silent without rebooting leaves them stopped until the BMC application
-    /// restarts, by design.
+    /// Only a reported failure or the reboot brings them back; a run that stays silent
+    /// without rebooting leaves them stopped until the BMC application restarts, by design.
     Applying,
 }
 

@@ -49,7 +49,6 @@ export interface Capabilities {
     soundSupported: boolean;
     ledSupported: boolean;
     alarmSupported: boolean;
-    boserManaged: boolean;
     productName: string;
     /** The panel's size in pixels; a picture is prepared to cover it. */
     display: DisplaySize;
@@ -93,7 +92,6 @@ function parseCapabilities(caps: unknown): Capabilities {
         soundSupported: bool(caps, 'sound_supported'),
         ledSupported: bool(caps, 'led_supported'),
         alarmSupported: bool(caps, 'alarm_supported'),
-        boserManaged: bool(caps, 'boser_managed'),
         productName,
         display: parseDisplay(caps.display),
     };

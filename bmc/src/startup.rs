@@ -28,7 +28,6 @@ use std::time::Duration;
 
 use crate::alarm::{AlarmBackend, AlarmBus, AlarmEvent};
 use crate::backlight::DisplayBacklightDriver;
-use crate::boser::{StreamConfig, Timing};
 use crate::button_manager::ButtonManager;
 use crate::compositor::{
     AccessPointInfo, AlarmCommand, Compositor, CompositorEvent, SetupProgress, UpgradeKind,
@@ -44,7 +43,6 @@ use crate::scene_controller::SceneController;
 use crate::secret_store::SecretStoreHandle;
 use crate::sound::SoundController;
 use crate::system_manager::{ScreenRequest, SystemManager};
-use crate::system_upgrade::boser;
 use crate::system_upgrade::{StateService, SystemUpgradeService};
 use crate::web::{ServerConfig, WebService};
 use crate::widget::{Coordinator, UpgradeWidgetLifecycle, WidgetManager, WidgetRegistry};
@@ -745,24 +743,6 @@ async fn relay_compositor_events(
     }
 }
 
-/// Whether the Boser observers run, and why not when they do not.
-#[derive(Debug, PartialEq, Eq)]
-enum BoserObservation {
-    Observe(SocketAddr),
-    SelfManaged,
-    AddressMissing,
-}
-
-fn boser_observation(boser_managed: bool, address: Option<SocketAddr>) -> BoserObservation {
-    if !boser_managed {
-        BoserObservation::SelfManaged
-    } else if let Some(address) = address {
-        BoserObservation::Observe(address)
-    } else {
-        BoserObservation::AddressMissing
-    }
-}
-
 #[derive(Debug)]
 pub struct App<T, U, V>
 where
@@ -786,13 +766,10 @@ where
     widget_reload_task: tokio::task::JoinHandle<()>,
     file_token_poller: tokio::task::JoinHandle<()>,
     upload_gc_task: tokio::task::JoinHandle<()>,
-    boser_upgrade_observer: Option<tokio::task::JoinHandle<()>>,
-    boser_timezone_observer: Option<tokio::task::JoinHandle<()>>,
     system_manager: SystemManager<U>,
     sound_controller: SoundController,
     alarm_backend: AlarmBackend,
     hardware_capabilities: HardwareCapabilities,
-    upgrade_route: boser::UpgradeRoute,
     scene_controller: Arc<SceneController>,
     upload_collector: Arc<crate::uploads::UploadCollector>,
 }
@@ -808,8 +785,6 @@ where
     widget_reload_task: tokio::task::JoinHandle<()>,
     file_token_poller: tokio::task::JoinHandle<()>,
     upload_gc_task: tokio::task::JoinHandle<()>,
-    boser_upgrade_observer: Option<tokio::task::JoinHandle<()>>,
-    boser_timezone_observer: Option<tokio::task::JoinHandle<()>>,
     widget_shutdown_config: Arc<RwLock<ConfigHandle>>,
     widget_coordinator: Arc<Coordinator>,
     web_service: WebService<T, T::SessionManager, V, U>,
@@ -839,12 +814,6 @@ where
         // In case the app panics, this is not executed.
         // The children are SIGKILL'd thanks to kill_on_drop(true).
         abort_background_task("widget reload", self.widget_reload_task).await;
-        if let Some(observer) = self.boser_upgrade_observer {
-            abort_background_task("boser upgrade observer", observer).await;
-        }
-        if let Some(observer) = self.boser_timezone_observer {
-            abort_background_task("boser timezone observer", observer).await;
-        }
         abort_background_task("file token poller", self.file_token_poller).await;
         abort_background_task("upload GC", self.upload_gc_task).await;
         self.widget_coordinator
@@ -983,7 +952,6 @@ where
             state_service.clone(),
             scheduler.clone(),
             started,
-            hardware_capabilities,
             package_backend,
             Arc::new(UpgradeWidgetLifecycle::new(
                 widget_coordinator.clone(),
@@ -1098,7 +1066,6 @@ where
             manager.clone(),
             screen_request.clone(),
             compositor.clone(),
-            hardware_capabilities,
         );
 
         let system_manager = SystemManager::init(
@@ -1170,19 +1137,15 @@ where
         }
         let reply_tx = compositor.request_status_sender();
         let widget_store: Box<dyn crate::widget::store::WidgetStore> =
-            if hardware_capabilities.boser_managed {
-                Box::new(crate::widget::store::NoWidgetStore::new(reply_tx.clone()))
-            } else {
-                Box::new(crate::widget::store::UpgradeWidgetStore::new(
-                    system_upgrade_service.clone(),
-                    Arc::clone(&scene_controller),
-                    crate::widget::install_confirm::InstallConfirm::new(
-                        compositor.clone(),
-                        compositor.install_confirm_receiver(),
-                    ),
-                    reply_tx.clone(),
-                ))
-            };
+            Box::new(crate::widget::store::UpgradeWidgetStore::new(
+                system_upgrade_service.clone(),
+                Arc::clone(&scene_controller),
+                crate::widget::install_confirm::InstallConfirm::new(
+                    compositor.clone(),
+                    compositor.install_confirm_receiver(),
+                ),
+                reply_tx.clone(),
+            ));
         crate::widget::action_handler::spawn_action_handler(
             crate::widget::action_handler::CompositorIo {
                 action_rx: compositor.action_receiver(),
@@ -1282,43 +1245,6 @@ where
                 .watch_setup_ap_active(),
         );
 
-        let (boser_upgrade_observer, boser_timezone_observer, upgrade_route) =
-            match boser_observation(
-                hardware_capabilities.boser_managed,
-                config.server_config.boser,
-            ) {
-                BoserObservation::Observe(address) => {
-                    let stream_config = StreamConfig {
-                        address,
-                        token_path: config.boser_token_path.clone(),
-                        timing: Timing::default(),
-                    };
-                    (
-                        Some(boser::spawn_observer(
-                            stream_config.clone(),
-                            system_upgrade_service.run_status_service(),
-                            state_service.clone(),
-                        )),
-                        Some(crate::timezone_boser::spawn_observer(
-                            stream_config,
-                            manager.clone(),
-                        )),
-                        boser::UpgradeRoute::Boser(boser::client::BoserUpgrade::new(
-                            address,
-                            system_upgrade_service.run_status_service(),
-                        )),
-                    )
-                }
-                BoserObservation::SelfManaged => (None, None, boser::UpgradeRoute::Local),
-                BoserObservation::AddressMissing => {
-                    warn!(
-                        "no Boser address configured, Boser state stays unobserved \
-                         and the upgrade RPCs answer unavailable"
-                    );
-                    (None, None, boser::UpgradeRoute::BoserUnavailable)
-                }
-            };
-
         Ok(Self {
             listener,
             manager,
@@ -1335,13 +1261,10 @@ where
             widget_registry,
             widget_reload_task,
             file_token_poller,
-            boser_upgrade_observer,
-            boser_timezone_observer,
             system_manager,
             sound_controller,
             alarm_backend,
             hardware_capabilities,
-            upgrade_route,
             scene_controller,
             upload_collector,
             upload_gc_task,
@@ -1374,7 +1297,6 @@ where
             self.sound_controller,
             self.alarm_backend.controller(),
             self.hardware_capabilities,
-            self.upgrade_route,
             self.upload_collector,
         );
 
@@ -1384,8 +1306,6 @@ where
             widget_reload_task: self.widget_reload_task,
             file_token_poller: self.file_token_poller,
             upload_gc_task: self.upload_gc_task,
-            boser_upgrade_observer: self.boser_upgrade_observer,
-            boser_timezone_observer: self.boser_timezone_observer,
             widget_shutdown_config,
             widget_coordinator,
             web_service,
@@ -1399,20 +1319,7 @@ where
         server.widget_reload_task.abort();
         server.file_token_poller.abort();
         server.upload_gc_task.abort();
-        if let Some(observer) = &server.boser_upgrade_observer {
-            observer.abort();
-        }
-        if let Some(observer) = &server.boser_timezone_observer {
-            observer.abort();
-        }
         server
-    }
-
-    /// Replaces the route startup chose, so a test can publish the display by hand.
-    #[cfg(test)]
-    pub(crate) fn with_upgrade_route(mut self, route: boser::UpgradeRoute) -> Self {
-        self.upgrade_route = route;
-        self
     }
 
     #[cfg(test)]
@@ -1442,7 +1349,6 @@ where
 pub struct Configuration {
     pub address: SocketAddr,
     pub server_config: ServerConfig,
-    pub boser_token_path: PathBuf,
     pub upgrade_image_path: PathBuf,
     pub config_path: PathBuf,
     pub default_brightness_pct: u8,
@@ -1464,7 +1370,6 @@ pub struct Configuration {
 }
 
 impl Configuration {
-    const BOSER_TOKEN_PATH: &str = "/var/run/boser-api.token";
     const UPGRADE_IMAGE_PATH: &str = "/tmp/firmware.tar";
     const CONFIG_PATH: &str = "/etc/bmc/config.json";
     const DEFAULT_BRIGHTNESS_PCT: u8 = 60;
@@ -1494,7 +1399,6 @@ impl Default for Configuration {
         Self {
             address: SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), 80),
             server_config: ServerConfig::default(),
-            boser_token_path: PathBuf::from(Self::BOSER_TOKEN_PATH),
             upgrade_image_path: PathBuf::from(Self::UPGRADE_IMAGE_PATH),
             config_path: Self::CONFIG_PATH.into(),
             default_brightness_pct: Self::DEFAULT_BRIGHTNESS_PCT,

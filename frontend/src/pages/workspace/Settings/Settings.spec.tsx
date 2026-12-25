@@ -655,10 +655,10 @@ const tabLabels = (): string[] =>
         .filter(x => TAB_LABELS.includes(x));
 const generalTabOpen = (): boolean => screen.queryByText('Time & Date') !== null;
 
-describe('Settings tabs on a boser-managed device (BOS-3948)', () => {
-    test('a standalone Deck shows every tab and follows the hash', async () => {
+describe('Settings tabs', () => {
+    test('shows every tab and follows the hash', async () => {
         rstest.useFakeTimers();
-        store.setHardwareCapabilities(deckCapabilities({ boserManaged: false }));
+        store.setHardwareCapabilities(deckCapabilities());
 
         renderPage('#updates');
         await advance(300);
@@ -666,20 +666,6 @@ describe('Settings tabs on a boser-managed device (BOS-3948)', () => {
         expect(tabLabels()).toEqual(TAB_LABELS);
         expect(generalTabOpen()).toBe(false);
         expect(window.location.hash).toBe('#updates');
-    });
-
-    test('a managed device hides Security and Upgrades and falls back to General', async () => {
-        rstest.useFakeTimers();
-        store.setHardwareCapabilities(deckCapabilities({ boserManaged: true }));
-
-        renderPage('#updates');
-        await advance(300);
-
-        expect(tabLabels()).toEqual(['General', 'Display', 'Sound & Light']);
-        expect(generalTabOpen()).toBe(true);
-        expect(window.location.hash).toBe('#general');
-        expect(screen.queryByRole('heading', { name: 'System Actions' })).toBeNull();
-        expect(screen.queryByText('Braiins OS Interface')).toBeNull();
     });
 });
 
@@ -771,7 +757,7 @@ function installAutoUpgradeMocks(init: { enabled: boolean } | 'unavailable', set
         enabled = req.enabled;
         return {};
     });
-    store.setHardwareCapabilities(deckCapabilities({ boserManaged: false }));
+    store.setHardwareCapabilities(deckCapabilities());
     registerMocks(pb.services.UpgradeService, {
         checkForUpgrade: () => pb.create(pb.CheckForUpgradeResponseSchema, {}),
         getAutoUpgrade: () => {
@@ -832,7 +818,7 @@ describe('Settings automatic updates (BDK-926)', () => {
 
     test('a failed enable that cannot reread the state does not claim it is on', async () => {
         rstest.useFakeTimers();
-        store.setHardwareCapabilities(deckCapabilities({ boserManaged: false }));
+        store.setHardwareCapabilities(deckCapabilities());
         let reads = 0;
         registerMocks(pb.services.UpgradeService, {
             checkForUpgrade: () => pb.create(pb.CheckForUpgradeResponseSchema, {}),
@@ -866,7 +852,7 @@ describe('Settings automatic updates (BDK-926)', () => {
 
     test('a state still loading shows no switch rather than a false Off', async () => {
         rstest.useFakeTimers();
-        store.setHardwareCapabilities(deckCapabilities({ boserManaged: false }));
+        store.setHardwareCapabilities(deckCapabilities());
         registerMocks(pb.services.UpgradeService, {
             checkForUpgrade: () => pb.create(pb.CheckForUpgradeResponseSchema, {}),
             getAutoUpgrade: ({ conf }) => {
@@ -883,7 +869,7 @@ describe('Settings automatic updates (BDK-926)', () => {
 
     test('leaving the page cancels an enable in flight, toast included', async () => {
         rstest.useFakeTimers();
-        store.setHardwareCapabilities(deckCapabilities({ boserManaged: false }));
+        store.setHardwareCapabilities(deckCapabilities());
         registerMocks(pb.services.UpgradeService, {
             checkForUpgrade: () => pb.create(pb.CheckForUpgradeResponseSchema, {}),
             getAutoUpgrade: () => pb.create(pb.GetAutoUpgradeResponseSchema, { enabled: false }),

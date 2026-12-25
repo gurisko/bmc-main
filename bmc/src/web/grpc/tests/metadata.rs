@@ -20,14 +20,14 @@
 
 //! The metadata RPCs through the production routes.
 
-use super::boser_managed::{upgrade_router, with_session};
+use super::production::{production_router, with_session};
 use super::{grpc, transport};
 use bmc_grpc::web::{GetMetadataRequest, MetadataServiceClient};
 use bmc_platform::Product;
 
 #[tokio::test]
 async fn get_metadata_carries_the_packages_version() {
-    let (_tempdir, router) = upgrade_router(Product::Bmc100, None, None).await;
+    let (_tempdir, router) = production_router(Product::Bmc100).await;
     let metadata = MetadataServiceClient::new(transport(with_session(router)), grpc())
         .get_metadata(GetMetadataRequest::default())
         .await

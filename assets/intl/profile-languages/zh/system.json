@@ -809,11 +809,6 @@
     "translation": "Wi-Fi",
     "description": "Settings › Network, label of the Wi-Fi network the Deck is on"
   },
-  "IDaiHN/uXI": {
-    "source": "Unexpected Boser response!",
-    "translation": "Boser 返回了意外的响应！",
-    "description": "Error when Boser's answer to an upgrade request cannot be understood; Boser is a product name"
-  },
   "IFEBgytc3R": {
     "source": "Failed to join the Wi-Fi network!",
     "translation": "连接 Wi-Fi 网络失败！",
@@ -1013,11 +1008,6 @@
     "source": "Next: {when}",
     "translation": "下次：{when}",
     "description": "Settings tray, when the next alarm rings: under Alarms in Settings and on the main page's Alarms tile; when is the weekday and the time of day, such as Tue, 07:00"
-  },
-  "NLjMorW7LO": {
-    "source": "Lost track of the upgrade; it may still be running.",
-    "translation": "已无法跟踪升级，升级可能仍在进行。",
-    "description": "Error when the device stopped seeing the progress of an upgrade it started"
   },
   "O/OiMgIk4g": {
     "source": "Cannot check for upgrade: no packages are published for firmware {firmware} yet.",
@@ -1244,11 +1234,6 @@
     "translation": "Deck 运行的小组件已达上限。请先从其他场景中移除一个。",
     "description": "Scene editor, in the bar for a few seconds after a widget could not be added because the Deck already runs as many widgets as it can"
   },
-  "TSsTbYxGkT": {
-    "source": "Boser rejected the session.",
-    "translation": "Boser 拒绝了此会话。",
-    "description": "Error when Boser does not accept the signed-in user's session for an upgrade; Boser is a product name"
-  },
   "TY9EsA30Fh": {
     "source": "Failed to save the alarms!",
     "translation": "保存闹钟失败！",
@@ -1263,11 +1248,6 @@
     "source": "Couldn't connect",
     "translation": "无法连接",
     "description": "Device-info Wi-Fi setup, the title of a dialog over the network list after joining a network did not work, when the network's name is not known"
-  },
-  "ThipVUkl7p": {
-    "source": "Boser is unreachable.",
-    "translation": "无法连接 Boser。",
-    "description": "Error when the device cannot connect to Boser for an upgrade; Boser is a product name"
   },
   "TrLuG4m0Wz": {
     "source": "Repeats item {position}!",
@@ -1343,11 +1323,6 @@
     "source": "The alarm stays as it was.",
     "translation": "闹钟将保持原样。",
     "description": "Asked when the alarm editor is closed with changes to an alarm not saved yet, under the question"
-  },
-  "VmKfjKuzX9": {
-    "source": "This operation is managed by Boser on this platform.",
-    "translation": "此平台上的该操作由 Boser 管理。",
-    "description": "Error when the device refuses an operation because Boser owns it on this hardware; Boser is a product name"
   },
   "VpA1BfAkrG": {
     "source": "{count, plural, one {Cannot check for upgrade: package source is incomplete; required system package {names} is missing.} other {Cannot check for upgrade: package source is incomplete; required system packages {names} are missing.}}",
@@ -1879,11 +1854,6 @@
     "translation": "此设备不支持 Wi-Fi。",
     "description": "Error when a Wi-Fi operation is used on a device with no Wi-Fi hardware"
   },
-  "gmK4PbF58e": {
-    "source": "Packages cannot be upgraded on this device.",
-    "translation": "此设备上的软件包无法升级。",
-    "description": "Error when an upgrade needs software packages and the device cannot change them right now"
-  },
   "goDNO90+uU": {
     "source": "{count, plural, one {Must have at least {count} item} other {Must have at least {count} items}}",
     "translation": "{count, plural, other {至少需要 {count} 项}}",
@@ -2068,11 +2038,6 @@
     "source": "Cannot check for upgrade: the firmware index cannot be downloaded.",
     "translation": "无法检查升级：无法下载固件索引。",
     "description": "Error when checking for an upgrade and the list of firmware versions cannot be downloaded"
-  },
-  "l2ai8dU0pS": {
-    "source": "Boser failed to handle the upgrade request.",
-    "translation": "Boser 处理升级请求失败。",
-    "description": "Error when Boser could not complete an upgrade request; Boser is a product name"
   },
   "lRziaOwgRa": {
     "source": "Networks",
@@ -2469,25 +2434,10 @@
     "translation": "添加",
     "description": "Alarm editor on a new alarm, the button that adds the alarm"
   },
-  "tEq+0NJm1u": {
-    "source": "Boser refused the upgrade request as invalid.",
-    "translation": "Boser 认为升级请求无效并已拒绝。",
-    "description": "Error when Boser does not accept what the device asked of it for an upgrade; Boser is a product name"
-  },
-  "tI8BQyJHkD": {
-    "source": "Boser manages upgrades on this platform and its address is not configured.",
-    "translation": "此平台上的升级由 Boser 管理，但未配置其地址。",
-    "description": "Error when the device cannot reach Boser for an upgrade because it was never told where Boser is; Boser is a product name"
-  },
   "tSzc5liuPz": {
     "source": "Back",
     "translation": "返回",
     "description": "Device-info setup, the dialog's button that closes it and stays on the settings step's address and QR code"
-  },
-  "tZJ06aiY9s": {
-    "source": "Boser did not answer.",
-    "translation": "Boser 没有响应。",
-    "description": "Error when Boser stayed silent on an upgrade request; Boser is a product name"
   },
   "tjc63KHV4L": {
     "source": "Add",

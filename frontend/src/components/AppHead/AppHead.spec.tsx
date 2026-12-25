@@ -22,46 +22,14 @@ import { afterEach, describe, expect, test } from '@rstest/core';
 import { cleanup, render, waitFor } from '@testing-library/react/pure';
 import { HelmetProvider } from '@dr.pogodin/react-helmet';
 
-import type { Brand } from '@/lib/brand';
-import { deckCapabilities } from '@/pages/workspace/Display/capabilities.fixture';
-import { store } from '@/store';
 import { AppHead } from './AppHead';
-
-const BOS_BRAND: Brand = { name: 'Braiins OS', logo: { header: null }, links: { products: null } };
-const NO_BRAND: Brand = { name: null, logo: { header: null }, links: { products: null } };
 
 afterEach(() => {
     cleanup();
-    store.setBrand(null);
 });
 
 describe('AppHead', () => {
-    test('a standalone Deck keeps its own title', async () => {
-        store.setHardwareCapabilities(deckCapabilities({ boserManaged: false }));
-        render(
-            <HelmetProvider>
-                <AppHead />
-            </HelmetProvider>,
-        );
-
-        await waitFor(() => expect(document.title).toBe('Braiins DECK'));
-    });
-
-    test('a boser-managed device takes the title from the brand', async () => {
-        store.setHardwareCapabilities(deckCapabilities({ boserManaged: true }));
-        store.setBrand(BOS_BRAND);
-        render(
-            <HelmetProvider>
-                <AppHead />
-            </HelmetProvider>,
-        );
-
-        await waitFor(() => expect(document.title).toBe('Braiins OS'));
-    });
-
-    test('a brand without a usable name keeps the Deck title', async () => {
-        store.setHardwareCapabilities(deckCapabilities({ boserManaged: true }));
-        store.setBrand(NO_BRAND);
+    test('titles the tab with the Deck name', async () => {
         render(
             <HelmetProvider>
                 <AppHead />

@@ -21,7 +21,7 @@
 use std::path::{Path, PathBuf};
 
 use bmc_net::mock::MockNetworkManager;
-use bmc_platform::{BosPlatform, HardwareProfile};
+use bmc_platform::BosPlatform;
 use bmc_scheduler::JobScheduler;
 
 use super::*;
@@ -89,7 +89,6 @@ impl Device {
 
         let manager = Arc::new(manager.on(platform));
         let (timezone, timezone_receiver) = watch::channel(Timezone::default());
-        let capabilities = HardwareProfile::for_product(platform.product()).capabilities();
         let upgrades = SystemUpgradeService::new(
             StubFirmwareIndex,
             &dir.path().join("upgrade.img"),
@@ -97,7 +96,6 @@ impl Device {
             system_upgrade::StateService::new(),
             JobScheduler::init(timezone_receiver, None).await,
             tokio::time::Instant::now(),
-            capabilities,
             Arc::new(StubPackageBackend),
             Arc::new(StubWidgetLifecycle),
             dir.path().join("pending-install.json"),

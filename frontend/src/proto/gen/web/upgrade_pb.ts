@@ -551,9 +551,6 @@ export const FirmwareUpgradePhaseSchema: GenEnum<FirmwareUpgradePhase> = /*@__PU
  */
 export const UpgradeService: GenService<{
   /**
-   * On boser_managed platforms translated to Boser's REST API under the caller's
-   * session; UNAVAILABLE when Boser cannot be reached.
-   *
    * @generated from rpc braiins.bmc.web.UpgradeService.CheckForUpgrade
    */
   checkForUpgrade: {
@@ -562,8 +559,6 @@ export const UpgradeService: GenService<{
     output: typeof CheckForUpgradeResponseSchema;
   },
   /**
-   * Translated to Boser's REST API on boser_managed platforms, like CheckForUpgrade.
-   *
    * @generated from rpc braiins.bmc.web.UpgradeService.GetInstallableWidgets
    */
   getInstallableWidgets: {
@@ -576,9 +571,6 @@ export const UpgradeService: GenService<{
    * A package run that replaces the BMC application restarts it, which may break
    * the stream before `finished`: the client then has to reconcile by
    * MetadataService.GetServerInstance, as it does after a firmware reboot.
-   * On boser_managed platforms the start is translated to Boser's REST API,
-   * and the stream also ends with UNAVAILABLE once the run can no longer be followed;
-   * the upgrade itself may still be running.
    *
    * @generated from rpc braiins.bmc.web.UpgradeService.StartUpgrade
    */
@@ -588,7 +580,7 @@ export const UpgradeService: GenService<{
     output: typeof UpgradeProgressSchema;
   },
   /**
-   * Enables or disables automatic upgrades. Returns UNIMPLEMENTED on boser_managed platforms.
+   * Enables or disables automatic upgrades.
    *
    * @generated from rpc braiins.bmc.web.UpgradeService.SetAutoUpgrade
    */
@@ -598,7 +590,7 @@ export const UpgradeService: GenService<{
     output: typeof EmptySchema;
   },
   /**
-   * Returns the persisted automatic-upgrade preference. Returns UNIMPLEMENTED on boser_managed platforms.
+   * Returns the persisted automatic-upgrade preference.
    *
    * @generated from rpc braiins.bmc.web.UpgradeService.GetAutoUpgrade
    */

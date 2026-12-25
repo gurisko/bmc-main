@@ -86,17 +86,16 @@ fn capabilities_mirror_the_profile() {
 #[test]
 fn connectivity_and_mining_capabilities_per_product() {
     let cases = [
-        (Product::Bmc100, true, false, false, false),
-        (Product::Bmm100, false, true, true, true),
-        (Product::Bmm101, true, true, true, true),
-        (Product::Bfm100, true, true, true, true),
+        (Product::Bmc100, true, false, false),
+        (Product::Bmm100, false, true, true),
+        (Product::Bmm101, true, true, true),
+        (Product::Bfm100, true, true, true),
     ];
-    for (product, wifi, ethernet, mining, boser) in cases {
+    for (product, wifi, ethernet, mining) in cases {
         let caps = HardwareProfile::for_product(product).capabilities();
         assert_eq!(caps.wifi_supported, wifi, "{product:?}: wifi");
         assert_eq!(caps.ethernet_supported, ethernet, "{product:?}: ethernet");
         assert_eq!(caps.mining_supported, mining, "{product:?}: mining");
-        assert_eq!(caps.boser_managed, boser, "{product:?}: boser");
     }
 }
 
@@ -111,42 +110,6 @@ fn only_a_board_with_wifi_and_a_port_has_its_cable_park_the_setup_ap() {
         let caps = HardwareProfile::for_product(product).capabilities();
         assert_eq!(caps.cable_parks_setup_ap(), parks, "{product:?}");
     }
-}
-
-#[tokio::test]
-async fn reset_button_ownership_follows_provisioning_on_every_product() {
-    for (product, after_setup) in [
-        (Product::Bmc100, ResetButtonOwner::Bmc),
-        (Product::Bmm100, ResetButtonOwner::Boser),
-        (Product::Bmm101, ResetButtonOwner::Boser),
-        (Product::Bfm100, ResetButtonOwner::Boser),
-    ] {
-        let caps = HardwareProfile::for_product(product).capabilities();
-        for (state, expected) in [
-            (BmcState::FactoryDefault, ResetButtonOwner::Bmc),
-            (BmcState::SetupPending, ResetButtonOwner::Bmc),
-            (BmcState::Operational, after_setup),
-            (BmcState::WifiReconfiguration, after_setup),
-            (BmcState::Unsupported, after_setup),
-        ] {
-            assert_eq!(
-                caps.reset_button_owner(std::future::ready(state)).await,
-                expected,
-                "{product:?} in {state:?}: BMC owns initial setup; the configured owner handles other states"
-            );
-        }
-    }
-}
-
-#[tokio::test]
-async fn self_managed_reset_button_never_reads_provisioning() {
-    let caps = HardwareProfile::for_product(Product::Bmc100).capabilities();
-    let owner = caps
-        .reset_button_owner(async {
-            panic!("self-managed reset must not depend on a provisioning read")
-        })
-        .await;
-    assert_eq!(owner, ResetButtonOwner::Bmc);
 }
 
 #[test]

@@ -25,7 +25,6 @@ use crate::compositor::Compositor;
 use crate::manager::BmcManager;
 use crate::system_manager::ScreenRequest;
 use bmc_button::{ButtonEvent, ButtonId, Buttons};
-use bmc_platform::{HardwareCapabilities, ResetButtonOwner};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
@@ -39,11 +38,9 @@ use tracing::log::warn;
 const REBOOT_MAX_HOLD_DURATION: Duration = Duration::from_secs(2);
 /// Minimum hold duration to trigger a factory reset (5+ seconds)
 const FACTORY_RESET_MIN_HOLD_DURATION: Duration = Duration::from_secs(5);
-/// Mirrors boser's `LOCATE_AND_SWAP_SCREEN_MAX_HOLD_DURATION`.
-/// A release under it sends the IP-report packet; the same release shows the address here.
-const BOSER_REPORT_IP_MAX_HOLD_DURATION: Duration = Duration::from_secs(1);
+/// A release under it shows the device address.
+const REPORT_IP_MAX_HOLD_DURATION: Duration = Duration::from_secs(1);
 /// Hold at which the display turns off, while the button is still down.
-/// Boser does nothing past its own bound, so this one is the BMC application's alone.
 const DISPLAY_OFF_MIN_HOLD_DURATION: Duration = Duration::from_secs(3);
 
 #[derive(Clone, Copy, Debug)]
@@ -68,7 +65,6 @@ where
     /// the IP-report hold overwrites it with `Blank` the moment it reaches the display-off bound.
     pub screen_request: watch::Sender<ScreenRequest>,
     pub compositor: Arc<dyn Compositor>,
-    pub capabilities: HardwareCapabilities,
 }
 
 impl<T> std::fmt::Debug for ButtonManager<T>
@@ -94,7 +90,6 @@ where
         bmc_manager: Arc<T>,
         screen_request: watch::Sender<ScreenRequest>,
         compositor: Arc<dyn Compositor>,
-        capabilities: HardwareCapabilities,
     ) -> Self {
         Self {
             buttons,
@@ -102,25 +97,6 @@ where
             bmc_manager,
             screen_request,
             compositor,
-            capabilities,
-        }
-    }
-
-    async fn handles(&self, button: &ButtonId) -> bool {
-        match button {
-            ButtonId::Reset => {
-                self.capabilities
-                    .reset_button_owner(async {
-                        self.bmc_manager
-                            .network_manager()
-                            .provisioning()
-                            .device_state()
-                            .await
-                    })
-                    .await
-                    == ResetButtonOwner::Bmc
-            }
-            ButtonId::IpReport => true,
         }
     }
 
@@ -162,16 +138,6 @@ where
                     continue;
                 }
             };
-            let button = match &inner {
-                ButtonEvent::Pressed(button) | ButtonEvent::Released(button) => button,
-            };
-            if !self.handles(button).await {
-                info!(
-                    "Ignoring {inner:?}: not handled on {} in the current state",
-                    self.capabilities.product_name
-                );
-                continue;
-            }
             match inner {
                 ButtonEvent::Pressed(button) => {
                     self.screen_request.send_replace(ScreenRequest::Wake);
@@ -258,7 +224,7 @@ where
 /// The display-off hold acts before its release gets here,
 /// so any release past the address bound is ignored.
 fn handle_report_ip_button(compositor: &dyn Compositor, held: Duration) {
-    if held < BOSER_REPORT_IP_MAX_HOLD_DURATION {
+    if held < REPORT_IP_MAX_HOLD_DURATION {
         info!("Reporting the device address on screen");
         if let Err(e) = compositor.broadcast_report_ip() {
             warn!("Error while requesting the address screen: {e}");
@@ -267,7 +233,7 @@ fn handle_report_ip_button(compositor: &dyn Compositor, held: Duration) {
         info!(
             "IP-report button held for {} ms, past the {} s address bound; ignoring",
             held.as_millis(),
-            BOSER_REPORT_IP_MAX_HOLD_DURATION.as_secs()
+            REPORT_IP_MAX_HOLD_DURATION.as_secs()
         );
     }
 }
@@ -281,12 +247,10 @@ mod tests {
     use crate::test_support::StubSessionManager;
     use bmc_button::ButtonEventStream;
     use bmc_net::mock::MockNetworkManager;
-    use bmc_platform::{BosPlatform, BosVersion, HardwareProfile};
+    use bmc_platform::{BosPlatform, BosVersion};
     use bmc_shared_time::time::Timezone;
-    use futures::StreamExt as _;
     use std::path::Path;
     use std::sync::Mutex;
-    use std::sync::atomic::{AtomicUsize, Ordering};
     use tokio::sync::watch;
 
     const UNREACHABLE: &str = "BUG: button handling must not reach the manager's other stubs";
@@ -297,23 +261,19 @@ mod tests {
 
     struct StubButtons {
         events: Vec<DelayedEvent>,
-        pulled: Arc<AtomicUsize>,
     }
 
     impl Buttons for StubButtons {
         fn to_stream(&self) -> anyhow::Result<ButtonEventStream> {
-            let pulled = self.pulled.clone();
             let events = self.events.clone().into_iter();
-            Ok(Box::pin(
-                futures::stream::unfold(events, |mut events| async move {
+            Ok(Box::pin(futures::stream::unfold(
+                events,
+                |mut events| async move {
                     let (delay, event) = events.next()?;
                     tokio::time::sleep(delay).await;
                     Some((Ok(event), events))
-                })
-                .inspect(move |_| {
-                    pulled.fetch_add(1, Ordering::SeqCst);
-                }),
-            ))
+                },
+            )))
         }
     }
 
@@ -427,28 +387,14 @@ mod tests {
         button_manager: ButtonManager<StubManager>,
         manager: Arc<StubManager>,
         screen_request: watch::Sender<ScreenRequest>,
-        pulled: Arc<AtomicUsize>,
         compositor: Arc<RecordingCompositor>,
     }
 
-    const BOSER_OWNS_THE_BUTTON: bool = true;
-    const BMC_OWNS_THE_BUTTON: bool = false;
-
-    fn harness(boser_managed: bool, events: Vec<DelayedEvent>) -> Harness {
-        let platform = if boser_managed {
-            BosPlatform::Am2
-        } else {
-            BosPlatform::Bmc1
-        };
-        harness_with_provisioning(
-            platform,
-            MockNetworkManager::with_provisioning(false, false),
-            events,
-        )
+    fn harness(events: Vec<DelayedEvent>) -> Harness {
+        harness_with_provisioning(MockNetworkManager::with_provisioning(false, false), events)
     }
 
     fn harness_with_provisioning(
-        platform: BosPlatform,
         network: MockNetworkManager,
         events: Vec<DelayedEvent>,
     ) -> Harness {
@@ -457,23 +403,17 @@ mod tests {
             network,
         });
         let (screen_request, _) = watch::channel(ScreenRequest::Wake);
-        let pulled = Arc::new(AtomicUsize::new(0));
         let compositor = Arc::new(RecordingCompositor::default());
         let button_manager = ButtonManager::new(
-            Arc::new(Box::new(StubButtons {
-                events,
-                pulled: pulled.clone(),
-            })),
+            Arc::new(Box::new(StubButtons { events })),
             manager.clone(),
             screen_request.clone(),
             compositor.clone(),
-            HardwareProfile::for_product(platform.product()).capabilities(),
         );
         Harness {
             button_manager,
             manager,
             screen_request,
-            pulled,
             compositor,
         }
     }
@@ -483,13 +423,11 @@ mod tests {
         /// What the buttons last asked of the screen, or `None` when they asked
         /// nothing at all.
         screen_request: Option<ScreenRequest>,
-        events_pulled: usize,
-        reset_state: Option<ButtonState>,
         report_ip_broadcasts: usize,
     }
 
-    async fn drive(boser_managed: bool, events: Vec<DelayedEvent>) -> Outcome {
-        let mut harness = harness(boser_managed, events);
+    async fn drive(events: Vec<DelayedEvent>) -> Outcome {
+        let mut harness = harness(events);
         // Subscribed before the run, so an unwritten channel stays distinguishable
         // from one written back to the value it started on.
         let mut requests = harness.screen_request.subscribe();
@@ -500,8 +438,6 @@ mod tests {
                 .has_changed()
                 .expect("BUG: the harness outlives the run and holds the sender")
                 .then(|| *requests.borrow_and_update()),
-            events_pulled: harness.pulled.load(Ordering::SeqCst),
-            reset_state: harness.button_manager.state.get(&ButtonId::Reset).copied(),
             report_ip_broadcasts: harness.compositor.report_ip_broadcast_count(),
         }
     }
@@ -517,16 +453,9 @@ mod tests {
         ]
     }
 
-    fn recorded_a_press(state: Option<&ButtonState>) -> bool {
-        match state {
-            Some(ButtonState::Down { .. } | ButtonState::DisplayOffRequested) => true,
-            Some(ButtonState::Up) | None => false,
-        }
-    }
-
     #[tokio::test(start_paused = true)]
-    async fn a_short_press_reboots_when_bmc_owns_the_button() {
-        let outcome = drive(BMC_OWNS_THE_BUTTON, press_and_release()).await;
+    async fn a_short_press_reboots() {
+        let outcome = drive(press_and_release()).await;
         assert_eq!(
             outcome.calls,
             [Call::Reboot],
@@ -535,8 +464,8 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn a_press_wakes_the_screen_when_bmc_owns_the_button() {
-        let outcome = drive(BMC_OWNS_THE_BUTTON, press_and_release()).await;
+    async fn a_press_wakes_the_screen() {
+        let outcome = drive(press_and_release()).await;
         assert_eq!(
             outcome.screen_request,
             Some(ScreenRequest::Wake),
@@ -545,11 +474,11 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn a_long_hold_factory_resets_when_bmc_owns_the_button() {
-        let outcome = drive(
-            BMC_OWNS_THE_BUTTON,
-            press_and_hold(ButtonId::Reset, FACTORY_RESET_MIN_HOLD_DURATION),
-        )
+    async fn a_long_hold_factory_resets() {
+        let outcome = drive(press_and_hold(
+            ButtonId::Reset,
+            FACTORY_RESET_MIN_HOLD_DURATION,
+        ))
         .await;
         assert_eq!(
             outcome.calls,
@@ -560,13 +489,10 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn an_intermediate_hold_does_nothing() {
-        let outcome = drive(
-            BMC_OWNS_THE_BUTTON,
-            press_and_hold(
-                ButtonId::Reset,
-                REBOOT_MAX_HOLD_DURATION + Duration::from_secs(1),
-            ),
-        )
+        let outcome = drive(press_and_hold(
+            ButtonId::Reset,
+            REBOOT_MAX_HOLD_DURATION + Duration::from_secs(1),
+        ))
         .await;
         assert_eq!(
             outcome.calls,
@@ -581,120 +507,36 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn a_boser_managed_board_leaves_the_reset_button_alone_after_setup() {
-        let outcome = drive(BOSER_OWNS_THE_BUTTON, press_and_release()).await;
-        assert_eq!(outcome.calls, [], "BMC acted on the reset button");
-        assert_eq!(
-            outcome.screen_request, None,
-            "BMC woke the screen for the reset button"
-        );
-        assert!(
-            !recorded_a_press(outcome.reset_state.as_ref()),
-            "BMC recorded the press, so the filter sits below the state write"
-        );
-    }
+    async fn reset_works_in_both_initial_setup_states() {
+        for state in [BmcState::FactoryDefault, BmcState::SetupPending] {
+            for (held, expected) in [
+                (REBOOT_MAX_HOLD_DURATION, vec![Call::Reboot]),
+                (REBOOT_MAX_HOLD_DURATION + Duration::from_secs(1), vec![]),
+                (
+                    FACTORY_RESET_MIN_HOLD_DURATION,
+                    vec![Call::FactoryReset { hard: false }],
+                ),
+            ] {
+                let mut harness = harness_with_provisioning(
+                    MockNetworkManager::with_provisioning(state == BmcState::FactoryDefault, true),
+                    press_and_hold(ButtonId::Reset, held),
+                );
+                let requests = harness.screen_request.subscribe();
 
-    #[tokio::test(start_paused = true)]
-    async fn reset_works_in_both_initial_setup_states_on_every_product() {
-        for platform in [
-            BosPlatform::Bmc1,
-            BosPlatform::Am2,
-            BosPlatform::Bmm1,
-            BosPlatform::Bfm1,
-        ] {
-            for state in [BmcState::FactoryDefault, BmcState::SetupPending] {
-                for (held, expected) in [
-                    (REBOOT_MAX_HOLD_DURATION, vec![Call::Reboot]),
-                    (REBOOT_MAX_HOLD_DURATION + Duration::from_secs(1), vec![]),
-                    (
-                        FACTORY_RESET_MIN_HOLD_DURATION,
-                        vec![Call::FactoryReset { hard: false }],
-                    ),
-                ] {
-                    let mut harness = harness_with_provisioning(
-                        platform,
-                        MockNetworkManager::with_provisioning(
-                            state == BmcState::FactoryDefault,
-                            true,
-                        ),
-                        press_and_hold(ButtonId::Reset, held),
-                    );
-                    let requests = harness.screen_request.subscribe();
+                harness.button_manager.manage_buttons().await;
 
-                    harness.button_manager.manage_buttons().await;
-
-                    assert_eq!(
-                        harness.manager.calls(),
-                        expected,
-                        "{platform} must retain the existing reset actions in {state:?} for {held:?}"
-                    );
-                    assert!(
-                        requests
-                            .has_changed()
-                            .expect("BUG: harness holds the sender"),
-                        "a reset press on {platform} during {state:?} must wake the display"
-                    );
-                }
+                assert_eq!(
+                    harness.manager.calls(),
+                    expected,
+                    "the reset actions must hold in {state:?} for {held:?}"
+                );
+                assert!(
+                    requests
+                        .has_changed()
+                        .expect("BUG: harness holds the sender"),
+                    "a reset press during {state:?} must wake the display"
+                );
             }
-        }
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn wifi_reconfiguration_leaves_reset_to_boser_on_managed_products() {
-        for platform in [BosPlatform::Am2, BosPlatform::Bmm1, BosPlatform::Bfm1] {
-            let mut harness = harness_with_provisioning(
-                platform,
-                MockNetworkManager::default(),
-                press_and_hold(ButtonId::Reset, FACTORY_RESET_MIN_HOLD_DURATION),
-            );
-            harness
-                .manager
-                .network_manager()
-                .provisioning()
-                .mark_wifi_reconfig()
-                .await
-                .expect("BUG: mock provisioning transition cannot fail");
-            let requests = harness.screen_request.subscribe();
-
-            harness.button_manager.manage_buttons().await;
-
-            assert!(
-                harness.manager.calls().is_empty(),
-                "BMC acted on reset during Wi-Fi reconfiguration on {platform}"
-            );
-            assert!(
-                !requests
-                    .has_changed()
-                    .expect("BUG: harness holds the sender"),
-                "BMC woke the screen for a reset press boser owns on {platform}"
-            );
-        }
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn leaving_setup_disables_bmc_reset_handling_on_managed_products() {
-        for platform in [BosPlatform::Am2, BosPlatform::Bmm1, BosPlatform::Bfm1] {
-            let mut harness = harness_with_provisioning(
-                platform,
-                MockNetworkManager::with_provisioning(false, true),
-                press_and_release(),
-            );
-            harness.button_manager.manage_buttons().await;
-            harness
-                .manager
-                .network_manager()
-                .provisioning()
-                .advance()
-                .await
-                .expect("BUG: mock provisioning transition cannot fail");
-
-            harness.button_manager.manage_buttons().await;
-
-            assert_eq!(
-                harness.manager.calls(),
-                [Call::Reboot],
-                "only the press made while setup was pending must reboot {platform}"
-            );
         }
     }
 
@@ -703,7 +545,7 @@ mod tests {
         // A hold inside the do-nothing window: the release has no effect of
         // its own, so the only thing it could do is write to the screen.
         let held = FACTORY_RESET_MIN_HOLD_DURATION.saturating_sub(Duration::from_secs(1));
-        let mut harness = harness(BMC_OWNS_THE_BUTTON, press_and_hold(ButtonId::Reset, held));
+        let mut harness = harness(press_and_hold(ButtonId::Reset, held));
         let mut requests = harness.screen_request.subscribe();
 
         tokio::join!(harness.button_manager.manage_buttons(), async {
@@ -728,54 +570,11 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn a_boser_managed_board_ignores_a_factory_reset_length_hold_after_setup() {
-        let outcome = drive(
-            BOSER_OWNS_THE_BUTTON,
-            press_and_hold(ButtonId::Reset, FACTORY_RESET_MIN_HOLD_DURATION),
-        )
-        .await;
-        assert_eq!(
-            outcome.calls,
-            [],
-            "BMC wiped the device on a hold boser is also acting on"
-        );
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn the_reset_gate_leaves_the_report_ip_button_alone() {
-        let outcome = drive(
-            BOSER_OWNS_THE_BUTTON,
-            press_and_hold(ButtonId::IpReport, Duration::ZERO),
-        )
-        .await;
-        assert_eq!(
-            outcome.report_ip_broadcasts, 1,
-            "the IP-report press was dropped along with the reset button"
-        );
-        assert_eq!(
-            outcome.screen_request,
-            Some(ScreenRequest::Wake),
-            "the IP-report press did not wake the screen"
-        );
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn filtered_events_do_not_stop_the_listener() {
-        let events = press_and_release();
-        let expected = events.len();
-        let outcome = drive(BOSER_OWNS_THE_BUTTON, events).await;
-        assert_eq!(
-            outcome.events_pulled, expected,
-            "the listener stopped before draining the stream"
-        );
-    }
-
-    #[tokio::test(start_paused = true)]
     async fn an_ip_report_hold_at_the_display_off_bound_requests_the_display_off() {
-        let outcome = drive(
-            BOSER_OWNS_THE_BUTTON,
-            press_and_hold(ButtonId::IpReport, DISPLAY_OFF_MIN_HOLD_DURATION),
-        )
+        let outcome = drive(press_and_hold(
+            ButtonId::IpReport,
+            DISPLAY_OFF_MIN_HOLD_DURATION,
+        ))
         .await;
         assert_eq!(
             outcome.screen_request,
@@ -791,10 +590,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn the_display_goes_off_at_the_bound_while_the_button_is_still_held() {
         const RELEASE_AFTER: Duration = Duration::from_secs(10);
-        let mut harness = harness(
-            BOSER_OWNS_THE_BUTTON,
-            press_and_hold(ButtonId::IpReport, RELEASE_AFTER),
-        );
+        let mut harness = harness(press_and_hold(ButtonId::IpReport, RELEASE_AFTER));
         let mut requests = harness.screen_request.subscribe();
         let pressed = Instant::now();
 
@@ -825,10 +621,7 @@ mod tests {
     async fn a_touch_during_the_hold_wins_over_the_release() {
         const RELEASE_AFTER: Duration = Duration::from_secs(10);
         const TOUCH_AFTER: Duration = Duration::from_secs(5);
-        let mut harness = harness(
-            BOSER_OWNS_THE_BUTTON,
-            press_and_hold(ButtonId::IpReport, RELEASE_AFTER),
-        );
+        let mut harness = harness(press_and_hold(ButtonId::IpReport, RELEASE_AFTER));
         let touch = harness.screen_request.clone();
         let mut requests = harness.screen_request.subscribe();
 
@@ -851,13 +644,10 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn an_ip_report_hold_between_the_bounds_does_nothing() {
-        let outcome = drive(
-            BOSER_OWNS_THE_BUTTON,
-            press_and_hold(
-                ButtonId::IpReport,
-                DISPLAY_OFF_MIN_HOLD_DURATION.saturating_sub(Duration::from_millis(1)),
-            ),
-        )
+        let outcome = drive(press_and_hold(
+            ButtonId::IpReport,
+            DISPLAY_OFF_MIN_HOLD_DURATION.saturating_sub(Duration::from_millis(1)),
+        ))
         .await;
         assert_eq!(
             outcome.screen_request,
@@ -876,7 +666,7 @@ mod tests {
 
         handle_report_ip_button(
             &compositor,
-            BOSER_REPORT_IP_MAX_HOLD_DURATION.saturating_sub(Duration::from_millis(1)),
+            REPORT_IP_MAX_HOLD_DURATION.saturating_sub(Duration::from_millis(1)),
         );
 
         assert_eq!(compositor.report_ip_broadcast_count(), 1);
@@ -886,7 +676,7 @@ mod tests {
     fn a_release_at_the_bound_is_ignored() {
         let compositor = RecordingCompositor::default();
 
-        handle_report_ip_button(&compositor, BOSER_REPORT_IP_MAX_HOLD_DURATION);
+        handle_report_ip_button(&compositor, REPORT_IP_MAX_HOLD_DURATION);
 
         assert_eq!(compositor.report_ip_broadcast_count(), 0);
     }

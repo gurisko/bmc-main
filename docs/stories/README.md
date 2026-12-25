@@ -83,7 +83,7 @@ button wakeup, and separate LED notification enablement for night hours.
 Browser-based interface hosted by the device for managing scenes, widgets, and system-wide settings. Widget catalog and
 config forms are manifest-driven — any installed widget (including out-of-tree) is configurable without a firmware
 rebuild. The catalog groups widgets into labeled category sections (with "Other" last) and offers category filter pills
-with per-category counts. On a miner, the device address opens the BOSer interface first.
+with per-category counts.
 
 ### [Widget Installation](widget-installation.md)
 
@@ -151,7 +151,7 @@ until the designs are approved.
 What the Deck's physical buttons do. A short press of the IP-report button brings the device's address and QR code back
 on screen, waking a dark display first, and a hold of three seconds turns the display off until the user comes back; the
 reset button restarts the device on a short press and factory-resets it on a long hold. Also covers which product
-answers to which button and the split with Boser, which reads the same buttons.
+carries which button.
 
 ### [Mining Status Indicator](mining-status.md)
 

@@ -23,7 +23,6 @@ mod alarm;
 mod alarm_management;
 pub mod backlight;
 pub mod bootloader_config;
-pub mod boser;
 mod button_manager;
 mod clock_steps;
 pub mod compositor;
@@ -57,7 +56,6 @@ mod system_manager;
 mod system_upgrade;
 #[cfg(test)]
 pub(crate) mod test_support;
-mod timezone_boser;
 mod uploads;
 pub mod utils;
 mod web;

@@ -39,7 +39,7 @@ use futures::FutureExt as _;
 use strum::IntoEnumIterator as _;
 use tokio::sync::{Notify, watch};
 
-use super::boser_managed::StubBmcManager;
+use super::production::StubBmcManager;
 use super::{
     assert_worded, field_violations, no_session, reasons, status_text, the_reason,
     violation_fields, wire_request,

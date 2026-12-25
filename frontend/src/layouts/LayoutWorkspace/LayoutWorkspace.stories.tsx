@@ -22,31 +22,14 @@
 import type { ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
 import { store } from '@/store';
-import type { Brand } from '@/lib/brand';
 import type { Capabilities } from '@/lib/system';
 import { deckCapabilities } from '@/pages/workspace/Display/capabilities.fixture';
-import headerLogoUrl from '@/components/images/logos/header.svg?url';
 import { LayoutWorkspace as Component } from './LayoutWorkspace';
 
-// Mirrors boser's shipped `/var/brand.js`, which the header consumes on a managed device.
-const BRAND: Brand = {
-    name: 'Braiins OS',
-    logo: { header: { src: headerLogoUrl, style: { padding: 14 } } },
-    links: {
-        products: [
-            { href: 'https://braiins.com', text: 'Braiins.com' },
-            { href: 'https://braiins.com/pool', text: 'Braiins Pool' },
-            { href: 'https://braiins.com/os-firmware', text: 'Braiins\xa0OS', isActive: true },
-            { href: 'https://braiins.com/toolbox', text: 'Braiins Toolbox' },
-        ],
-    },
-};
-
 // The layout reads the store the app seeds from `system.js` at boot; Storybook has no such script.
-function onDevice(capabilities: Capabilities, brand: null | Brand) {
+function onDevice(capabilities: Capabilities) {
     return (Story: () => ReactNode) => {
         store.setHardwareCapabilities(capabilities);
-        store.setBrand(brand);
         return <Story />;
     };
 }
@@ -65,11 +48,7 @@ export default {
 type Story = StoryObj<typeof Component>;
 
 export const Deck: Story = {
-    decorators: [onDevice(deckCapabilities(), null)],
-};
-
-export const BoserManaged: Story = {
-    decorators: [onDevice(deckCapabilities({ boserManaged: true, ethernetSupported: true }), BRAND)],
+    decorators: [onDevice(deckCapabilities())],
 };
 
 // The flags `bmc-platform` reports for BMM101.
@@ -83,10 +62,8 @@ export const Bmm101: Story = {
                 soundSupported: false,
                 ledSupported: false,
                 alarmSupported: false,
-                boserManaged: true,
                 productName: 'Braiins Mini Miner',
             }),
-            BRAND,
         ),
     ],
 };

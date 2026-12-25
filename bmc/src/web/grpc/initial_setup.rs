@@ -1000,7 +1000,6 @@ mod tests {
                 system_upgrade::StateService::new(),
                 JobScheduler::init(timezone_receiver, None).await,
                 tokio::time::Instant::now(),
-                HardwareProfile::for_product(platform.product()).capabilities(),
                 Arc::new(StubPackageBackend),
                 Arc::new(StubWidgetLifecycle),
                 dir.path().join("pending-install.json"),

@@ -475,7 +475,6 @@ mod tests {
         wifi: true,
         ethernet: true,
         mining: true,
-        boser_managed: true,
         cable_parks_setup_ap: true,
     };
 

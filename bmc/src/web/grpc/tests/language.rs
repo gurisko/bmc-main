@@ -30,12 +30,12 @@ use bmc_grpc::web::{
 };
 use bmc_net::NetworkManager as _;
 use bmc_net::mock::MockNetworkManager;
-use bmc_platform::{HardwareProfile, Product};
+use bmc_platform::Product;
 use buffa_types::google::protobuf::Empty;
 use connectrpc::{ErrorCode, Router};
 
 use super::super::{gated, language::LanguageService, needs_i18n};
-use super::boser_managed::{
+use super::production::{
     I18N_MARKER, StubBmcManager, production_router, production_router_with_manager, with_session,
 };
 use super::{grpc, grpc_web, transport};
@@ -52,7 +52,6 @@ fn language_router(dir: &tempfile::TempDir, set: bool) -> axum::Router {
     gated(
         Router::new().add_service(Arc::new(LanguageService)),
         Arc::new(StubSessionManager),
-        HardwareProfile::for_product(Product::Bmc100).capabilities(),
         I18nMarker::new(marker),
     )
 }
@@ -83,7 +82,6 @@ async fn without_the_marker_the_device_answers_as_a_bmc_application_without_lang
     let unserved = gated(
         Router::new(),
         Arc::new(StubSessionManager),
-        HardwareProfile::for_product(Product::Bmc100).capabilities(),
         I18nMarker::unset(),
     );
 

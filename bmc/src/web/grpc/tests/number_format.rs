@@ -24,7 +24,7 @@ use bmc_grpc::web::{ConfigurationServiceClient, NumberFormat, SetNumberFormatReq
 use bmc_platform::Product;
 use buffa_types::google::protobuf::Empty;
 
-use super::boser_managed::{production_router, production_router_offering_languages, with_session};
+use super::production::{production_router, production_router_offering_languages, with_session};
 use super::{grpc, transport};
 
 #[tokio::test]

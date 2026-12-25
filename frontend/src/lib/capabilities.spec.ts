@@ -22,29 +22,19 @@ import { describe, expect, test } from '@rstest/core';
 import { deckCapabilities } from '@/pages/workspace/Display/capabilities.fixture';
 import {
     alarmsAvailable,
-    boserChrome,
     ethernetConfigurable,
     networkConfigurable,
     soundOrLightConfigurable,
-    widgetPackageInstallable,
     wifiConfigurable,
 } from './capabilities';
 
 describe('capability predicates', () => {
-    test('a standalone Deck configures the interfaces it has', () => {
-        const caps = deckCapabilities({ wifiSupported: true, ethernetSupported: false, boserManaged: false });
+    test('a Deck configures the interfaces it has', () => {
+        const caps = deckCapabilities({ wifiSupported: true, ethernetSupported: false });
 
         expect(wifiConfigurable(caps)).toBe(true);
         expect(ethernetConfigurable(caps)).toBe(false);
         expect(networkConfigurable(caps)).toBe(true);
-    });
-
-    test('a boser-managed device leaves networking to boser', () => {
-        const caps = deckCapabilities({ wifiSupported: true, ethernetSupported: true, boserManaged: true });
-
-        expect(networkConfigurable(caps)).toBe(false);
-        expect(boserChrome(caps)).toBe(true);
-        expect(widgetPackageInstallable(caps)).toBe(false);
     });
 
     test('either output alone opens Sound & Light', () => {
