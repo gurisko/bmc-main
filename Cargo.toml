@@ -73,7 +73,6 @@ members = [
     "deck-upgrade-v1",
     "deck-widget-confirm-v1",
     "deck-wifi-setup-v1",
-    "migrators/*",
     "system-overlays/bmc-overlay-alarm",
     "system-overlays/bmc-overlay-device-info",
     "system-overlays/bmc-overlay-install-confirm",
@@ -90,10 +89,6 @@ members = [
 include = [
     "clippy.toml",
     "tooling/**",
-    # `bmc-netsim` serves this artwork and pins the list against what is on disk,
-    # so the files are an input to this workspace's tests even though the crate
-    # that ships them lives in another.
-    "widgets-wasm/formula-1/gallery/artwork/**",
     # `bmc`'s `spa_route_roots_match_the_frontend` pins its SPA route list
     # against the frontend's route table, which is not a crate.
     "frontend/src/constants.tsx",
@@ -337,7 +332,6 @@ fixed_decimal = { version = "0.7.3", default-features = false, features = ["ryu"
 flate2 = { version = "1.0.30", default-features = false }
 flume = { version = "0.12.0", default-features = false }
 foldhash = { version = "0.2", default-features = false }
-form_urlencoded = { version = "1.2", default-features = false, features = ["alloc"] }
 formatjs_icu_messageformat = { version = "=0.3.1", default-features = false }
 formatjs_icu_messageformat_parser = { version = "=1.1.1", default-features = false }
 formatjs_intl = { version = "=2.2.1", default-features = false }
@@ -504,7 +498,6 @@ taffy = "0.9"
 tap = "1.0.1"
 tempfile = "3.21.0"
 thiserror = "1.0.69"
-ticker-list-migrate-params = { path = "migrators/ticker-list" }
 time = { version = "0.3.41", default-features = false }
 tokio = { version = "1.47.0", features = ["full"] }
 tokio-cron-scheduler = { git = "https://github.com/BraiinsForge/tokio-cron-scheduler.git", rev = "ff74921fc53f7374782b4333b7e5724a88c82213" }

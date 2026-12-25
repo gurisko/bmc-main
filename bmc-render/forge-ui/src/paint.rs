@@ -136,7 +136,7 @@ pub(crate) fn rounded_outline(
         .collect();
     points.reverse();
     // A side with no length repeats its corners' shared point, and FemtoVG draws
-    // that zero-length edge's antialiasing fringe as a spike (photo-frame's capsule hit it).
+    // that zero-length edge's antialiasing fringe as a spike.
     let same = |a: (f32, f32), b: (f32, f32)| {
         (a.0 - b.0).abs() < SAME_POINT && (a.1 - b.1).abs() < SAME_POINT
     };

@@ -11,11 +11,11 @@ provisioned or factory-reset device meaningful content out of the box, before th
 > before it does anything.
 
 - The factory default scene set is built from the detected product instead of a single shared configuration.
-- BMC100 defaults to a digital clock, a BTC ticker, and a combined scene of analog clock, block height and ticker.
-- BFM100 defaults to Miner Info — Geek and the mining clock, rendered round fullscreen.
-- BMM100 and BMM101 default to a digital clock, a BTC ticker, the three Miner Info widgets (Mining, Geek, Info
-  Overload), and Bitcoin Mining Data.
-- BMM101's default clock uses bold numerals and hides seconds while keeping the date and timezone visible.
+- The Deck (BMC100) defaults to three scenes: a digital clock, the weather, and a combined scene of an analog clock
+  beside the weather.
+- The default weather widgets show Prague until the user sets a location, with forecast times in the location's
+  timezone.
+- The other products (BMM100, BMM101, BFM100) default to a single clock scene.
 
 ### See the default scenes rotate automatically
 
@@ -23,17 +23,7 @@ provisioned or factory-reset device meaningful content out of the box, before th
 > interaction.
 
 - Automatic scene cycling is enabled by default on all platforms.
-- Each scene shows for 30 seconds. BMM101 changes scenes with a fade transition; the other products use a slide
-  transition.
-- BMM101's display refreshes at less than 15 fps and has no double buffering, so sliding causes visible tearing. Fade is
-  the default to make scene changes less distracting on this display.
-
-### Get mining data without entering credentials
-
-> As a user with a deck mounted on a miner, I want the default mining widgets to work immediately so I don't have to
-> enter the miner address first.
-
-- The default Miner Info and mining-clock widgets point at the miner API on localhost with the factory password.
+- Each scene shows for 30 seconds and changes with a slide transition.
 
 ### Keep my own configuration untouched
 
@@ -50,4 +40,3 @@ provisioned or factory-reset device meaningful content out of the box, before th
 - The default scene set is fixed per product at build time.
 - Defaults reference only widgets shipped in the factory image; the init tarball carries every shippable widget so the
   default scenes are always satisfiable.
-- The default tickers track BTC-USD; the user can change the pair and period per widget.

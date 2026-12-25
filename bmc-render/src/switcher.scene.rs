@@ -20,8 +20,8 @@
 
 use bmc_gallery::prelude::*;
 
-const GRID: Svg = include_svg!("widgets-wasm/fleet-management/assets/icons/dashboard.svg");
-const LIST: Svg = include_svg!("widgets-wasm/fleet-management/assets/icons/list.svg");
+const GRID: Svg = include_svg!("bmc-render/assets/stories/dashboard.svg");
+const LIST: Svg = include_svg!("bmc-render/assets/stories/list.svg");
 
 const GRID_KEY: &str = "switcher::grid";
 const LIST_KEY: &str = "switcher::list";

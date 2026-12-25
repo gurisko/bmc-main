@@ -85,8 +85,7 @@ the device.
 
 - CPU, memory and network are shared by every widget on every scene, on screen or not.
 - Instead: poll one host at a time, spread the polls over the refresh period with a minimum gap, and give up on an
-  unreachable host after a second. `widgets-wasm/fleet-management` does all four.
-  [Work sequentially](best-practices.md#work-sequentially) lists the runtime's limits.
+  unreachable host after a second. [Work sequentially](best-practices.md#work-sequentially) lists the runtime's limits.
 
 **Should not: request frames faster than the content changes.**
 

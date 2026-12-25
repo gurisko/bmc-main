@@ -39,13 +39,13 @@ fn extractor_recovers_only_referenced_dependency_assets_outside_linear_memory() 
         .expect("recover dependency package assets");
 
         let dependency_payload =
-            fs::read(workspace.join("widgets-wasm/iss-position/src/render/texture.jpg"))
+            fs::read(workspace.join("bmc-wasm-assets/tests/fixtures/payloads/texture.jpg"))
                 .expect("read dependency fixture payload");
         let widget_payload =
-            fs::read(workspace.join("widgets-wasm/spacex-launch/assets/falcon-9.png"))
+            fs::read(workspace.join("bmc-wasm-assets/tests/fixtures/payloads/falcon-9.png"))
                 .expect("read widget fixture payload");
         let unused_payload =
-            fs::read(workspace.join("widgets-wasm/spacex-launch/assets/falcon-heavy.png"))
+            fs::read(workspace.join("bmc-wasm-assets/tests/fixtures/payloads/falcon-heavy.png"))
                 .expect("read unused dependency fixture payload");
         assert_eq!(
             fs::read(asset_path(
@@ -192,7 +192,7 @@ fn build_macro_fixture(workspace: &Path, target_dir: &Path, profile: Profile) {
 
 fn assert_macro_payloads_absent_from_data_segments(workspace: &Path, wasm: &[u8]) {
     for relative in [
-        "widgets-wasm/spacex-launch/assets/unknown.png",
+        "bmc-wasm-assets/tests/fixtures/payloads/unknown.png",
         "widgets-wasm-examples/metronome/assets/sounds/Perc_MetronomeQuartz_lo.wav",
     ] {
         let payload = fs::read(workspace.join(relative)).expect("read macro fixture payload");
@@ -207,9 +207,9 @@ fn assert_macro_payloads_absent_from_data_segments(workspace: &Path, wasm: &[u8]
 
 fn assert_payload_absent_from_data_segments(workspace: &Path, wasm: &[u8]) {
     for relative in [
-        "widgets-wasm/iss-position/src/render/texture.jpg",
-        "widgets-wasm/spacex-launch/assets/falcon-9.png",
-        "widgets-wasm/spacex-launch/assets/falcon-heavy.png",
+        "bmc-wasm-assets/tests/fixtures/payloads/texture.jpg",
+        "bmc-wasm-assets/tests/fixtures/payloads/falcon-9.png",
+        "bmc-wasm-assets/tests/fixtures/payloads/falcon-heavy.png",
     ] {
         let payload =
             fs::read(workspace.join(relative)).expect("read checked-in linker fixture payload");

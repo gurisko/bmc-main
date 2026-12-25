@@ -153,9 +153,6 @@ class _FakeNix:
     def build_out(self, attr: Attr) -> StorePath:
         return StorePath(str(self._outs[attr]))
 
-    def out_path(self, attr: Attr) -> StorePath:
-        return StorePath(str(self._outs[attr]))
-
     def build_file(self, file: str, attrs: list[Attr], args: dict[str, str]) -> list[StorePath]:
         self.build_file_calls.append((file, attrs, args))
         return [StorePath(str(self._outs[attr])) for attr in attrs]
@@ -513,9 +510,6 @@ class _Nix:
     def build_out(self, _attr: Attr) -> StorePath:
         return StorePath(self.out_dir)
 
-    def out_path(self, _attr: Attr) -> StorePath:
-        return StorePath(self.out_dir)
-
     def build_file(self, _file: str, _attrs: list[Attr], _args: dict[str, str]) -> list[StorePath]:
         raise NotImplementedError
 
@@ -586,23 +580,23 @@ def _failing_nix(
 
 
 def test_resolve_aborts_with_suggestion_on_unknown_package() -> None:
-    plan = catalog.Deployment(attrs=[Attr(".#deck-packages.image")])
-    nix = _failing_nix(_ABSENT_STDERR, widgets=("widget-image", "widget-clock"))
-    with pytest.raises(Abort, match="widget-image"):
+    plan = catalog.Deployment(attrs=[Attr(".#deck-packages.weather")])
+    nix = _failing_nix(_ABSENT_STDERR, widgets=("widget-weather", "widget-clock"))
+    with pytest.raises(Abort, match="widget-weather"):
         catalog.resolve_packages(nix, plan)
 
 
 def test_resolve_suggests_non_widget_packages() -> None:
     plan = catalog.Deployment(attrs=[Attr(".#deck-packages.frontend")])
-    nix = _failing_nix(_ABSENT_STDERR, packages=("core", "bmc-frontend", "widget-image"))
+    nix = _failing_nix(_ABSENT_STDERR, packages=("core", "bmc-frontend", "widget-weather"))
     with pytest.raises(Abort, match="bmc-frontend"):
         catalog.resolve_packages(nix, plan)
 
 
 def test_resolve_suggests_from_the_profile_being_deployed() -> None:
     """A release-set suggestion under a debug prefix can name the rejected attr back."""
-    plan = catalog.Deployment(attrs=[Attr("image")], prefix=catalog.package_prefix("debug"))
-    nix = _failing_nix(_ABSENT_STDERR, widgets=("widget-image",))
+    plan = catalog.Deployment(attrs=[Attr("weather")], prefix=catalog.package_prefix("debug"))
+    nix = _failing_nix(_ABSENT_STDERR, widgets=("widget-weather",))
     with pytest.raises(Abort):
         catalog.resolve_packages(nix, plan)
     assert nix.listed_prefixes == [".#deck-packages-debug"]
@@ -668,9 +662,9 @@ def test_resolve_says_nothing_when_the_worktree_is_clean(
 
 
 def test_resolve_qualifies_bare_package_names() -> None:
-    plan = catalog.Deployment(attrs=[Attr("core"), Attr("widget-image")])
+    plan = catalog.Deployment(attrs=[Attr("core"), Attr("widget-weather")])
     catalog.resolve_packages(_Nix(), plan)
-    assert plan.attrs == [".#deck-packages.core", ".#deck-packages.widget-image"]
+    assert plan.attrs == [".#deck-packages.core", ".#deck-packages.widget-weather"]
 
 
 def test_resolve_leaves_qualified_attrs_alone() -> None:
@@ -1201,24 +1195,26 @@ def _plan_with(*names: str) -> catalog.Deployment:
 
 
 def test_remove_superseded_drops_a_retired_widget() -> None:
+    backend = _Exec(_routes({}))
+    catalog.remove_superseded_packages(Device("h", backend=backend), _plan_with("widget-clock"))
+    assert "remove-packages --name widget-flip-clock" in backend.runs[-1][-1]
+
+
+def test_remove_superseded_drops_every_matched_package(monkeypatch: pytest.MonkeyPatch) -> None:
     # Any one successor means the split landed, so the retired widget goes
     # even though its name corresponds to none of them.
-    backend = _Exec(_routes({}))
-    catalog.remove_superseded_packages(
-        Device("h", backend=backend), _plan_with("widget-miner-info-geek")
+    monkeypatch.setattr(
+        catalog,
+        "_RETIRED",
+        {"widget-old": ("widget-clock",), "widget-split": ("widget-a", "widget-b")},
     )
-    assert "remove-packages --name widget-mining-info" in backend.runs[-1][-1]
-
-
-def test_remove_superseded_drops_every_matched_package() -> None:
     backend = _Exec(_routes({}))
     catalog.remove_superseded_packages(
-        Device("h", backend=backend),
-        _plan_with("widget-clock", "widget-miner-info-mining"),
+        Device("h", backend=backend), _plan_with("widget-clock", "widget-b")
     )
     issued = " ".join(run[-1] for run in backend.runs)
-    assert "--name widget-flip-clock" in issued
-    assert "--name widget-mining-info" in issued
+    assert "--name widget-old" in issued
+    assert "--name widget-split" in issued
 
 
 def test_remove_superseded_skips_without_successor() -> None:
@@ -1231,7 +1227,7 @@ def test_remove_superseded_tolerates_failure() -> None:
     # remove-packages exits non-zero on a device that never had the package,
     # and the deploy must swallow that rather than abort.
     catalog.remove_superseded_packages(
-        Device("h", backend=_Exec(_unreachable)), _plan_with("widget-miner-info-geek")
+        Device("h", backend=_Exec(_unreachable)), _plan_with("widget-clock")
     )
 
 
@@ -1246,11 +1242,11 @@ def test_remove_superseded_reads_an_absent_package_as_nothing_to_do(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     stderr = (
-        "Error: package `widget-mining-info` requested for removal"
+        "Error: package `widget-flip-clock` requested for removal"
         " but not present in the current profile"
     )
     catalog.remove_superseded_packages(
-        Device("h", backend=_Exec(_refusing(stderr))), _plan_with("widget-miner-info-geek")
+        Device("h", backend=_Exec(_refusing(stderr))), _plan_with("widget-clock")
     )
     assert "not present (ignored)" in capsys.readouterr().out
 
@@ -1262,7 +1258,7 @@ def test_remove_superseded_reports_why_a_removal_failed(
     # which the summary has to say rather than pass off as nothing to remove.
     catalog.remove_superseded_packages(
         Device("h", backend=_Exec(_refusing("ssh: connect to host h port 22: No route to host"))),
-        _plan_with("widget-miner-info-geek"),
+        _plan_with("widget-clock"),
     )
     # The console wraps long lines, so compare the words rather than the layout.
     out = " ".join(capsys.readouterr().out.split())
@@ -2096,16 +2092,16 @@ def _list_packages(*names: str) -> str:
 
 
 def test_remove_package_removes_when_present() -> None:
-    backend = _Exec(_routes({"list-packages": _list_packages("core", "widget-blockheight")}))
-    catalog.remove_package(Device("h", backend=backend), "widget-blockheight")
-    assert any("remove-packages --name widget-blockheight" in run[-1] for run in backend.runs)
+    backend = _Exec(_routes({"list-packages": _list_packages("core", "widget-weather")}))
+    catalog.remove_package(Device("h", backend=backend), "widget-weather")
+    assert any("remove-packages --name widget-weather" in run[-1] for run in backend.runs)
 
 
 def test_remove_package_skips_when_absent() -> None:
     # A prior run that removed the widget but aborted before reinstalling leaves it
     # absent; the re-run must skip rather than error on remove-packages.
     backend = _Exec(_routes({"list-packages": _list_packages("core")}))
-    catalog.remove_package(Device("h", backend=backend), "widget-blockheight")
+    catalog.remove_package(Device("h", backend=backend), "widget-weather")
     assert all("remove-packages" not in run[-1] for run in backend.runs)
 
 
@@ -2165,7 +2161,7 @@ class _Activation:
                 argv, "{}" if self.orchestrator_gone else '{"bmc-nix-service-orchestrator":{}}'
             )
         assert "list-packages" in cmd, cmd
-        return _cp(argv, _list_packages("core", "widget-blockheight"))
+        return _cp(argv, _list_packages("core", "widget-weather"))
 
     def grpc(self, _dev: Device, method: str, **kwargs: object) -> dict[str, object]:
         if method == "MetadataService/GetServerInstance":
@@ -2201,7 +2197,7 @@ def _verify_against(
     catalog.verify_widget_installed(
         Device("h", backend=_Exec(activation.device)),
         _installed_widget_cycle(),
-        "widget-blockheight",
+        "widget-weather",
         sleep=clock.sleep,
         clock=clock.monotonic,
     )

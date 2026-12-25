@@ -163,9 +163,6 @@ class _FakeCacheNix:
     def build_out(self, _attr: Attr) -> StorePath:
         raise NotImplementedError
 
-    def out_path(self, _attr: Attr) -> StorePath:
-        raise NotImplementedError
-
     def build_file(self, _file: str, _attrs: list[Attr], _args: dict[str, str]) -> list[StorePath]:
         raise NotImplementedError
 

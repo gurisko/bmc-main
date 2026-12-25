@@ -38,7 +38,6 @@ import shutil
 import signal
 import socket
 import subprocess
-import sys
 import tempfile
 import threading
 import time
@@ -78,7 +77,6 @@ _U32_MAX = 0xFFFF_FFFF
 # Device-side nix store: a directory on the data partition, bind-mounted at /nix
 # so the read-only rootfs gains a writable store. Matches the init tarball layout.
 _NIX_STORE = "/nix"
-_WIDGET_DIR = "/run/current-profile/lib/bmc-widgets"
 _COMPOSITOR = "bmc-openwrt"
 _ORCHESTRATOR = "bmc-nix-service-orchestrator"
 _ORCHESTRATOR_TIMEOUT = 30  # seconds; it holds the profile lock for its whole run
@@ -110,74 +108,6 @@ def ensure_device_reachable(dev: Device) -> None:
         dev.reachable,
         f"{dev.host} is unreachable — power-cycle the Deck and check the network",
     )
-
-
-def running_binary(dev: Device, process: str) -> StorePath | None:
-    """Store path of a running process's executable, None when it is not up.
-
-    Callers that collect measurements should re-read this afterwards:
-    an equal path proves the whole window belongs to one build.
-    """
-    found = dev.read(
-        f"p=$(pidof {process} | cut -d' ' -f1); readlink -f /proc/$p/exe 2>/dev/null || true"
-    ).strip()
-    return StorePath(found) if found else None
-
-
-@stage("Profiling build")
-def ensure_profiling_build(dev: Device, process: str, marker: str) -> str:
-    """Prove instrumentation from the running binary rather than from its log.
-
-    A log outlives the build that wrote it, so a debug-then-release redeploy
-    leaves stale `mesh::profile` lines proving a build that is gone.
-    `marker` is a literal only the profiling build contains.
-    """
-    path = running_binary(dev, process)
-    if path is None:
-        raise Abort(f"{process} is not running — deploy it before measuring")
-    found = dev.read(f"grep -aq {marker} {path} && echo yes || echo no").strip()
-    require(
-        found == "yes",
-        f"{process} carries no profiling instrumentation — redeploy with "
-        + f"`deck deploy --device {dev.host} --profile profiling`",
-    )
-    return path.rsplit("/", 1)[-1]
-
-
-def deployed_widget_path(dev: Device, widget: str) -> StorePath | None:
-    """Store path of a deployed widget package, None when it is absent."""
-    resolved = dev.read(f"readlink -f {_WIDGET_DIR}/{widget}")
-    return StorePath(resolved.split("/lib/", 1)[0]) if resolved else None
-
-
-@stage("Deployed build")
-def check_deployed_build(backend: Nix, dev: Device, attr: Attr, widget: str) -> str:
-    """Compare what this tree builds against what the device runs.
-
-    Store paths are input-addressed, so equality means one derivation produced
-    both — the device is running this tree's build, which is what a measurement
-    run depends on and what a firmware version cannot tell you. Answers "should
-    I redeploy first", so it warns and asks rather than blocking. Without a TTY
-    to ask on, it proceeds loudly.
-    """
-    installed = deployed_widget_path(dev, widget)
-    if installed is None:
-        raise Abort(f"the {widget} widget is not deployed on {dev.host}")
-    expected = backend.out_path(attr)
-    if expected == installed:
-        return installed.rsplit("/", 1)[-1]
-    # Same-width labels so the two hashes line up for character comparison.
-    console.warn(f"the deployed {widget} widget is not what this tree builds")
-    console.kv(" - on deck", installed.rsplit("/", 1)[-1])
-    console.kv(" - in repo", expected.rsplit("/", 1)[-1])
-    console.blank()
-    if not sys.stdin.isatty():
-        return "MISMATCH, unacknowledged (no TTY)"
-    require(
-        console.confirm("Continue against a build this tree did not produce?"),
-        "deployed build mismatch not acknowledged",
-    )
-    return "mismatch acknowledged"
 
 
 @stage("Validate firmware image")
@@ -494,11 +424,6 @@ def copy_closures(nix: Nix, dev: Device, plan: Deployment) -> str:
 # No longer ships, so a device keeping it shows a catalog entry with no binary.
 _RETIRED: dict[str, tuple[str, ...]] = {
     "widget-flip-clock": ("widget-clock",),
-    "widget-mining-info": (
-        "widget-miner-info-mining",
-        "widget-miner-info-geek",
-        "widget-miner-info-overload",
-    ),
 }
 
 

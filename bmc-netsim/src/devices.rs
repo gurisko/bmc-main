@@ -23,13 +23,6 @@
 //! Adding a device is a new module here plus one `Instance` variant in [`crate::blueprint`].
 
 pub mod axeos;
-pub mod bitcoin_mining_data;
 pub mod bos;
-pub mod braiins_pool;
-pub mod braiins_public_api;
-pub mod formula_1;
-pub mod halving_countdown;
-pub mod prices;
-pub mod spacex_launch;
 pub mod ubos;
 pub mod weather;

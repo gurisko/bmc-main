@@ -40,20 +40,20 @@ and peak, so grays follow the curve exactly. Below the shadow floor the gain is 
 segment coefficients are computed once at startup, which keeps the per-pixel work to a few arithmetic operations.
 
 Luma drives the rise because a dark tinted fill looks as dark as its luma, not its peak. Lifted by its peak, the dark
-red under a falling badge in `ticker-list` brightened far more than its pink text, and the badge lost a third of its
-contrast. The falling segment stays on the peak because it caps the gain where the peak reaches 1, so bright accents
-never clip.
+red under a falling badge in the ticker list widget the curve was tuned on brightened far more than its pink text, and
+the badge lost a third of its contrast. The falling segment stays on the peak because it caps the gain where the peak
+reaches 1, so bright accents never clip.
 
-| Parameter       | Value     | Why                                                                |
-| --------------- | --------- | ------------------------------------------------------------------ |
-| `shadow_floor`  | `38/255`  | Keeps the 15% ticker trend fills (`#42BE65`, `#FA4D56`) unchanged. |
-| `input_anchor`  | `111/255` | Gray 60.                                                           |
-| `output_anchor` | `198/255` | Gray 30.                                                           |
+| Parameter       | Value     | Why                                                     |
+| --------------- | --------- | ------------------------------------------------------- |
+| `shadow_floor`  | `38/255`  | Keeps 15% trend fills (`#42BE65`, `#FA4D56`) unchanged. |
+| `input_anchor`  | `111/255` | Gray 60.                                                |
+| `output_anchor` | `198/255` | Gray 30.                                                |
 
-Fills whose luma stays below the floor keep their color: the ticker trend fills, the red and darker green badge fills,
-and the 30% falling-chart fill in `ticker-list`'s `BMM101` frame, whose luma near the line is about 36/255. A brighter
-fill such as the green `#0E3F25` badge is lifted, but its `#34C06A` text gains more luminance, so the contrast still
-rises.
+Fills whose luma stays below the floor keep their color. In the ticker list that meant its trend fills, the red and
+darker green badge fills, and the 30% falling-chart fill in its `BMM101` frame, whose luma near the line is about
+36/255. A brighter fill such as the green `#0E3F25` badge is lifted, but its `#34C06A` text gains more luminance, so the
+contrast still rises.
 
 `BMM101` was tuned on its panel. `BMM100` shares the same values until its own panel is evaluated. Products without the
 swizzle pass have no adjustment: `SceneRenderer` refuses a profile that sets one on an `Xrgb8888` product rather than

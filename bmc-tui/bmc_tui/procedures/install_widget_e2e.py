@@ -42,7 +42,7 @@ from bmc_tui.stage import entrypoint
 @dataclass
 class InstallWidgetE2e:
     device: str  # IP or host of the target Deck
-    widget: str = "widget-blockheight"  # leaf widget to remove then reinstall
+    widget: str = "widget-weather"  # leaf widget to remove then reinstall
     packages: list[str] = field(default_factory=list)  # flake attrs; empty → every deck package
     profile: catalog.Profile = "release"  # debug / profiling → mesh::profile build
     password: str = ""  # device web password; empty when none is set

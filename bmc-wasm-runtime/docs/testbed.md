@@ -68,7 +68,8 @@ the device drew nothing, blessing frames an off-scene slot never produced.
 
 Walking that gap is not free. Replay steps 16 ms a frame but renders only on the widget's own cadence, so the cost
 follows that cadence rather than the span: the clock, which redraws every second, replays 30 simulated minutes in about
-3½ minutes, while ticker-single replays 17 in under three seconds. Fast-forward what a scenario needs, not more.
+3½ minutes, while a widget that redraws only when its data changes replays 17 in under three seconds. Fast-forward what
+a scenario needs, not more.
 
 Save writes `fixtures/<dataset>.jsonl.gz`, updates `[fixtures.<dataset>]` in the widget's `capture/config.toml`, then
 unwinds, leaving the outcome on screen as a notice. A failed write keeps the take for a retry. Cancel discards

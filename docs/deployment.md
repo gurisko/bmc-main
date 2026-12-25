@@ -46,7 +46,7 @@ tree, copied along even when `--packages` leaves it out, since an older CLI keep
 build. The device must already be initialized with `deck init`.
 
 With no `--packages`, it deploys `core`, `bmc-nix-cli` and every widget (discovered from the nix-owned `category`
-metadata). Pass `--packages` with bare names (e.g. `core widget-image`) that expand to `.#deck-packages.*`, or
+metadata). Pass `--packages` with bare names (e.g. `core widget-weather`) that expand to `.#deck-packages.*`, or
 fully-qualified flake URIs (anything with `#`, e.g. `.#armv7-nixpkgs.strace`) used as-is. Index packages (exposed under
 `deck-packages`) are auto-detected and their `.pkg` output is built; raw nixpkgs derivations (e.g. `armv7-nixpkgs`) are
 built directly.
@@ -201,7 +201,7 @@ ssh root@192.168.1.2 'grep -E "cache write|dormant eviction|cache restore" \
 ### Asset cache
 
 Per-instance flash buckets live at `/mnt/data/bmc/widget-cache/<widget-uuid>-<extent>/<tag>.blob` — one per widget
-instance (the image widget writes `image.blob`). Their presence proves write-at-decode ran even when logging is off.
+instance. Their presence proves write-at-decode ran even when logging is off.
 
 ### Scene config and the dormancy prerequisite
 
@@ -212,7 +212,7 @@ There is no `jq` on the device, so edit locally and push back, preserving the ot
 
 ```sh
 ssh root@192.168.1.2 'cat /etc/bmc/config.json' > cfg.json
-jq --slurpfile s bmc-virt/data/configs/image-cache.json '.scenes = $s[0].scenes' cfg.json > cfg.new.json
+jq --slurpfile s bmc-virt/data/configs/params-demo.json '.scenes = $s[0].scenes' cfg.json > cfg.new.json
 ssh root@192.168.1.2 'cp /etc/bmc/config.json /etc/bmc/config.json.bak; cat > /etc/bmc/config.json' < cfg.new.json
 ssh root@192.168.1.2 'killall bmc-openwrt'   # procd respawns, reloads config at startup
 ```
@@ -229,9 +229,9 @@ flashing current firmware onto a device whose config predates the `version` fiel
 `/etc/bmc_config.json` is kept untouched — but to keep the config live, add `"version": 1` to the file (any top-level
 position) before flashing or before the reboot that loads the new firmware.
 
-To exercise a widget's dormant/wake path (e.g. the image cache's RAM reclaim), the config needs **≥4 enabled scenes**:
-the compositor keeps the active scene `Visible` and both cycle neighbours `Prepared`, so only a non-neighbour scene
-reaches `Dormant`. With 2–3 enabled scenes nothing ever goes dormant, and the evict/restore path never fires.
+To exercise a widget's dormant/wake path, the config needs **≥4 enabled scenes**: the compositor keeps the active scene
+`Visible` and both cycle neighbours `Prepared`, so only a non-neighbour scene reaches `Dormant`. With 2–3 enabled scenes
+nothing ever goes dormant, and the evict/restore path never fires.
 
 ### Turning the device's languages on
 

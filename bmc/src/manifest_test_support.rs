@@ -21,18 +21,10 @@
 use std::collections::BTreeMap;
 
 use bmc_platform::Product;
-use bmc_widget_manifest::{Manifest, ParamKey, ParamValue};
-use bmc_widget_protocol::{DisplayInfo, ViewportShape};
+use bmc_widget_manifest::{ParamKey, ParamValue};
 use uuid::Uuid;
 
-use crate::config::widget_uuids::{
-    BITCOIN_MINING_DATA_UID, BLOCK_HEIGHT_UID, BRAIINS_POOL_UID, CLOCK_UID, FORMULA_1_UID,
-    HALVING_COUNTDOWN_UID, ISS_POSITION_UID, MINER_INFO_GEEK_UID, MINER_INFO_MINING_UID,
-    MINER_INFO_OVERLOAD_UID, MINING_CLOCK_UID, NAMEDAY_UID, PICTURE_OF_THE_DAY_UID,
-    RANDOM_FACTS_UID, REMOTE_IMAGE_UID, SPACEX_LAUNCH_UID, TICKER_LIST_UID, TICKER_SINGLE_UID,
-    WEATHER_UID,
-};
-use crate::widget::params_migration::{MigratorViewport, migrated_params, migrator_input};
+use crate::config::widget_uuids::{CLOCK_UID, WEATHER_UID};
 
 #[derive(Debug)]
 pub struct DefaultWidget {
@@ -67,76 +59,19 @@ pub fn default_widgets() -> Vec<DefaultWidget> {
 }
 
 #[must_use]
-pub fn widget_uids() -> [(&'static str, Uuid); 19] {
-    [
-        ("clock", CLOCK_UID),
-        ("weather", WEATHER_UID),
-        ("blockheight", BLOCK_HEIGHT_UID),
-        ("halving-countdown", HALVING_COUNTDOWN_UID),
-        ("miner-info-mining", MINER_INFO_MINING_UID),
-        ("miner-info-geek", MINER_INFO_GEEK_UID),
-        ("miner-info-overload", MINER_INFO_OVERLOAD_UID),
-        ("mining-clock", MINING_CLOCK_UID),
-        ("image", REMOTE_IMAGE_UID),
-        ("iss-position", ISS_POSITION_UID),
-        ("nameday", NAMEDAY_UID),
-        ("random-facts", RANDOM_FACTS_UID),
-        ("spacex-launch", SPACEX_LAUNCH_UID),
-        ("braiins-pool", BRAIINS_POOL_UID),
-        ("ticker-single", TICKER_SINGLE_UID),
-        ("ticker-list", TICKER_LIST_UID),
-        ("formula-1", FORMULA_1_UID),
-        ("bitcoin-mining-data", BITCOIN_MINING_DATA_UID),
-        ("picture-of-the-day", PICTURE_OF_THE_DAY_UID),
-    ]
+pub fn widget_uids() -> [(&'static str, Uuid); 2] {
+    [("clock", CLOCK_UID), ("weather", WEATHER_UID)]
 }
 
 #[derive(Debug)]
 pub struct MigrationManifestExpectations {
     pub clock_font: &'static str,
-    pub block_height_font: &'static str,
-    pub halving_countdown_font: &'static str,
     pub weather_location: &'static str,
     pub weather_time_zone: &'static str,
-    pub image_refresh_seconds: i32,
-    pub nameday_country: &'static str,
-    pub nameday_countries: &'static [&'static str],
-    pub picture_source: &'static str,
-    pub picture_show_title: bool,
     pub translated_font_styles: [&'static str; 3],
-    pub pool_style: &'static str,
-    pub pool_chart_frame: &'static str,
-    pub pool_worker_states: bool,
-    pub pool_styles: [&'static str; 2],
-    pub translated_pool_chart_frames: [&'static str; 4],
-    pub pool_credential_slot: &'static str,
-    pub ticker_pair: &'static str,
-    pub ticker_period: &'static str,
-    pub ticker_list_symbols: [&'static str; 8],
-    pub translated_ticker_periods: [&'static str; 6],
-    pub translated_btc_time_frames: [&'static str; 10],
-    pub ticker_views: [&'static str; 2],
 }
 
 #[must_use]
 pub fn migration_manifest_expectations() -> MigrationManifestExpectations {
     crate::config_migration::upgrade_v0::manifest_test_expectations()
-}
-
-/// Runs `migrator` in process as the BMC application runs a params migrator
-/// on unstamped params: it reads the protocol-0 stdin the runner writes,
-/// and its stdout is judged against `manifest` as the runner judges it.
-pub fn migrate_unstamped_params(
-    manifest: &Manifest,
-    stored: &BTreeMap<ParamKey, ParamValue>,
-    migrator: impl FnOnce(&[u8]) -> Vec<u8>,
-) -> Result<BTreeMap<ParamKey, ParamValue>, String> {
-    let viewport = MigratorViewport {
-        width: 317,
-        height: 238,
-        viewport_shape: ViewportShape::Rectangular,
-        display: DisplayInfo::BMC100,
-    };
-    let input = migrator_input(None, &manifest.version, stored, &viewport);
-    migrated_params(manifest, stored, &migrator(&input)).map_err(|failure| failure.to_string())
 }

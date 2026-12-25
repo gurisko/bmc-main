@@ -28,9 +28,11 @@ type Source = bmc_ui::PackageSource;
 #[cfg(not(target_arch = "wasm32"))]
 type Source = bmc_ui::EmbeddedSource;
 
-const SVG: Svg<Source> = include_svg!(bmc_ui, "widgets-wasm/lib/remote-image/assets/renew.svg");
-const BITMAP: Bitmap<Source> =
-    include_bitmap!(bmc_ui, "widgets-wasm/spacex-launch/assets/unknown.png");
+const SVG: Svg<Source> = include_svg!(bmc_ui, "bmc-wasm-assets/tests/fixtures/payloads/renew.svg");
+const BITMAP: Bitmap<Source> = include_bitmap!(
+    bmc_ui,
+    "bmc-wasm-assets/tests/fixtures/payloads/unknown.png"
+);
 static MESH: Mesh<Source> =
     include_mesh!(bmc_ui, "widgets-wasm-examples/mesh-demo/assets/suzanne.glb");
 const NINE_PATCH: NinePatchAsset<Source> =

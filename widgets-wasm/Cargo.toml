@@ -13,33 +13,8 @@ workspace = true
 [workspace]
 resolver = "3"
 members = [
-    "bitcoin-mining-data",
-    "blockheight",
-    "braiins-pool",
     "clock",
-    "fleet-management",
-    "formula-1",
-    "halving-countdown",
-    "home-assistant-tile",
-    "image",
-    "iss-position",
     "lib/clocks",
-    "lib/home-assistant",
-    "lib/miner-info",
-    "lib/mining",
-    "lib/prices",
-    "lib/remote-image",
-    "miner-info-geek",
-    "miner-info-mining",
-    "miner-info-overload",
-    "mining-clock",
-    "nameday",
-    "photo-frame",
-    "picture-of-the-day",
-    "random-facts",
-    "spacex-launch",
-    "ticker-list",
-    "ticker-single",
     "weather",
 ]
 
@@ -58,12 +33,6 @@ module_name_repetitions = "allow"
 pedantic = { level = "warn", priority = -1 }
 unwrap_used = "warn"
 wildcard_imports = "allow" # Widgets import the SDK whole by design
-
-[workspace.dependencies]
-# Serde-free: bincode 2's native `Encode`/`Decode` derive keeps `serde` out of the wasm graph
-bincode = { version = "2.0.0", default-features = false, features = ["alloc", "derive"] }
-form_urlencoded = { version = "1.2", default-features = false, features = ["alloc"] }
-sgp4 = { version = "2.4", default-features = false, features = ["std"] }
 
 # Shared profiles — all widgets are tiny WASM binaries optimized for size
 [profile.dev]

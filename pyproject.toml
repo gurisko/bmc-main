@@ -63,12 +63,10 @@ venvPath = "."
 venv = ".venv"
 
 # Setting `exclude` drops basedpyright's defaults, so they are restated.
-# The iss-position tools are a uv project with their own venv and check.
 exclude = [
     "**/node_modules",
     "**/__pycache__",
     "**/.*",
-    "widgets-wasm/iss-position/tools",
 ]
 executionEnvironments = [
     # Tests reach into internals on purpose.

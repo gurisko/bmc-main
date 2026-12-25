@@ -30,7 +30,7 @@ the limit.
 
 Usage:
     ./tools/wasm_size.py                        # hello-widget, report only
-    ./tools/wasm_size.py -e iss-position        # different widget
+    ./tools/wasm_size.py -e weather             # different widget
     ./tools/wasm_size.py --check                # enforce 1MB limit
     ./tools/wasm_size.py --check --limit 65536  # custom limit
 """

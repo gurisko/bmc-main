@@ -57,46 +57,6 @@ frames = 4
 Blur = 8
 "Shadow alpha" = 0.6
 
-# The width is the point: the one stage sized from its content on both axes,
-# so a device-wide render here is a tag column adrift in 1280 pixels.
-[[shot]]
-name = "auto-sized-stage"
-scene = "bmc_gallery::fleet::Status Tags"
-frames = 4
-
-[[shot]]
-name = "ticker-single-closed-market"
-scene = "bmc_gallery::ticker::Ticker Single"
-frames = 4
-
-[shot.knobs]
-"Market open" = false
-
-[[shot]]
-name = "ticker-single-candlestick-open-rising"
-scene = "bmc_gallery::ticker::Ticker Single"
-frames = 4
-
-[shot.knobs]
-"Market open" = true
-View = "Candlestick"
-Trend = "Rising"
-
-[[shot]]
-name = "ticker-single-candlestick-closed-falling"
-scene = "bmc_gallery::ticker::Ticker Single"
-frames = 4
-
-[shot.knobs]
-"Market open" = false
-View = "Candlestick"
-Trend = "Falling"
-
-[[shot]]
-name = "ticker-list-mixed-trends"
-scene = "bmc_gallery::ticker_list::Healthy"
-frames = 4
-
 # The two shots straddle the 92 px cutoff:
 # below it the headline comes from the cache,
 # above it femtovg path-renders the run instead.

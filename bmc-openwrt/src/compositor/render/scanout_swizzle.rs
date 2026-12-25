@@ -329,7 +329,7 @@ mod tests {
     #[test]
     fn tinted_badges_keep_their_text_contrast() {
         let (curve, floor) = bmm101();
-        // ticker-list and bitcoin-mining-data change badges: dark tinted fill, light text
+        // Change badges: dark tinted fill, light text.
         let badges = [
             (0x10_2B_19, 0x5A_DF_88),
             (0x4F_09_0D, 0xFF_B3_B2),

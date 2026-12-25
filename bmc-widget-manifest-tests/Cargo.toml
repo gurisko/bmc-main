@@ -23,7 +23,6 @@ bmc-widget-manifest.workspace = true
 jsonschema.workspace = true
 roxmltree.workspace = true
 serde_json.workspace = true
-ticker-list-migrate-params.workspace = true
 
 [lints]
 workspace = true

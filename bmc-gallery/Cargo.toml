@@ -99,7 +99,6 @@ harness = false
 # resolve through, and a scene API moves under us otherwise.
 gallery = { git = "https://github.com/kubijo/rs-gallery.git", tag = "v0.17.2" }
 
-bitcoin-mining-data = { path = "../widgets-wasm/bitcoin-mining-data" }
 bmc-forge-ui = { path = "../bmc-render/forge-ui" }
 # The languages the window-bar switcher offers, read from the same packs a device reads.
 bmc-intl = { path = "../bmc-intl/core" }
@@ -124,21 +123,8 @@ bmc-shared-utils = { path = "../bmc-shared/utils" }
 bmc-system-overlay = { path = "../system-overlays/bmc-system-overlay", features = ["scene"] }
 # The kit's settings and image helpers, and the widget scenes until they run as wasm.
 bmc-wasm-sdk = { path = "../bmc-wasm-runtime/sdk" }
-braiins-pool = { path = "../widgets-wasm/braiins-pool" }
 chrono = "0.4"
 clock = { path = "../widgets-wasm/clock" }
-fleet-management = { path = "../widgets-wasm/fleet-management" }
-formula-1 = { path = "../widgets-wasm/formula-1" }
-halving-countdown = { path = "../widgets-wasm/halving-countdown" }
-# Its `testing` constructors, for the Home Assistant Tile scenes.
-home-assistant = { path = "../widgets-wasm/lib/home-assistant", features = ["testing"] }
-home-assistant-tile = { path = "../widgets-wasm/home-assistant-tile" }
-miner-info = { path = "../widgets-wasm/lib/miner-info" }
-photo-frame = { path = "../widgets-wasm/photo-frame", features = ["scene"] }
-prices = { path = "../widgets-wasm/lib/prices" }
-spacex-launch = { path = "../widgets-wasm/spacex-launch" }
-ticker-list = { path = "../widgets-wasm/ticker-list", features = ["scene"] }
-ticker-single = { path = "../widgets-wasm/ticker-single", features = ["scene"] }
 weather = { path = "../widgets-wasm/weather" }
 
 # Keep in step with the root manifest; see it for why the fork exists.
@@ -165,7 +151,6 @@ gallery-build = { git = "https://github.com/kubijo/rs-gallery.git", tag = "v0.17
 # through the glob — nothing under this manifest's own directory names them.
 [package.metadata.cargo-machete]
 ignored = [
-    "bitcoin-mining-data",
     "bmc-forge-ui",
     "bmc-overlay-alarm",
     "bmc-overlay-device-info",
@@ -175,19 +160,7 @@ ignored = [
     "bmc-overlay-upgrade",
     "bmc-platform",
     "bmc-system-overlay",
-    "braiins-pool",
     "clock",
-    "fleet-management",
-    "formula-1",
-    "halving-countdown",
-    "home-assistant",
-    "home-assistant-tile",
-    "miner-info",
-    "photo-frame",
-    "prices",
-    "spacex-launch",
-    "ticker-single",
-    "ticker-list",
     "weather",
 ]
 

@@ -291,7 +291,7 @@ fn static_preview(estimate: EstimateMode) -> PackagesPreview {
             changelog: Some("- add wind speed display".to_owned()),
         },
         SystemPackageChange {
-            name: "widget-mining-clock".to_owned(),
+            name: "widget-hello-widget".to_owned(),
             version_from: None,
             version_to: Some("0.9.0".to_owned()),
             category: Some("widget".to_owned()),

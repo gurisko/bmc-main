@@ -32,8 +32,8 @@ the frames show real values instead of "-" placeholders. Each
 `<out>/<platform>-<viewport>.png`.
 
 Usage:
-    ./tools/render_shots.py halving-countdown
-    ./tools/render_shots.py halving-countdown -o /tmp/shots
+    ./tools/render_shots.py clock
+    ./tools/render_shots.py clock -o /tmp/shots
 """
 
 import subprocess

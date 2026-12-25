@@ -57,9 +57,7 @@ For `home-assistant`, `url` is the instance's `http://` address, stored as its b
 the WebSocket API derived from it: `ws://homeassistant.local:8123/api/websocket`. An `https://` address is refused when
 the account is saved, since the host cannot dial `wss://` yet; a socket to a `wss://` URL is closed before dialling, as
 `WsEvent::HostClosed(WsHostClose::UnsupportedScheme)`. The token may go only to the host and port of `url`, and the
-account takes no destination list of its own. A widget need not dial `websocket_url` by hand: the
-[Home Assistant client](../../../widgets-wasm/lib/home-assistant/README.md) connects to the slot, spending
-`websocket_url` and `token`.
+account takes no destination list of its own.
 
 `label` is what the operator sees in the picker and is required. `description` is optional helper text. `required`
 defaults to `false`; a required slot left unbound warns the operator in the editor but never blocks saving, so your
@@ -173,8 +171,8 @@ socket spent and leaves it open.
 
 In a request or message that spends a credential, `{{` is reserved: anything between braces that is not a credential
 reference is an error, not text passed through, and the request is refused rather than sent half-built. Write `{{{{` for
-a literal `{{`. A request or message naming no credential is never examined, so a widget templating its own URL — the
-image widget's `{{width}}` — or sending Home Assistant a Jinja template is unaffected until it also spends a credential.
+a literal `{{`. A request or message naming no credential is never examined, so a widget templating its own URL with
+`{{width}}` or sending Home Assistant a Jinja template is unaffected until it also spends a credential.
 
 Everything the device logs about the request or socket — diagnostics, recorded fixtures, hermetic-run reports — shows
 the placeholder, never the resolved value.

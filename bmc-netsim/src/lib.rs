@@ -180,12 +180,12 @@ pub async fn serve(blueprint: Blueprint) -> Result<()> {
 mod port_plan_tests {
     use super::*;
     use crate::blueprint::Instance;
-    use crate::devices::{bos, braiins_pool};
+    use crate::devices::{bos, weather};
 
-    fn pool(port: Option<u16>, count: usize) -> Instance {
-        Instance::BraiinsPool {
+    fn forecast(port: Option<u16>, count: usize) -> Instance {
+        Instance::Weather {
             label: None,
-            params: braiins_pool::Params::default(),
+            params: weather::Params::default(),
             count,
             port,
         }
@@ -203,7 +203,7 @@ mod port_plan_tests {
     #[test]
     fn pinned_entries_claim_their_range_and_autos_skip_it() {
         let blueprint = Blueprint {
-            instances: vec![bos_auto(2), pool(Some(20_001), 2)],
+            instances: vec![bos_auto(2), forecast(Some(20_001), 2)],
         };
         assert_eq!(
             port_plan(&blueprint).expect("mixed plan resolves"),
@@ -214,7 +214,7 @@ mod port_plan_tests {
     #[test]
     fn a_port_pinned_twice_is_refused() {
         let blueprint = Blueprint {
-            instances: vec![pool(Some(20_005), 1), pool(Some(20_004), 2)],
+            instances: vec![forecast(Some(20_005), 1), forecast(Some(20_004), 2)],
         };
         let err = port_plan(&blueprint).expect_err("overlapping pins are refused");
         assert!(format!("{err:#}").contains("20005"), "{err:#}");
