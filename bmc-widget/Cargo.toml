@@ -8,7 +8,6 @@ license = "GPL-3.0-or-later"
 default = []
 gpu = [
     "dep:drm-fourcc",
-    "dep:gbm",
     "dep:glow",
     "dep:smithay",
     "dep:wayland-backend",
@@ -18,17 +17,14 @@ gpu = [
 
 [dependencies]
 anyhow = { workspace = true }
-bmc-ipc = { workspace = true }
 bmc-widget-protocol = { workspace = true }
 libc = { workspace = true }
 rustix = { workspace = true }
 serde_json = { workspace = true }
-thiserror = { workspace = true }
 tracing = { workspace = true }
 
 # GPU rendering (optional, behind "gpu" feature)
 drm-fourcc = { workspace = true, optional = true }
-gbm = { workspace = true, optional = true }
 glow = { workspace = true, optional = true }
 smithay = { workspace = true, default-features = false, features = ["backend_egl", "renderer_glow"], optional = true }
 wayland-backend = { workspace = true, features = ["client_system"], optional = true }
