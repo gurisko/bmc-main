@@ -23,7 +23,7 @@ use std::str::FromStr;
 
 use bmc_widget_manifest::{Manifest, ViewportShape};
 
-const MANIFEST_ROOTS: &[&str] = &["widgets", "widgets-wasm", "widgets-wasm-examples"];
+const MANIFEST_ROOTS: &[&str] = &["widgets-wasm", "widgets-wasm-examples"];
 const COMMITTED_SCHEMA: &str = include_str!("../../bmc-widget-manifest/manifest.schema.json");
 
 fn workspace_root() -> PathBuf {
@@ -78,7 +78,6 @@ fn shipping_manifest_scan_covers_every_root() {
     let workspace = workspace_root();
     let paths = manifest_paths();
     for expected in [
-        "widgets/flip-clock/manifest.json",
         "widgets-wasm/clock/manifest.json",
         "widgets-wasm-examples/hello-widget/manifest.json",
     ] {

@@ -157,8 +157,7 @@ pub struct InitialState {
 /// Surface state for a `deck_widget` widget with DMA-BUF support.
 ///
 /// Tracks compositor globals, surface lifecycle, frame scheduling, and
-/// pending protocol events. Mirrors [`crate::surface::XdgSurfaceState`] but
-/// uses the `deck_widget` protocol instead of XDG shell.
+/// pending protocol events.
 pub struct DeckWidgetSurfaceState {
     /// Whether the event loop should keep running.
     pub running: bool,
@@ -320,7 +319,6 @@ pub struct DeckWidgetSurfaceClient {
     queue: EventQueue<DeckWidgetSurfaceState>,
     state: DeckWidgetSurfaceState,
     /// Per-slot cached `wl_buffer`s for double-buffered rendering.
-    /// Same pattern as [`crate::surface::XdgSurfaceClient::cached_buffers`].
     cached_buffers: Vec<Option<wl_buffer::WlBuffer>>,
 }
 

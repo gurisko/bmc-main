@@ -8,7 +8,6 @@ publish = false
 [package.metadata.nix]
 include = [
     "../bmc-widget-manifest/manifest.schema.json",
-    "../widgets/*/manifest.json",
     "../widgets-wasm/*/manifest.json",
     "../widgets-wasm/**/*.svg",
     "../widgets-wasm-examples/*/manifest.json",

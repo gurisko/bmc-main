@@ -37,9 +37,9 @@
 , bmcVersion ? null
 }:
 let
-  inherit (bmc.lib) mkPackage mkWidgetPackage;
+  inherit (bmc.lib) mkPackage;
   inherit (bmc) crates;
-  inherit (deps) widgetRuntimeDeps frontend;
+  inherit (deps) frontend;
   lib = armv7Pkgs.lib;
   inherit (import ./public-asset.nix { inherit lib; }) mkPublicIcon;
 
@@ -131,26 +131,6 @@ wasmWidgetPackages // {
     upgrade_strategy = null;
     install_strategy = null;
   };
-  widget-flip-clock =
-    let
-      pkg = mkWidgetPackage {
-        name = "flip-clock";
-        crate = crates.widget-flip-clock;
-        inherit profile;
-        runtimeDeps = widgetRuntimeDeps.native;
-        features = [ "standalone" ];
-      };
-      meta = mkWidgetMetadata {
-        manifest = ../widgets/flip-clock/manifest.json;
-      };
-    in
-    {
-      inherit pkg;
-      inherit (meta) version description metadata;
-      category = "widget";
-      upgrade_strategy = null;
-      install_strategy = null;
-    };
   bmc-frontend = {
     pkg = armv7Pkgs.runCommand "bmc-frontend-profile" { } ''
       mkdir -p $out/www

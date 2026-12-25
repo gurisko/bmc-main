@@ -1200,14 +1200,6 @@ def _plan_with(*names: str) -> catalog.Deployment:
     return catalog.Deployment(attrs=[], built=built)
 
 
-def test_remove_superseded_drops_the_colliding_package() -> None:
-    backend = _Exec(_routes({}))
-    catalog.remove_superseded_packages(
-        Device("h", backend=backend), _plan_with("widget-flip-clock")
-    )
-    assert "remove-packages --name flip-clock" in backend.runs[-1][-1]
-
-
 def test_remove_superseded_drops_a_retired_widget() -> None:
     # Any one successor means the split landed, so the retired widget goes
     # even though its name corresponds to none of them.
@@ -1222,10 +1214,10 @@ def test_remove_superseded_drops_every_matched_package() -> None:
     backend = _Exec(_routes({}))
     catalog.remove_superseded_packages(
         Device("h", backend=backend),
-        _plan_with("widget-flip-clock", "widget-miner-info-mining"),
+        _plan_with("widget-clock", "widget-miner-info-mining"),
     )
     issued = " ".join(run[-1] for run in backend.runs)
-    assert "--name flip-clock" in issued
+    assert "--name widget-flip-clock" in issued
     assert "--name widget-mining-info" in issued
 
 
@@ -1239,7 +1231,7 @@ def test_remove_superseded_tolerates_failure() -> None:
     # remove-packages exits non-zero on a device that never had the package,
     # and the deploy must swallow that rather than abort.
     catalog.remove_superseded_packages(
-        Device("h", backend=_Exec(_unreachable)), _plan_with("widget-flip-clock")
+        Device("h", backend=_Exec(_unreachable)), _plan_with("widget-miner-info-geek")
     )
 
 
@@ -1254,10 +1246,11 @@ def test_remove_superseded_reads_an_absent_package_as_nothing_to_do(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     stderr = (
-        "Error: package `flip-clock` requested for removal but not present in the current profile"
+        "Error: package `widget-mining-info` requested for removal"
+        " but not present in the current profile"
     )
     catalog.remove_superseded_packages(
-        Device("h", backend=_Exec(_refusing(stderr))), _plan_with("widget-flip-clock")
+        Device("h", backend=_Exec(_refusing(stderr))), _plan_with("widget-miner-info-geek")
     )
     assert "not present (ignored)" in capsys.readouterr().out
 
@@ -1269,9 +1262,10 @@ def test_remove_superseded_reports_why_a_removal_failed(
     # which the summary has to say rather than pass off as nothing to remove.
     catalog.remove_superseded_packages(
         Device("h", backend=_Exec(_refusing("ssh: connect to host h port 22: No route to host"))),
-        _plan_with("widget-flip-clock"),
+        _plan_with("widget-miner-info-geek"),
     )
-    out = capsys.readouterr().out
+    # The console wraps long lines, so compare the words rather than the layout.
+    out = " ".join(capsys.readouterr().out.split())
     assert "not removed" in out
     assert "No route to host" in out
 

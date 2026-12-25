@@ -81,7 +81,7 @@ host loop.
 
 ## Repository layout
 
-The overlay crates are grouped under the top-level `system-overlays/` folder, mirroring `widgets/` and `widgets-wasm/`:
+The overlay crates are grouped under the top-level `system-overlays/` folder, mirroring `widgets-wasm/`:
 
 - `system-overlays/bmc-system-overlay` — the framework crate (the `SystemOverlay` trait, the layer-surface client, the
   render target, the hosted and standalone entrypoints).

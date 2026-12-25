@@ -417,35 +417,24 @@ let
       || pkgs.lib.hasPrefix "LICENSE-" (baseNameOf path);
   };
 
-  # Runtime deps for dlopen'd libraries, split by widget type.
+  # Runtime deps for dlopen'd libraries.
   # Functions accepting pkgs — resolved at the point of use.
   deps = {
     frontend = frontend.build;
     inherit sounds fonts;
-    widgetRuntimeDeps = {
-      # The custom Mesa provides EGL directly; upstream Mesa needs libGL's GLVND loader.
-      native = pkgs: with pkgs; [
-        wayland
-        libxkbcommon
-        libdrm
-        mesa
-      ] ++ lib.optional (!(mesa.providesEglLoader or false)) libGL;
-    };
-    # Compositor: native widget deps + compositor-specific input libs.
+    # The custom Mesa provides EGL directly; upstream Mesa needs libGL's GLVND loader.
+    widgetRuntimeDeps = pkgs: with pkgs; [
+      wayland
+      libxkbcommon
+      libdrm
+      mesa
+    ] ++ lib.optional (!(mesa.providesEglLoader or false)) libGL;
+    # Compositor: widget deps + compositor-specific input libs.
     compositorRuntimeDeps = pkgs:
-      (deps.widgetRuntimeDeps.native pkgs) ++ (with pkgs; [
+      (deps.widgetRuntimeDeps pkgs) ++ (with pkgs; [
         libinput
         (compositorUdev pkgs)
       ]);
-  };
-
-  # All widget definitions for building
-  widgets = {
-    flip-clock = {
-      crate = bmc.crates.widget-flip-clock;
-      features = [ "standalone" ];
-      runtimeDepsKind = "native";
-    };
   };
 
   # Build profile sets for the cartesian product
@@ -471,40 +460,13 @@ let
     };
   }));
 
-  # Individual widget packages per arch/profile
-  widgetPackages = builtins.listToAttrs (lib.concatLists (lib.forEach glibcArchProfiles ({ arch, profile }:
-    lib.mapAttrsToList
-      (name: def: {
-        name = "widget-${name}-${arch}-${profile}";
-        value = bmc.lib.mkWidgetPackage {
-          inherit name;
-          inherit (def) crate;
-          runtimeDeps = deps.widgetRuntimeDeps.${def.runtimeDepsKind};
-          features = def.features or [ ];
-          profile = bmc.profiles."${arch}-${profile}";
-        };
-      })
-      widgets
-  )));
-
-  # Combined widget packages per arch/profile: native widgets joined
-  # with wasm widgets so both land under lib/bmc-widgets/<name>/.
+  # Widget packages per arch/profile, all under lib/bmc-widgets/<name>/.
   combinedWidgetPackages = builtins.listToAttrs (lib.forEach glibcArchProfiles ({ arch, profile }: {
     name = "widgets-${arch}-${profile}";
-    value = pkgs.symlinkJoin {
-      name = "bmc-widgets-${arch}-${profile}";
-      paths = [
-        (bmc.lib.mkAllWidgets {
-          inherit widgets;
-          runtimeDeps = deps.widgetRuntimeDeps.native;
-          profile = bmc.profiles."${arch}-${profile}";
-        })
-        (mkAllWasmWidgets {
-          profile = bmc.profiles."${arch}-${profile}";
-          # Mirror mkOpenwrt: profiling on for non-release builds.
-          hostFeatures = lib.optionals (profile != "release") [ "profiling" ];
-        })
-      ];
+    value = mkAllWasmWidgets {
+      profile = bmc.profiles."${arch}-${profile}";
+      # Mirror mkOpenwrt: profiling on for non-release builds.
+      hostFeatures = lib.optionals (profile != "release") [ "profiling" ];
     };
   }));
 
@@ -566,48 +528,19 @@ let
               runtimeDeps = [ cfg.runtimePkgs.wayland ];
             };
           }
-          # Combined widget package for the VM: native widgets joined
-          # with wasm widgets, cross-compiled for the guest arch.
+          # The VM's widget package, cross-compiled for the guest arch.
           {
             name = "widgets-${arch}";
-            value =
-              let
-                wasmWidgetPackage = mkAllWasmWidgets {
-                  profile = bmc.profiles."${arch}-debug";
-                  # VM is always debug → mirror mkOpenwrt and turn profiling on.
-                  hostFeatures = [ "profiling" ];
-                };
-              in
-              pkgs.symlinkJoin {
-                name = "bmc-widgets-${arch}";
-                paths = [
-                  (bmc.lib.mkAllWidgets {
-                    inherit widgets;
-                    runtimeDeps = deps.widgetRuntimeDeps.native;
-                    profile = bmc.profiles."${arch}-debug";
-                  })
-                  wasmWidgetPackage
-                ];
-                passthru.host = wasmWidgetPackage.host;
-              };
+            value = mkAllWasmWidgets {
+              profile = bmc.profiles."${arch}-debug";
+              # VM is always debug → mirror mkOpenwrt and turn profiling on.
+              hostFeatures = [ "profiling" ];
+            };
           }
         ]
       )
       archConfigs))
   );
-
-  # Native individual widget packages (for bmc-mock)
-  nativeWidgetPackages = builtins.listToAttrs (lib.mapAttrsToList
-    (name: widget: {
-      name = "widget-${name}";
-      value = bmc.lib.mkWidgetPackage {
-        inherit name;
-        inherit (widget) crate;
-        features = widget.features or [ ];
-        profile = bmc.profiles.fast;
-      };
-    })
-    widgets);
 
   # Native hooks package (hooks run on build host during init tarball build).
   # Build bmc-nix once and symlink each hook binary out of it.
@@ -642,7 +575,7 @@ let
   wasmWidgetsModule = wasmWidgetsFor bmc.profiles.armv7-glibc-release [ ];
 
   # Build every shippable wasm widget (has manifest.json) from `profile`, joined
-  # into a single lib/bmc-widgets/<name>/ tree (same shape as mkAllWidgets).
+  # into a single lib/bmc-widgets/<name>/ tree.
   # Regression-only crates without a manifest are excluded.
   mkAllWasmWidgets = { profile, hostFeatures ? [ ] }:
     let
@@ -738,7 +671,7 @@ in
     # Plain store paths, which `packages.<system>` refuses as not derivations.
     inherit sounds fonts;
   };
-  packages = cratePackages // widgetPackages // combinedWidgetPackages // nativeWidgetPackages // specialPackages // initArtifacts.packages // {
+  packages = cratePackages // combinedWidgetPackages // specialPackages // initArtifacts.packages // {
     bmc-mock = bmc.profiles.fast.buildCrate bmc.crates.bmc-mock { };
     bmc-nix-cli = bmc.profiles.fast.buildCrate bmc.crates.bmc-nix-cli { };
     wasm-test-runner = bmc.profiles.ci-optimised.buildCrate bmc.crates.wasm-test-runner {
@@ -755,24 +688,13 @@ in
     gallery-clippy = bmc.profiles.gallery.clippy;
     gallery-test = bmc.profiles.gallery.test;
 
-    # Native widgets joined with wasm widgets, so bmc-mock sees the full catalog
-    # under lib/bmc-widgets/<name>/.
+    # The full widget catalog under lib/bmc-widgets/<name>/, built for the host.
     # Use with bmc-mock --widgets-path ./result/lib/bmc-widgets.
-    widgets = pkgs.symlinkJoin {
-      name = "bmc-widgets-native";
-      paths = [
-        (bmc.lib.mkAllWidgets {
-          inherit widgets;
-          runtimeDeps = deps.widgetRuntimeDeps.native;
-          profile = bmc.profiles.fast;
-        })
-        (mkAllWasmWidgets { profile = bmc.profiles.fast; })
-      ];
-    };
+    widgets = mkAllWasmWidgets { profile = bmc.profiles.fast; };
 
     # The catalog of `widgets` with nothing compiled, for a bmc-mock that renders none.
     widget-manifests = pkgs.callPackage ./nix/widget-manifests.nix {
-      inherit widgets wasmWidgetCatalog;
+      inherit wasmWidgetCatalog;
     };
 
     frontend = frontend.build;

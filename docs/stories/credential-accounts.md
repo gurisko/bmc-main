@@ -35,11 +35,8 @@ widget's outgoing requests and connections.
 > my credentials.
 
 - A widget can see that a slot is filled, which kind of account filled it, and the name the user gave that account.
-- For WASM widgets — the kind an outside author writes — the secret value itself is never handed to the widget's code,
-  in any form. The device's own runtime holds it and puts it into the widget's outgoing requests and messages at the
-  moment each one leaves.
-- A native widget is part of the device's firmware. It would receive the secret directly, and is trusted the same way
-  the rest of the firmware is.
+- The secret value itself is never handed to the widget's code, in any form. The device's own runtime holds it and puts
+  it into the widget's outgoing requests and messages at the moment each one leaves.
 
 ### Send a credential only where it belongs
 
