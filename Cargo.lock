@@ -1191,7 +1191,6 @@ dependencies = [
  "serde",
  "serde_json",
  "strsim",
- "tempfile",
  "tokio",
  "tower",
  "tracing",
