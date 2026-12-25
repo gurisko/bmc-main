@@ -24,6 +24,6 @@ fn main() {
     emit_record(
         PackageAssetKind::Bitmap,
         "unused-dep::falcon-heavy.png",
-        "../../../../widgets-wasm/spacex-launch/assets/falcon-heavy.png",
+        "../payloads/falcon-heavy.png",
     );
 }

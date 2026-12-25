@@ -63,34 +63,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
 
 [[package]]
-name = "bincode"
-version = "2.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "36eaf5d7b090263e8150820482d5d93cd964a81e4019913c972f4edcc6edb740"
-dependencies = [
- "bincode_derive",
- "serde",
- "unty",
-]
-
-[[package]]
-name = "bincode_derive"
-version = "2.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bf95709a440f45e986983918d0e8a1f30a9b1df04918fc828670606804ac3c09"
-dependencies = [
- "virtue",
-]
-
-[[package]]
-name = "bitcoin-mining-data"
-version = "0.1.0"
-dependencies = [
- "bmc-wasm-sdk",
- "mining",
-]
-
-[[package]]
 name = "bitflags"
 version = "2.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -112,13 +84,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d2f6c7dbe95a6ed67ad9f18e57daf93a2f034c524b99fd2b76d18fdfeb6660aa"
 dependencies = [
  "hybrid-array",
-]
-
-[[package]]
-name = "blockheight"
-version = "0.1.0"
-dependencies = [
- "bmc-wasm-sdk",
 ]
 
 [[package]]
@@ -312,14 +277,6 @@ version = "0.1.0"
 [[package]]
 name = "bmc-wasm-widgets"
 version = "0.0.0"
-
-[[package]]
-name = "braiins-pool"
-version = "0.1.0"
-dependencies = [
- "bmc-wasm-sdk",
- "form_urlencoded",
-]
 
 [[package]]
 name = "bumpalo"
@@ -660,15 +617,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "fleet-management"
-version = "0.1.0"
-dependencies = [
- "bincode",
- "bmc-wasm-sdk",
- "mining",
-]
-
-[[package]]
 name = "float-cmp"
 version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -695,15 +643,6 @@ dependencies = [
  "slotmap",
  "tinyvec",
  "ttf-parser",
-]
-
-[[package]]
-name = "form_urlencoded"
-version = "1.2.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cb4cb245038516f5f85277875cdaa4f7d2c9a0fa0468de06ed190163b1581fcf"
-dependencies = [
- "percent-encoding",
 ]
 
 [[package]]
@@ -779,13 +718,6 @@ name = "formato"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "61f6f3299260c1f4180ce881f8bb2bfc1195ceeafd54eea899af5859a6f882ad"
-
-[[package]]
-name = "formula-1"
-version = "0.1.0"
-dependencies = [
- "bmc-wasm-sdk",
-]
 
 [[package]]
 name = "futures-core"
@@ -895,14 +827,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "halving-countdown"
-version = "0.1.0"
-dependencies = [
- "bmc-wasm-sdk",
- "mining",
-]
-
-[[package]]
 name = "hashbrown"
 version = "0.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -919,22 +843,6 @@ name = "hex"
 version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
-
-[[package]]
-name = "home-assistant"
-version = "0.1.0"
-dependencies = [
- "bmc-wasm-sdk",
- "serde_json",
-]
-
-[[package]]
-name = "home-assistant-tile"
-version = "0.2.0"
-dependencies = [
- "bmc-wasm-sdk",
- "home-assistant",
-]
 
 [[package]]
 name = "hybrid-array"
@@ -1363,14 +1271,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "image-widget"
-version = "0.2.0"
-dependencies = [
- "bmc-wasm-sdk",
- "remote-image",
-]
-
-[[package]]
 name = "imagesize"
 version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1393,14 +1293,6 @@ name = "inflections"
 version = "1.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a257582fdcde896fd96463bf2d40eefea0580021c0712a0e2b028b60b47a837a"
-
-[[package]]
-name = "iss-position"
-version = "0.1.0"
-dependencies = [
- "bmc-wasm-sdk",
- "sgp4",
-]
 
 [[package]]
 name = "itoa"
@@ -1479,58 +1371,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "miner-info"
-version = "0.1.0"
-dependencies = [
- "bmc-wasm-sdk",
- "mining",
- "prices",
-]
-
-[[package]]
-name = "miner-info-geek"
-version = "0.1.0"
-dependencies = [
- "bmc-wasm-sdk",
- "miner-info",
- "mining",
-]
-
-[[package]]
-name = "miner-info-mining"
-version = "0.1.0"
-dependencies = [
- "bmc-wasm-sdk",
- "miner-info",
- "mining",
-]
-
-[[package]]
-name = "miner-info-overload"
-version = "0.1.0"
-dependencies = [
- "bmc-wasm-sdk",
- "miner-info",
- "mining",
-]
-
-[[package]]
-name = "mining"
-version = "0.1.0"
-dependencies = [
- "bmc-wasm-sdk",
-]
-
-[[package]]
-name = "mining-clock"
-version = "0.1.0"
-dependencies = [
- "bmc-wasm-sdk",
- "clocks",
- "mining",
-]
-
-[[package]]
 name = "miniz_oxide"
 version = "0.8.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1558,13 +1398,6 @@ checksum = "bb85c154ba489f01b25c0d36ae69a87e4a1c73a72631fc6c0eb6dde34a73e44b"
 dependencies = [
  "num-traits",
  "pxfm",
-]
-
-[[package]]
-name = "nameday"
-version = "0.2.0"
-dependencies = [
- "bmc-wasm-sdk",
 ]
 
 [[package]]
@@ -1681,27 +1514,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "photo-frame"
-version = "0.1.0"
-dependencies = [
- "bmc-wasm-sdk",
- "imagesize",
- "serde_json",
-]
-
-[[package]]
 name = "pico-args"
 version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5be167a7af36ee22fe3115051bc51f6e6c7054c9348e28deb4f49bd6f705a315"
-
-[[package]]
-name = "picture-of-the-day-widget"
-version = "0.1.0"
-dependencies = [
- "bmc-wasm-sdk",
- "remote-image",
-]
 
 [[package]]
 name = "pin-project-lite"
@@ -1743,13 +1559,6 @@ dependencies = [
  "serde_core",
  "writeable",
  "zerovec",
-]
-
-[[package]]
-name = "prices"
-version = "0.1.0"
-dependencies = [
- "bmc-wasm-sdk",
 ]
 
 [[package]]
@@ -1798,13 +1607,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
 
 [[package]]
-name = "random-facts"
-version = "0.1.0"
-dependencies = [
- "bmc-wasm-sdk",
-]
-
-[[package]]
 name = "regex"
 version = "1.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1832,13 +1634,6 @@ name = "regex-syntax"
 version = "0.8.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
-
-[[package]]
-name = "remote-image"
-version = "0.1.0"
-dependencies = [
- "bmc-wasm-sdk",
-]
 
 [[package]]
 name = "roxmltree"
@@ -1964,17 +1759,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "sgp4"
-version = "2.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9467b9a7be8485ed8be0f336d399c8f32c0fcd60686e7dd2ed3dab75c9a73eb3"
-dependencies = [
- "chrono",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "sha2"
 version = "0.10.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2045,13 +1829,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5b3dc8af474f516a851ff4bd12db780f948b9250ad37211e4eec0bccea54e01b"
 dependencies = [
  "serde",
-]
-
-[[package]]
-name = "spacex-launch"
-version = "0.1.0"
-dependencies = [
- "bmc-wasm-sdk",
 ]
 
 [[package]]
@@ -2185,23 +1962,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
-]
-
-[[package]]
-name = "ticker-list"
-version = "0.2.0"
-dependencies = [
- "bmc-wasm-sdk",
- "prices",
- "serde_json",
-]
-
-[[package]]
-name = "ticker-single"
-version = "0.2.0"
-dependencies = [
- "bmc-wasm-sdk",
- "prices",
 ]
 
 [[package]]
@@ -2392,12 +2152,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b1d386ff53b415b7fe27b50bb44679e2cc4660272694b7b6f3326d8480823a94"
 
 [[package]]
-name = "unty"
-version = "0.0.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6d49784317cd0d1ee7ec5c716dd598ec5b4483ea832a2dced265471cc0f690ae"
-
-[[package]]
 name = "urlencoding"
 version = "2.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2459,12 +2213,6 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
-
-[[package]]
-name = "virtue"
-version = "0.0.18"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "051eb1abcf10076295e815102942cc58f9d5e3b4560e46e53c21e8ff6f3af7b1"
 
 [[package]]
 name = "wasm-bindgen"

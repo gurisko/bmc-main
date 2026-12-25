@@ -5,7 +5,7 @@ edition = "2024"
 publish = false
 
 [package.metadata.nix]
-include = ["../../../../widgets-wasm/spacex-launch/assets/falcon-9.png"]
+include = ["../payloads/falcon-9.png"]
 
 [lib]
 crate-type = ["cdylib"]

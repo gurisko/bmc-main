@@ -310,13 +310,13 @@ def recipe(root: Path, relative: str) -> Path:
 
 def test_every_recipe_is_named_for_its_widget_and_given_whole(tmp_path: Path) -> None:
     clock = recipe(tmp_path, "clock/gallery/clock.capture.toml")
-    driver = recipe(tmp_path, "formula-1/gallery/driver.capture.toml")
-    miner = recipe(tmp_path, "lib/miner-info/gallery/miner-info.capture.toml")
+    faces = recipe(tmp_path, "lib/clocks/gallery/faces.capture.toml")
+    forecast = recipe(tmp_path, "weather/gallery/forecast.capture.toml")
 
     assert widget_recipes(tmp_path) == [
         ("clock-clock", clock.resolve()),
-        ("formula-1-driver", driver.resolve()),
-        ("miner-info-miner-info", miner.resolve()),
+        ("clocks-faces", faces.resolve()),
+        ("weather-forecast", forecast.resolve()),
     ]
 
 

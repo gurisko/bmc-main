@@ -74,18 +74,18 @@ async fn migrates_device_sample_without_losing_scenes() {
     let report = loaded
         .report()
         .expect("BUG: migrated load must carry a report");
-    // The fixture has 3 scenes and every widget — both clocks, the
-    // block height, and both `ticker_btc` — has a native mapping, so
-    // nothing drops.
-    assert_eq!(report.scenes, 3, "all three scenes must stay");
-    assert_eq!(report.dropped_scenes, 0, "no scene loses all its widgets");
+    // Of the fixture's 3 scenes, only the two clocks have a shipped
+    // widget: the block height and both `ticker_btc` drop, taking the
+    // ticker-only scene with them.
+    assert_eq!(report.scenes, 2, "both scenes with a clock must stay");
     assert_eq!(
-        report.translated_widgets, 5,
-        "both clocks, the block height, and both tickers must translate",
+        report.dropped_scenes, 1,
+        "the ticker-only scene loses all its widgets"
     );
+    assert_eq!(report.translated_widgets, 2, "both clocks must translate");
     assert_eq!(
-        report.dropped_widgets, 0,
-        "every fixture widget has a native counterpart",
+        report.dropped_widgets, 3,
+        "the block height and both tickers have no shipped widget",
     );
 
     // The number of widgets on disk equals translated (dropped
@@ -103,7 +103,7 @@ async fn migrates_device_sample_without_losing_scenes() {
     let scenes = v["scenes"]
         .as_array()
         .expect("BUG: migrated config must have a scenes array");
-    assert_eq!(scenes.len(), 3, "every scene must be on disk");
+    assert_eq!(scenes.len(), 2, "every surviving scene must be on disk");
 
     // Post-upgrade invariant: every widget carries a reserved
     // (non-nil) UID. No placeholder widgets are allowed.

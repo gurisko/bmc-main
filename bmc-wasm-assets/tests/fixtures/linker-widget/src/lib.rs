@@ -13,7 +13,7 @@ include!(concat!(env!("OUT_DIR"), "/asset_record.rs"));
 #[cfg(target_arch = "wasm32")]
 const _: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../../../../widgets-wasm/spacex-launch/assets/falcon-9.png"
+    "/../payloads/falcon-9.png"
 ));
 
 #[unsafe(no_mangle)]

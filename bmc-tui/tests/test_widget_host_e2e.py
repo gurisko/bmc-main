@@ -60,7 +60,7 @@ _PROCESSES = (
 _HEALTHY = "\n".join(
     (
         *_PROCESSES,
-        _thin(30, 120, "blockheight", "aaa"),
+        _thin(30, 120, "weather", "aaa"),
         _thin(31, 121, "clock", "bbb"),
         "",
     )
@@ -71,32 +71,31 @@ def _clock(values: Sequence[float]) -> Iterator[float]:
     return iter(values)
 
 
-def test_snapshot_parses_typed_processes_and_selects_blockheight() -> None:
+def test_snapshot_parses_typed_processes_and_selects_weather() -> None:
     snapshot = e2e.parse_snapshot(_HEALTHY)
     assert snapshot.compositor.identity == (10, 100)
     assert snapshot.host.identity == (20, 110)
-    assert [thin.widget for thin in snapshot.thins] == ["blockheight", "clock"]
-    assert [thin.pid for thin in snapshot.blockheight] == [30]
-    assert snapshot.blockheight[0].wasm == (
-        "/nix/store/aaa-bmc-widget-blockheight/lib/bmc-widgets/"
-        "blockheight/lib/wasm/blockheight.wasm"
+    assert [thin.widget for thin in snapshot.thins] == ["weather", "clock"]
+    assert [thin.pid for thin in snapshot.weather] == [30]
+    assert snapshot.weather[0].wasm == (
+        "/nix/store/aaa-bmc-widget-weather/lib/bmc-widgets/weather/lib/wasm/weather.wasm"
     )
 
 
 def test_snapshot_names_a_thin_launched_from_the_profile() -> None:
-    snapshot = e2e.parse_snapshot("\n".join((*_PROCESSES, _profile_thin(30, "blockheight", "aaa"))))
-    assert [thin.pid for thin in snapshot.blockheight] == [30]
+    snapshot = e2e.parse_snapshot("\n".join((*_PROCESSES, _profile_thin(30, "weather", "aaa"))))
+    assert [thin.pid for thin in snapshot.weather] == [30]
 
 
 def test_snapshot_command_resolves_a_profile_thin_to_its_widget_build(tmp_path: Path) -> None:
-    widget_dir = tmp_path / "store/aaa-bmc-widget-blockheight/lib/bmc-widgets/blockheight"
+    widget_dir = tmp_path / "store/aaa-bmc-widget-weather/lib/bmc-widgets/weather"
     (widget_dir / "bin").mkdir(parents=True)
     (widget_dir / "lib/wasm").mkdir(parents=True)
-    (widget_dir / "lib/wasm/blockheight.wasm").touch()
+    (widget_dir / "lib/wasm/weather.wasm").touch()
     (tmp_path / "profile/lib/bmc-widgets").mkdir(parents=True)
-    (tmp_path / "profile/lib/bmc-widgets/blockheight").symlink_to(widget_dir)
+    (tmp_path / "profile/lib/bmc-widgets/weather").symlink_to(widget_dir)
     (tmp_path / "current-profile").symlink_to(tmp_path / "profile")
-    wasm = tmp_path / "current-profile/lib/bmc-widgets/blockheight/bin/../lib/wasm/blockheight.wasm"
+    wasm = tmp_path / "current-profile/lib/bmc-widgets/weather/bin/../lib/wasm/weather.wasm"
     sleeper = subprocess.Popen(
         [
             sys.executable,
@@ -123,23 +122,21 @@ def test_snapshot_command_resolves_a_profile_thin_to_its_widget_build(tmp_path: 
         sleeper.kill()
         _ = sleeper.wait()
     snapshot = e2e.parse_snapshot("\n".join((*_PROCESSES, rows)))
-    built = str((widget_dir / "lib/wasm/blockheight.wasm").resolve())
-    assert [(thin.widget, thin.wasm_store_path) for thin in snapshot.thins] == [
-        ("blockheight", built)
-    ]
+    built = str((widget_dir / "lib/wasm/weather.wasm").resolve())
+    assert [(thin.widget, thin.wasm_store_path) for thin in snapshot.thins] == [("weather", built)]
 
 
-def test_profile_thin_named_like_a_store_path_is_not_taken_for_blockheight() -> None:
-    thin = _profile_thin(30, "foo-bmc-widget-blockheight", "aaa")
+def test_profile_thin_named_like_a_store_path_is_not_taken_for_weather() -> None:
+    thin = _profile_thin(30, "foo-bmc-widget-weather", "aaa")
     snapshot = e2e.parse_snapshot("\n".join((*_PROCESSES, thin)))
-    assert [thin.widget for thin in snapshot.thins] == ["foo-bmc-widget-blockheight"]
+    assert [thin.widget for thin in snapshot.thins] == ["foo-bmc-widget-weather"]
 
 
 def test_maintainer_widget_is_told_apart_from_a_flat_widget_of_its_name() -> None:
-    wasm = "/run/current-profile/lib/bmc-widgets/acme/blockheight/bin/../lib/wasm/blockheight.wasm"
-    thins = (_profile_thin(30, "blockheight", "aaa"), _thin_row(31, 1, wasm, "-"))
+    wasm = "/run/current-profile/lib/bmc-widgets/acme/weather/bin/../lib/wasm/weather.wasm"
+    thins = (_profile_thin(30, "weather", "aaa"), _thin_row(31, 1, wasm, "-"))
     snapshot = e2e.parse_snapshot("\n".join((*_PROCESSES, *thins)))
-    assert [thin.widget for thin in snapshot.thins] == ["blockheight", "acme_blockheight"]
+    assert [thin.widget for thin in snapshot.thins] == ["weather", "acme_weather"]
 
 
 def test_widget_folders_named_like_the_widgets_root_keep_their_name() -> None:
@@ -149,19 +146,19 @@ def test_widget_folders_named_like_the_widgets_root_keep_their_name() -> None:
     assert [thin.widget for thin in snapshot.thins] == ["lib_bmc-widgets"]
 
 
-def test_blockheight_builds_tell_profile_thins_apart_by_their_resolved_target() -> None:
-    old = e2e.parse_snapshot("\n".join((*_PROCESSES, _profile_thin(30, "blockheight", "aaa"))))
-    new = e2e.parse_snapshot("\n".join((*_PROCESSES, _profile_thin(31, "blockheight", "bbb"))))
-    assert old.blockheight[0].wasm == new.blockheight[0].wasm
-    assert e2e._blockheight_builds(old) == {_store_wasm("blockheight", "aaa")}
-    assert e2e._blockheight_builds(new) == {_store_wasm("blockheight", "bbb")}
+def test_weather_builds_tell_profile_thins_apart_by_their_resolved_target() -> None:
+    old = e2e.parse_snapshot("\n".join((*_PROCESSES, _profile_thin(30, "weather", "aaa"))))
+    new = e2e.parse_snapshot("\n".join((*_PROCESSES, _profile_thin(31, "weather", "bbb"))))
+    assert old.weather[0].wasm == new.weather[0].wasm
+    assert e2e._weather_builds(old) == {_store_wasm("weather", "aaa")}
+    assert e2e._weather_builds(new) == {_store_wasm("weather", "bbb")}
 
 
-def test_blockheight_builds_refuse_a_thin_whose_target_did_not_resolve() -> None:
-    wasm = _store_wasm("blockheight", "aaa")
+def test_weather_builds_refuse_a_thin_whose_target_did_not_resolve() -> None:
+    wasm = _store_wasm("weather", "aaa")
     snapshot = e2e.parse_snapshot("\n".join((*_PROCESSES, _thin_row(30, 1, wasm, "-"))))
     with pytest.raises(Abort, match="did not resolve"):
-        _ = e2e._blockheight_builds(snapshot)
+        _ = e2e._weather_builds(snapshot)
 
 
 def _restarted(compositor_pid: int, host_pid: int) -> tuple[str, str]:
@@ -172,7 +169,7 @@ def _restarted(compositor_pid: int, host_pid: int) -> tuple[str, str]:
 
 
 def _profile_snapshot(processes: Sequence[str], pid: int, store: str) -> e2e.Snapshot:
-    return e2e.parse_snapshot("\n".join((*processes, _profile_thin(pid, "blockheight", store))))
+    return e2e.parse_snapshot("\n".join((*processes, _profile_thin(pid, "weather", store))))
 
 
 def _stub_deploy(
@@ -194,7 +191,7 @@ def _stub_deploy(
     monkeypatch.setattr(time, "sleep", no_sleep)
 
 
-def test_widget_only_accepts_a_deploy_that_moved_the_profile_blockheight_build(
+def test_widget_only_accepts_a_deploy_that_moved_the_profile_weather_build(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     baseline = _profile_snapshot(_PROCESSES, 30, "aaa")
@@ -206,24 +203,24 @@ def test_widget_only_accepts_a_deploy_that_moved_the_profile_blockheight_build(
     assert result is widget
 
 
-def test_widget_only_refuses_a_blockheight_thin_left_running_over_the_new_profile(
+def test_widget_only_refuses_a_weather_thin_left_running_over_the_new_profile(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     baseline = _profile_snapshot(_PROCESSES, 30, "aaa")
     kept = _profile_snapshot(_PROCESSES, 30, "bbb")
     _stub_deploy(monkeypatch, kept, (frozenset({10}),))
-    with pytest.raises(Abort, match="did not replace every Blockheight thin"):
+    with pytest.raises(Abort, match="did not replace every Weather thin"):
         _ = e2e.WidgetHostE2e(device="deck")._widget_only(
             Device("deck"), tmp_path, e2e.Evidence(tmp_path), baseline
         )
 
 
-def test_widget_only_refuses_a_deploy_that_kept_the_profile_blockheight_build(
+def test_widget_only_refuses_a_deploy_that_kept_the_profile_weather_build(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     baseline = _profile_snapshot(_PROCESSES, 30, "aaa")
     _stub_deploy(monkeypatch, _profile_snapshot(_PROCESSES, 31, "aaa"), (frozenset({10}),))
-    with pytest.raises(Abort, match="did not change the Blockheight store target"):
+    with pytest.raises(Abort, match="did not change the Weather store target"):
         _ = e2e.WidgetHostE2e(device="deck")._widget_only(
             Device("deck"), tmp_path, e2e.Evidence(tmp_path), baseline
         )
@@ -242,19 +239,19 @@ def test_host_only_accepts_a_deploy_that_kept_the_widget_stage_build(
     assert result is host
 
 
-def test_host_only_refuses_a_deploy_that_moved_the_profile_blockheight_build(
+def test_host_only_refuses_a_deploy_that_moved_the_profile_weather_build(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     widget = _profile_snapshot(_PROCESSES, 30, "aaa")
     host = _profile_snapshot(_restarted(11, 21), 31, "bbb")
     _stub_deploy(monkeypatch, host, (frozenset({10}), frozenset({11})))
-    with pytest.raises(Abort, match="host-only deploy changed the Blockheight store target"):
+    with pytest.raises(Abort, match="host-only deploy changed the Weather store target"):
         _ = e2e.WidgetHostE2e(device="deck")._host_only(
             Device("deck"), tmp_path, e2e.Evidence(tmp_path), widget, widget
         )
 
 
-def test_combined_accepts_a_deploy_that_moved_the_profile_blockheight_build(
+def test_combined_accepts_a_deploy_that_moved_the_profile_weather_build(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     widget = _profile_snapshot(_PROCESSES, 30, "aaa")
@@ -265,14 +262,14 @@ def test_combined_accepts_a_deploy_that_moved_the_profile_blockheight_build(
     assert result is combined
 
 
-def test_combined_refuses_a_deploy_that_kept_the_profile_blockheight_build(
+def test_combined_refuses_a_deploy_that_kept_the_profile_weather_build(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     widget = _profile_snapshot(_PROCESSES, 30, "aaa")
     host = _profile_snapshot(_restarted(11, 21), 31, "aaa")
     combined = _profile_snapshot(_restarted(12, 22), 32, "aaa")
     _stub_deploy(monkeypatch, combined, (frozenset({11}), frozenset({12})))
-    with pytest.raises(Abort, match="combined deploy did not install its Blockheight target"):
+    with pytest.raises(Abort, match="combined deploy did not install its Weather target"):
         _ = e2e.WidgetHostE2e(device="deck")._combined(Device("deck"), tmp_path, widget, host)
 
 
@@ -502,9 +499,9 @@ def test_lfs_guard_distinguishes_materialized_binary_from_pointer(tmp_path: Path
 
 def test_variant_package_selection_is_pinned() -> None:
     assert {variant.name: variant.packages for variant in e2e._VARIANTS} == {
-        "widget": ("widget-blockheight",),
+        "widget": ("widget-weather",),
         "host": ("core",),
-        "combined": ("core", "widget-blockheight"),
+        "combined": ("core", "widget-weather"),
     }
 
 

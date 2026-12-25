@@ -42,9 +42,9 @@ from bmc_tui.procedures.deploy import Deploy
 from bmc_tui.stage import Abort, entrypoint, require
 
 _TMP = Path(tempfile.gettempdir()) / "bmc-widget-host-e2e"
-_WIDGET_SOURCE = Path("widgets-wasm/blockheight/src/lib.rs")
+_WIDGET_SOURCE = Path("widgets-wasm/weather/src/lib.rs")
 _HOST_SOURCE = Path("bmc-wasm-host/src/main.rs")
-_BLOCKHEIGHT = "blockheight"
+_WEATHER = "weather"
 _SAMPLE_INTERVAL_SECONDS = 1
 _PROCESS_FIELDS = 6
 _ONE_RESTART_PID_COUNT = 2
@@ -100,7 +100,7 @@ class Process:
     @property
     def widget(self) -> str | None:
         """The widget folder under `lib/bmc-widgets/` with `_` for `/`:
-        `acme/blockheight` is `acme_blockheight`."""
+        `acme/weather` is `acme_weather`."""
         wasm = self.wasm
         if wasm is None or "/lib/bmc-widgets/" not in wasm:
             return None
@@ -116,8 +116,8 @@ class Snapshot:
     thins: tuple[Process, ...]
 
     @property
-    def blockheight(self) -> tuple[Process, ...]:
-        return tuple(thin for thin in self.thins if thin.widget == _BLOCKHEIGHT)
+    def weather(self) -> tuple[Process, ...]:
+        return tuple(thin for thin in self.thins if thin.widget == _WEATHER)
 
     @property
     def inventory(self) -> Counter[str | None]:
@@ -288,14 +288,14 @@ def _profile_generation(read: Callable[[str], str]) -> _ProfileGeneration:
     )
 
 
-def _blockheight_builds(snapshot: Snapshot) -> frozenset[str]:
-    """What the Blockheight thins' `--wasm` resolves to when sampled.
+def _weather_builds(snapshot: Snapshot) -> frozenset[str]:
+    """What the Weather thins' `--wasm` resolves to when sampled.
     A profile path resolves to the build the profile holds then,
     which a thin runs only if it started after the switch."""
-    unresolved = [thin.pid for thin in snapshot.blockheight if thin.wasm_store_path is None]
-    require(not unresolved, f"--wasm of Blockheight thin(s) {unresolved} did not resolve")
+    unresolved = [thin.pid for thin in snapshot.weather if thin.wasm_store_path is None]
+    require(not unresolved, f"--wasm of Weather thin(s) {unresolved} did not resolve")
     return frozenset(
-        thin.wasm_store_path for thin in snapshot.blockheight if thin.wasm_store_path is not None
+        thin.wasm_store_path for thin in snapshot.weather if thin.wasm_store_path is not None
     )
 
 
@@ -345,7 +345,7 @@ _VARIANTS = (
     _Variant(
         "widget",
         ((_WIDGET_SOURCE, "\n// widget-host-e2e: widget variant\n"),),
-        ("widget-blockheight",),
+        ("widget-weather",),
     ),
     _Variant(
         "host",
@@ -358,7 +358,7 @@ _VARIANTS = (
             (_WIDGET_SOURCE, "\n// widget-host-e2e: combined widget variant\n"),
             (_HOST_SOURCE, "\n// widget-host-e2e: combined host variant\n"),
         ),
-        ("core", "widget-blockheight"),
+        ("core", "widget-weather"),
     ),
 )
 
@@ -500,7 +500,7 @@ class WidgetHostE2e:
     ) -> Snapshot:
         self._deploy(repo, ())
         baseline = self._snapshot(dev, len(pre_feature.thins))
-        require(bool(baseline.blockheight), "baseline has no Blockheight instance")
+        require(bool(baseline.weather), "baseline has no Weather instance")
         evidence.snapshot("baseline", baseline)
         return baseline
 
@@ -516,19 +516,19 @@ class WidgetHostE2e:
             widget.host.identity == baseline.host.identity,
             "widget-only deploy replaced host",
         )
-        baseline_other = {thin.identity for thin in baseline.thins if thin.widget != _BLOCKHEIGHT}
-        widget_other = {thin.identity for thin in widget.thins if thin.widget != _BLOCKHEIGHT}
+        baseline_other = {thin.identity for thin in baseline.thins if thin.widget != _WEATHER}
+        widget_other = {thin.identity for thin in widget.thins if thin.widget != _WEATHER}
         require(widget_other == baseline_other, "widget-only deploy replaced a non-target thin")
-        replaced = {thin.identity for thin in widget.blockheight}.isdisjoint(
-            thin.identity for thin in baseline.blockheight
+        replaced = {thin.identity for thin in widget.weather}.isdisjoint(
+            thin.identity for thin in baseline.weather
         )
         require(
-            len(widget.blockheight) == len(baseline.blockheight) and replaced,
-            "widget-only deploy did not replace every Blockheight thin",
+            len(widget.weather) == len(baseline.weather) and replaced,
+            "widget-only deploy did not replace every Weather thin",
         )
         require(
-            _blockheight_builds(widget) != _blockheight_builds(baseline),
-            "widget-only deploy did not change the Blockheight store target",
+            _weather_builds(widget) != _weather_builds(baseline),
+            "widget-only deploy did not change the Weather store target",
         )
         require(
             _classify_trace(baseline.compositor.pid, trace) == _Transition.NONE,
@@ -566,8 +566,8 @@ class WidgetHostE2e:
             "host-only wasm host predates its compositor",
         )
         require(
-            _blockheight_builds(host) == _blockheight_builds(widget),
-            "host-only deploy changed the Blockheight store target",
+            _weather_builds(host) == _weather_builds(widget),
+            "host-only deploy changed the Weather store target",
         )
         evidence.snapshot("host-only", host)
         evidence.trace("host-only", trace)
@@ -596,8 +596,8 @@ class WidgetHostE2e:
             "combined wasm host predates its compositor",
         )
         require(
-            _blockheight_builds(combined) != _blockheight_builds(widget),
-            "combined deploy did not install its Blockheight target",
+            _weather_builds(combined) != _weather_builds(widget),
+            "combined deploy did not install its Weather target",
         )
         time.sleep(2)
         quiet = self._snapshot(dev, len(host.thins))
@@ -671,7 +671,7 @@ class WidgetHostE2e:
         def recover() -> None:
             if not touched:
                 return
-            self._deploy(repo, ("core", "widget-blockheight"))
+            self._deploy(repo, ("core", "widget-weather"))
             recovered = self._snapshot(dev)
             evidence.snapshot("recovered", recovered)
             evidence.passed("recovery")

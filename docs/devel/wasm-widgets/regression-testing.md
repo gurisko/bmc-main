@@ -30,8 +30,7 @@ widgets-wasm/<widget>/
 ```
 
 A large set earns a `README.md` beside its config: what each dataset covers, and which combinations were left out and
-why, so a gap reads as a decision rather than an oversight. `widgets-wasm/formula-1/capture/README.md` is the worked
-example.
+why, so a gap reads as a decision rather than an oversight.
 
 `capture/baselines.7z` is tracked via Git LFS. Commit it like any other tracked file; the LFS smudge filter handles the
 rest.
@@ -111,24 +110,24 @@ sidebars **before pressing Record**. They become the fixture header's `initial_p
 deterministically in CI. The testbed and `capture` load the same language packs from the repository, and `capture`
 refuses a fixture in a language other than English that has none, and every fixture while a pack is damaged.
 
-A blockheight excerpt for reference:
+A weather excerpt for reference:
 
 ```jsonl
 {
-    "time": "2026-05-22T10:30:00+00:00",
-    "initial_params": { "numbers_font_style": "bold", "show_timestamp": true },
-    "initial_system": { "settings": { "timezone": "UTC", "time_format": "hour24", ... } }
+    "time": "2026-06-08T14:00:00+02:00",
+    "initial_params": { "location": "Prague", "time_zone": "location" },
+    "initial_system": { "settings": { "timezone": "Europe/Prague", "time_format": "hour24", ... } }
 }
 {
     "at_ms": 0,
     "type": "fetch",
     "method": "GET",
-    "url": "https://public-api.braiins.com/v2/blocks?...",
+    "url": "https://nexus.braiinsforge.com/api/v1/data/weather/Prague",
     "status": 200,
-    "body":{ "text": "[{\"height\":900000,\"timestamp\":\"2026-05-22T10:30:00\"}]" }
+    "body": { "text": "{\"data\":{\"location\":{\"display_name\":\"Prague, Czech Republic\", ...}}}" }
 }
-{ 
-    "at_ms": 500, 
+{
+    "at_ms": 500,
     "type": "capture"
 }
 ```
@@ -170,8 +169,8 @@ Leave the suffix empty for a viewport that holds one dataset — there is nothin
 it holds a second.
 
 A widget whose recordings differ by something the target cannot express should supply that suffix from its own recipe
-rather than leave it to the operator. The pool widget records against a sim scenario, so its wrapper appends one —
-`bmc100-full-healthy`, leaving room for `-idle` and `-denied`. Without it, every scenario overwrites the last, which
+rather than leave it to the operator. A widget recorded against sim scenarios has its wrapper append the scenario —
+`bmc100-full-healthy`, leaving room for `-stale` and `-failed`. Without it, every scenario overwrites the last, which
 only a baseline diff would reveal.
 
 Workflow:
@@ -217,9 +216,9 @@ URL built from the clock at full resolution does not. Replay follows the recorde
 of a frame later crosses a second boundary and asks for a URL that was never recorded — a hermetic capture breach, which
 re-recording only reshuffles.
 
-So quantise any clock-derived part of a URL. The pool widget snaps its query window to `WINDOW_QUANTUM_SECS`, matching
-its poll interval, so every poll within one interval reuses a single URL. Crossing a quantum boundary still mints a new
-URL, so a recording that straddles one must be retaken; that fails loudly at record time, not in CI.
+So quantise any clock-derived part of a URL: snap a query window to a quantum matching the poll interval, so every poll
+within one interval reuses a single URL. Crossing a quantum boundary still mints a new URL, so a recording that
+straddles one must be retaken; that fails loudly at record time, not in CI.
 
 Worth doing whatever the capture story: a window end that follows the clock second by second makes every request unique,
 and uncacheable upstream.
@@ -228,29 +227,10 @@ For a deterministic recording, record against a bmc-netsim cloud profile instead
 `--rewrite-url <api-origin>=http://127.0.0.1:<port>` to aim the widget's hard-coded base at the sim — both sides name an
 origin, matched whole, so a lookalike host cannot pick the rewrite up — and a `--secrets` file whose slot carries a
 loopback `allow_hosts` pin — the egress check judges the rewritten destination, so the account's own pin is what admits
-it, and the token itself can be bogus. A widget that ships a sim owns both ends of this: the pool widget serves its
-accounts with `just widgets::braiins-pool::run-netsim` and records against one of them with
-`just widgets::braiins-pool::record <scenario> <target>`. The fixture keys stay canonical API URLs — the rewrite happens
-after they are recorded — so sim-recorded fixtures replay exactly like live-recorded ones, without baking a real
-account's numbers into the baseline.
-
-The Miner Info widgets and the Mining Clock authenticate through two slots and never through a param. Local mode
-(`bos_local` bound) dials `http://localhost/api/v1` whatever *Miner URL* says, so a sim run rewrites that origin:
-`just widgets::miner-info-mining::dev 20300` passes `--rewrite-url http://localhost=http://127.0.0.1:20300` and
-`--secrets` pointed at the gitignored `secrets.local.json` in the repository root. It carries both slots, the local one
-pinned to the rewritten destination:
-
-```json
-{
-  "bos_local": { "token": "sim-token", "allow_hosts": ["127.0.0.1"] },
-  "bos_remote": { "username": "root", "password": "root" }
-}
-```
-
-The simulated miner checks no token on its data endpoints, so the values are arbitrary. Which slot is bound is set in
-the sidebar's Credentials section; the fixture header records the bound slots (types and account names only), and replay
-serves the recorded HTTP without any secret. A dataset that used to be picked by editing *Miner URL* is picked by the
-recipe's `MINER` port instead, since local mode ignores the URL; an unreachable miner is a port nothing serves.
+it, and the token itself can be bogus. A widget that ships a sim serves it from its own justfile, as
+`just widgets::weather::run-netsim` does. The fixture keys stay canonical API URLs — the rewrite happens after they are
+recorded — so sim-recorded fixtures replay exactly like live-recorded ones, without baking a real account's numbers into
+the baseline.
 
 If the widget makes outbound HTTP/WebSocket calls during the recording, the testbed records the real responses into the
 timeline. Re-recording against a flaky endpoint produces flaky fixtures — once a recording is good, leave it.
@@ -260,7 +240,7 @@ timeline. Re-recording against a flaky endpoint produces flaky fixtures — once
 Once the fixture is final, regenerate the baselines:
 
 ```bash
-just wasm::update-baselines blockheight
+just wasm::update-baselines weather
 ```
 
 This re-captures through the capture binary rather than the testbed, then compresses the resulting frames into
@@ -285,7 +265,7 @@ screenshots — those come from a different render path entirely.
 Two ways, in order of fidelity:
 
 ```bash
-just wasm::verify blockheight
+just wasm::verify weather
 ```
 
 Fast loop: runs the capture binary directly against the current widget. Good for iterating on a baseline diff during

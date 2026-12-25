@@ -29,7 +29,7 @@ into a single report directory under reports/.
 
 Usage:
     ./tools/perf_record.py                          # reports/00-latest/, hello-widget
-    ./tools/perf_record.py -e iss-position          # different widget
+    ./tools/perf_record.py -e weather               # different widget
     ./tools/perf_record.py -r 05-my-change          # named report
     ./tools/perf_record.py -r 05-my-change -n 1200  # 1200 frames
 """

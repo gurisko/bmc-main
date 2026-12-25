@@ -137,18 +137,11 @@ into the runtime, supported viewport constraints, and the rationale behind the v
 is intentionally not duplicated here — it lives in the Rust types of `bmc-widget-manifest` and is mirrored into the
 committed `manifest.schema.json` artifact (with rustdoc propagated into the schema's `description` fields).
 
-### [Image Widget Format Testing](image-widget-format-testing.md)
-
-Test corpus for the image widget's decoder set: a verified sample per supported format, plus near-boundary and oversized
-inputs that probe the pixel and allocation budgets from both sides. Covers the JPEG scale-on-load headroom, why
-high-precision formats hit the ceiling sooner, the on-device scene-cycling procedure, and the log greps that show which
-formats decoded.
-
 ### [Credential Egress Testing](credential-egress-testing.md)
 
 How `deck check-credential-egress` proves on a real Deck that a resolved credential reaches the wire only where its type
-allows: the three cases, why the image widget carries the placeholder, why bindings are written past the API's
-validation, and the guards that stop a run where nothing fetched from reporting that the pin held.
+allows: the cases, why `params-demo` carries the placeholder, why bindings are written past the API's validation, and
+the guards that stop a run where nothing fetched from reporting that the pin held.
 
 ### [WASM Widgets](wasm-widgets/)
 

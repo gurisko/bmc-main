@@ -219,7 +219,7 @@ through its own manifest, as above.
 #### Writing One
 
 - Write a Rust binary crate under `migrators/<name>/`, a member of the main workspace: the Deck has no jq, and serde
-  reads the input as the BMC application writes it. `migrators/ticker-list` is the reference.
+  reads the input as the BMC application writes it.
 - Declare it with `defineCrate` in `nix/crates.nix` and list it in `widgetPrograms` in `nix/wasm-widgets.nix`. That
   builds it for the package's target and installs it into the package's `bin/`; the package build fails when a declared
   program is missing there.

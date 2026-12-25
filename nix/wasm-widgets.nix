@@ -164,9 +164,7 @@ let
 
   # Native programs a widget package ships beside its wrapper,
   # built for the host profile like the thin.
-  widgetPrograms = {
-    ticker-list = [ crates.ticker-list-migrate-params ];
-  };
+  widgetPrograms = { };
 
   # Per-widget packaging. Produces:
   #   $out/lib/bmc-widgets/<name>/bin/<name>          (shell wrapper)

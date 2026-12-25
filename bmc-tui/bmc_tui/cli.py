@@ -26,7 +26,6 @@ from bmc_tui.procedures.deploy import Deploy
 from bmc_tui.procedures.e2e_grpc_sysupgrade import E2eGrpcSysupgrade
 from bmc_tui.procedures.e2e_sysupgrade import E2eSysupgrade
 from bmc_tui.procedures.e2e_sysupgrade_faults import E2eSysupgradeFaults
-from bmc_tui.procedures.image_formats import ImageFormats
 from bmc_tui.procedures.init import Init
 from bmc_tui.procedures.install_widget_e2e import InstallWidgetE2e
 from bmc_tui.procedures.register_server import RegisterServer
@@ -47,7 +46,6 @@ def main(
     | E2eSysupgrade
     | E2eGrpcSysupgrade
     | BoserUpgradeE2e
-    | ImageFormats
     | E2eSysupgradeFaults
     | WidgetHostE2e
     | WidgetRestartE2e

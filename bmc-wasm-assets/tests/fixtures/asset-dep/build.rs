@@ -24,6 +24,6 @@ fn main() {
     emit_record(
         PackageAssetKind::Bitmap,
         "fixture-dep::texture.jpg",
-        "../../../../widgets-wasm/iss-position/src/render/texture.jpg",
+        "../payloads/texture.jpg",
     );
 }

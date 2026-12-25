@@ -80,38 +80,24 @@ widget either has a shipped manifest to map to, or it drops.)
 
 ### Mapping table
 
-Native v0 kinds:
+Only two built-in widgets ship, so only two v0 widgets have a target. Native v0 kinds:
 
-| v0 `kind`           | Target manifest                    | Param translation                                                                    |
-| ------------------- | ---------------------------------- | ------------------------------------------------------------------------------------ |
-| `clock`             | `widgets-wasm/clock`               | style/booleans pass through, font vocabulary remap, `timezone` → `timezone_override` |
-| `block_height`      | `widgets-wasm/blockheight`         | `show_timestamp` pass-through, font vocabulary remap                                 |
-| `halving_countdown` | `widgets-wasm/halving-countdown`   | required font weight takes the manifest default                                      |
-| `braiins_pool`      | `widgets-wasm/braiins-pool`        | style pass-through, chart window respell, `account_id` → `pool` credential binding   |
-| `remote_image`      | `widgets-wasm/image`               | `refresh_duration` (humantime) → `refresh_seconds`, `image_scale_mode` → `sizing`    |
-| `ticker_btc`        | `widgets-wasm/ticker-single`       | `time_frame` → closest `period`; `pair` and the `sparkline` view are fixed           |
-| `blockchain_data`   | `widgets-wasm/bitcoin-mining-data` | none (manifest has no params)                                                        |
+| v0 `kind` | Target manifest      | Param translation                                                                    |
+| --------- | -------------------- | ------------------------------------------------------------------------------------ |
+| `clock`   | `widgets-wasm/clock` | style/booleans pass through, font vocabulary remap, `timezone` → `timezone_override` |
 
 Legacy `remote_widget` entries, dispatched by URL slug under `https://widgets.braiinsforge.com/<slug>`:
 
-| Slug                        | Target manifest                   | Param translation                                                                      |
-| --------------------------- | --------------------------------- | -------------------------------------------------------------------------------------- |
-| `weather`                   | `widgets-wasm/weather`            | `location` pass-through, `time_zone` pinned to default                                 |
-| `nameday`                   | `widgets-wasm/nameday`            | `country` enum-guarded, camelCase `showDate` → `show_date`                             |
-| `iss-position`              | `widgets-wasm/iss-position`       | none (manifest has no params)                                                          |
-| `random-facts`              | `widgets-wasm/random-facts`       | none (manifest has no params)                                                          |
-| `spacex-launch`             | `widgets-wasm/spacex-launch`      | none (legacy `showSeconds` drops with the mapping)                                     |
-| `nasa-picture-of-the-day`   | `widgets-wasm/picture-of-the-day` | both required params take the manifest default                                         |
-| `formula-1`                 | `widgets-wasm/formula-1`          | `driver` vendor id → manifest slug, `localTime` → `local_time`, `view` `live` → `auto` |
-| `exchange-rate`             | `widgets-wasm/ticker-single`      | `base`/`quote` collapse into `pair`, period respell, `sparkline` view                  |
-| `ticker-single-sparkline`   | `widgets-wasm/ticker-single`      | `pair` pass-through, period respell, `view` pinned to `sparkline`                      |
-| `ticker-single-candlestick` | `widgets-wasm/ticker-single`      | `pair` pass-through, period respell, `view` pinned to `candlestick`                    |
-| `ticker-list`               | `widgets-wasm/ticker-list`        | JSON `symbols` array → eight `symbol_N` params, usable rows first and `null` past them |
+| Slug      | Target manifest        | Param translation                                      |
+| --------- | ---------------------- | ------------------------------------------------------ |
+| `weather` | `widgets-wasm/weather` | `location` pass-through, `time_zone` pinned to default |
 
-Nothing in the two tables drops: every v0 `kind` and every Braiins Forge slug this step recognises has a shipped
-manifest to land on. A widget drops when the step recognises neither — an unmapped `kind`, a `remote_widget` with no
-`widget_url`, a `widget_url` off the Braiins Forge host, or a Braiins Forge slug absent from the table above. Each case
-logs a `warn!` naming what it dropped.
+Every other widget drops: the native kinds whose widgets no longer ship (`block_height`, `halving_countdown`,
+`braiins_pool`, `remote_image`, `ticker_btc`, `blockchain_data`) and any unknown `kind`, a `remote_widget` with no
+`widget_url`, a `widget_url` off the Braiins Forge host, and every Braiins Forge slug other than `weather` (`nameday`,
+`formula-1`, the ticker and exchange-rate widgets, and the rest). Each case logs a `warn!` naming what it dropped. A
+dropped `braiins_pool` widget no longer binds its account, but the accounts themselves still migrate (see
+[Settings pass-through and account reshape](#settings-pass-through-and-account-reshape)).
 
 ### Required params are always filled
 
@@ -124,15 +110,14 @@ manifest default written explicitly. Enum-typed params are guarded against out-o
 (an out-of-enum string also panics the typed read). Optional params (`timezone_override`) are emitted only when the
 legacy value is valid, and stay unset otherwise.
 
-A package that reshaped its params after that gets the rest of the way through its own migrator at the next gate: the
-hop still writes ticker-list 0.1.x `symbol_1`…`symbol_8`, and the package migrator turns them into 0.2.0 `symbols`.
+A package that reshapes its params after that gets the rest of the way through its own migrator at the next gate.
 
 ### Drop policy (no placeholders)
 
-- Unknown top-level `kind` → drop with `warn!`.
+- Top-level `kind` other than `clock` and `remote_widget` → drop with `warn!`.
 - `remote_widget` missing `widget_url` → drop with `warn!`.
 - `remote_widget` with a host outside `widgets.braiinsforge.com` → drop with `warn!`.
-- `remote_widget` whose slug has no native equivalent → drop with `warn!`.
+- `remote_widget` whose slug is not `weather` → drop with `warn!`.
 
 Malformed *param values* on a mappable widget never drop the widget — the value falls back to the manifest default (e.g.
 a `clock_style` outside the enum migrates as `digital`).
@@ -269,9 +254,9 @@ reshape moves secrets into `field_values` (`token`/`password`), so broadening it
 
 ## Testing
 
-- **Unit:** per-widget upgrade tests (native kinds map to their manifest UID with every required param filled, param
-  translations and enum guards, remote slugs with a native equivalent map and the rest drop, unknown kinds / URLs drop),
-  plus header-dispatch edge cases (missing version, current version, unknown future version, empty v0 input).
+- **Unit:** per-widget upgrade tests (`clock` and the `weather` slug map to their manifest UID with every required param
+  filled, param translations and enum guards, retired and unknown kinds, slugs and URLs drop), plus header-dispatch edge
+  cases (missing version, current version, unknown future version, empty v0 input).
 - **Integration:** round-trips a captured device config through the load→validate→persist chain and asserts: version
   header, scene count, every post-upgrade widget carries a non-nil manifest `widget_type_id`, no retired placeholder
   param shape (`_legacy` / `_legacy_remote`) leaks, backup file exists, `translated` counter matches the on-disk widget

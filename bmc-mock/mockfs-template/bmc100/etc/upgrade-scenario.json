@@ -5,6 +5,6 @@
   "package_action": "nothing",
   "shadowed_packages": [
     "widget-weather",
-    "widget-mining-clock"
+    "widget-hello-widget"
   ]
 }

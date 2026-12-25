@@ -1231,7 +1231,6 @@ mod tests {
     ///
     /// Farbfeld is absent because it cannot encode the fixture —
     /// image 0.25.10 answers "does not support the color type `Rgba8`".
-    /// Its decoder is covered by the `deck image-formats` corpus instead.
     const LOSSLESS_FORMATS: &[ImageFormat] = &[
         ImageFormat::Bmp,
         ImageFormat::Gif,

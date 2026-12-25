@@ -434,10 +434,9 @@ When multiple valid approaches exist, choose based on:
   commit code, or do a code review. It is the single source for comment hygiene — whether to comment and how — so
   comments never restate the code, state the trivial, sprawl, or carry plan/staging or call-graph ("who calls this")
   notes, and read as a human wrote them.
-- treat `bmc-netsim` profiles and the widget's family adapters (`widgets-wasm/fleet-management/src/families/`) as
-  deliberate **subsets** of the upstream APIs (BOS+ boser REST, uBOS, ESP-Miner, and the Braiins pool and public cloud
-  APIs) — a field missing from them does not mean upstream lacks it; verify against the upstream openapi/firmware before
-  concluding a field is unavailable
+- treat `bmc-netsim` profiles as deliberate **subsets** of the upstream APIs they simulate (BOS+ boser REST, uBOS,
+  ESP-Miner/AxeOS, and the weather API) — a field missing from them does not mean upstream lacks it; verify against the
+  upstream openapi/firmware before concluding a field is unavailable
 - check the winding of every SVG icon you add: outlines counter-clockwise, holes clockwise. A clockwise outline renders
   a pixel fatter all round and closes small cutouts, so reverse its path. The reason is on `include_svg!`.
 - ask the developer which parser a standardised format should use — see below

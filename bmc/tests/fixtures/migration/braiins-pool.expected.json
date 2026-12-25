@@ -52,59 +52,6 @@
       "kind": "combined",
       "widgets": [
         {
-          "col": 2,
-          "credential_bindings": {
-            "pool": "9fbe91d6-c391-4598-a8c2-b0e54eb5290c"
-          },
-          "id": "7ff6c5d0-08dc-457e-b236-1a7bbe61226b",
-          "params": {
-            "chart_frame": "hours_24",
-            "style": "overview",
-            "worker_states": true
-          },
-          "placement": {
-            "slot_span": {
-              "columns": 2,
-              "rows": 1
-            }
-          },
-          "row": 0,
-          "viewport_shape": "rectangular",
-          "widget_type_id": "b4e0608d-d38c-4494-8bee-7df2a030c9b1"
-        },
-        {
-          "col": 0,
-          "id": "268a0e9a-8baf-4467-835d-4813a58179d5",
-          "params": {
-            "pair": "BTC-USD",
-            "period": "1d",
-            "view": "sparkline"
-          },
-          "placement": {
-            "slot_span": {
-              "columns": 2,
-              "rows": 1
-            }
-          },
-          "row": 0,
-          "viewport_shape": "rectangular",
-          "widget_type_id": "69ed377c-701b-4cdb-b4b6-0308cfe56b64"
-        },
-        {
-          "col": 2,
-          "id": "707d032d-7be6-4c58-a1c6-708988c5a1f0",
-          "params": {},
-          "placement": {
-            "slot_span": {
-              "columns": 2,
-              "rows": 1
-            }
-          },
-          "row": 1,
-          "viewport_shape": "rectangular",
-          "widget_type_id": "020e06d1-434e-4757-b4c3-21cf92c44127"
-        },
-        {
           "col": 0,
           "id": "d9de2913-f795-4de6-b79f-d2a9469e204e",
           "params": {
@@ -123,47 +70,6 @@
           "row": 1,
           "viewport_shape": "rectangular",
           "widget_type_id": "fbc867c9-b722-4bdb-8738-c15d20fe2b88"
-        },
-        {
-          "col": 1,
-          "id": "03d56da9-11ba-47a7-9eef-38da0a301607",
-          "params": {
-            "numbers_font_style": "regular",
-            "show_timestamp": true
-          },
-          "placement": {
-            "slot_span": {
-              "columns": 1,
-              "rows": 1
-            }
-          },
-          "row": 1,
-          "viewport_shape": "rectangular",
-          "widget_type_id": "7cb584a8-1f26-42a0-867e-955aadd2391c"
-        }
-      ]
-    },
-    {
-      "cycle_duration": "1m",
-      "enabled": true,
-      "id": "98a20fc5-9eb7-4854-b08b-b7f996c7a8f1",
-      "kind": "fullscreen",
-      "widgets": [
-        {
-          "col": 0,
-          "credential_bindings": {
-            "pool": "9fbe91d6-c391-4598-a8c2-b0e54eb5290c"
-          },
-          "id": "34092f35-11f6-4e5b-8251-72619cba57a4",
-          "params": {
-            "chart_frame": "hours_24",
-            "style": "overview",
-            "worker_states": true
-          },
-          "placement": "fullscreen",
-          "row": 0,
-          "viewport_shape": "rectangular",
-          "widget_type_id": "b4e0608d-d38c-4494-8bee-7df2a030c9b1"
         }
       ]
     },

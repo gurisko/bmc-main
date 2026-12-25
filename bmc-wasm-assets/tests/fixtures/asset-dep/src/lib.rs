@@ -13,7 +13,7 @@ include!(concat!(env!("OUT_DIR"), "/asset_record.rs"));
 #[cfg(target_arch = "wasm32")]
 const _: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../../../../widgets-wasm/iss-position/src/render/texture.jpg"
+    "/../payloads/texture.jpg"
 ));
 
 #[must_use]

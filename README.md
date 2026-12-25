@@ -13,22 +13,7 @@ Update your device through its normal software upgrade flow before deploying a d
 
 The following official widgets are available:
 
-- Bitcoin Mining Data
-- Block Height
-- Braiins Pool
 - Clock
-- Financial Ticker List
-- Fleet Management
-- Formula 1
-- Halving Countdown
-- Image
-- ISS Position
-- Miner Info (Mining, Geek, and Info Overload widgets)
-- Nameday
-- Picture of the Day (NASA Astronomy Picture of the Day)
-- Random Facts
-- SpaceX Launch
-- Ticker - Single
 - Weather
 
 See the [widget documentation](docs/stories/widgets/README.md) for features, configuration, and supported display sizes.
@@ -103,9 +88,9 @@ just wasm::docs
 #### Create and configure a widget
 
 Use the [production widgets](widgets-wasm/) as references: [Clock](widgets-wasm/clock/) for layout and settings,
-[Weather](widgets-wasm/weather/) for fetching and displaying data, and [Braiins Pool](widgets-wasm/braiins-pool/) for
-credentials. Add a Rust `cdylib` crate to the widget workspace and its `Cargo.toml` member list. Use the SDK path
-dependency and build configuration from an existing production widget.
+[Weather](widgets-wasm/weather/) for fetching and displaying data, and the
+[params demo](widgets-wasm-examples/params-demo/) for credentials. Add a Rust `cdylib` crate to the widget workspace and
+its `Cargo.toml` member list. Use the SDK path dependency and build configuration from an existing production widget.
 
 Each widget has a `manifest.json` declaring its unique identity, name, icon, supported viewports, and configuration. The
 [manifest schema](bmc-widget-manifest/manifest.schema.json) provides the field reference and editor validation. Declare
@@ -211,7 +196,7 @@ nix build .#bmc-openwrt-armv7-glibc-debug
 # Build deployable Deck packages
 nix build .#deck-packages.core.pkg
 nix build .#deck-packages.widget-clock.pkg
-nix build .#deck-packages.widget-blockheight.pkg
+nix build .#deck-packages.widget-weather.pkg
 nix build .#deck-packages.bmc-frontend.pkg
 
 # Cargo builds inside a dev shell

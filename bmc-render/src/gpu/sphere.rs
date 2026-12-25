@@ -503,7 +503,6 @@ fn projection_zoom(zoom: f32) -> f32 {
 fn sphere_mesh_data() -> (Vec<f32>, Vec<u16>) {
     let row_width = LONGITUDE_SEGMENTS + 1;
     let mut vertices = Vec::with_capacity((LATITUDE_SEGMENTS + 1) * row_width * VERTEX_COMPONENTS);
-    // Keep this mapping aligned with widgets-wasm/iss-position/tools/_textures.py.
     for row in 0..=LATITUDE_SEGMENTS {
         let v = row as f32 / LATITUDE_SEGMENTS as f32;
         let latitude = std::f32::consts::FRAC_PI_2 - v * std::f32::consts::PI;

@@ -263,8 +263,8 @@ in the host's registry because the surface has to exist everywhere for the chip.
 
 The thread (`poller.rs`) reads the local boser's REST API every 5 s with a 1 s request cap, as the bearer of the local
 API token boser issues to on-device clients: one line at `/var/run/boser-api.token`, written root-only on every boser
-start and independent of the miner password. The miner-info widget asks the user for that password and logs in with it;
-the overlay has nobody to ask, and the token spares it the question, so a user changing the password never touches the
+start and independent of the miner password. A widget would ask the user for that password and log in with it; the
+overlay has nobody to ask, and the token spares it the question, so a user changing the password never touches the
 pickaxe. The token is read on the first poll and kept. A 401 re-reads the file, and when it holds a different token
 (boser restarted and issued a new one) the read is repeated once with it, so a restart costs no failed poll; the same
 token refused again is dropped, and the next poll reads the file afresh. A file that is missing, empty or not a single

@@ -120,25 +120,9 @@ fn every_example_manifest_validates_against_schema_and_parser() {
     }
 }
 
-/// Manifests that fit the Deck's widget sizes but are kept off the BMM screens on purpose.
-const DECK_ONLY: &[&str] = &[
-    // The reading tile's tall layout runs off BMM101's 480x320 screen.
-    "widgets-wasm/home-assistant-tile/manifest.json",
-];
-
 #[test]
 fn shipping_manifests_support_bmm_rectangular_fullscreen_viewports() {
-    let workspace = workspace_root();
     for path in manifest_paths() {
-        let relative = path
-            .strip_prefix(&workspace)
-            .expect("BUG: manifest must be below workspace");
-        if DECK_ONLY
-            .iter()
-            .any(|deck_only| relative == Path::new(deck_only))
-        {
-            continue;
-        }
         let manifest = load_manifest(&path);
         let reaches_small_screens = manifest.supported_viewports.iter().any(|viewport| {
             viewport.viewport_shape == ViewportShape::Rectangular
@@ -156,22 +140,6 @@ fn shipping_manifests_support_bmm_rectangular_fullscreen_viewports() {
                 path.display()
             );
         }
-    }
-}
-
-#[test]
-fn deck_only_manifests_reject_bmm_fullscreen_viewports() {
-    let workspace = workspace_root();
-    for relative in DECK_ONLY {
-        let manifest = load_manifest(&workspace.join(relative));
-        assert!(
-            !manifest.supports_viewport(ViewportShape::Rectangular, 320, 240),
-            "BUG: {relative} supports BMM100 fullscreen viewport; drop it from DECK_ONLY"
-        );
-        assert!(
-            !manifest.supports_viewport(ViewportShape::Rectangular, 480, 320),
-            "BUG: {relative} supports BMM101 fullscreen viewport; drop it from DECK_ONLY"
-        );
     }
 }
 
@@ -196,13 +164,7 @@ fn round_viewport_support_is_limited_to_the_expected_widgets() {
     assert_eq!(
         round_paths,
         [
-            "widgets-wasm/blockheight/manifest.json",
             "widgets-wasm/clock/manifest.json",
-            "widgets-wasm/halving-countdown/manifest.json",
-            "widgets-wasm/miner-info-geek/manifest.json",
-            "widgets-wasm/miner-info-mining/manifest.json",
-            "widgets-wasm/miner-info-overload/manifest.json",
-            "widgets-wasm/mining-clock/manifest.json",
             // Last because a `PathBuf` sort compares components,
             // and `widgets-wasm` is a prefix of `widgets-wasm-examples`.
             // The SDK's demo widget lays out for the round BFM100 so

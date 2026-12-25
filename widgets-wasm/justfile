@@ -1,27 +1,6 @@
 import '../common.justfile'
 
-# Braiins Pool widget: sim-backed dev, profiling, and fixture recording.
-mod braiins-pool 'braiins-pool'
-# Bitcoin Mining Data widget: sim-backed dev and fixture recording.
-mod bitcoin-mining-data 'bitcoin-mining-data'
 # Clock widget: gallery captures and fixture recording.
 mod clock 'clock'
-# Fleet Management widget: sim-backed dev, gallery captures and fixture recording.
-mod fleet-management 'fleet-management'
-# Formula 1 widget: sim-backed dev and fixture recording.
-mod formula-1 'formula-1'
-# Halving Countdown widget: sim-backed dev, gallery captures and fixture recording.
-mod halving-countdown 'halving-countdown'
-# Miner Info: the shared lib's gallery captures, then each widget's sim-backed dev and fixture recording.
-mod miner-info 'lib/miner-info'
-mod miner-info-geek 'miner-info-geek'
-mod miner-info-mining 'miner-info-mining'
-mod miner-info-overload 'miner-info-overload'
-# Photo Frame widget: gallery captures.
-mod photo-frame 'photo-frame'
-# SpaceX Launch widget: sim-backed dev, gallery captures and fixture recording.
-mod spacex-launch 'spacex-launch'
-# Ticker List widget: sim-backed dev, gallery captures and fixture recording.
-mod ticker-list 'ticker-list'
 # Weather widget: sim-backed dev, gallery captures and fixture recording.
 mod weather 'weather'

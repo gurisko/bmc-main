@@ -102,8 +102,7 @@ That is not hypothetical: the pin refusal drifted exactly so when the pin stoppe
 **Firmware predating the feature fails loudly rather than passing.** A Deck with no host-side substitution sends the
 placeholder as written, so the permitted case arrives carrying `{{credential.weather.token}}` instead of the secret and
 the equality check rejects it, while the refusal cases receive a request they should never have got. That is why this
-run needs no build check of its own, unlike `deck image-formats`, whose measurements a stale build would silently
-distort.
+run needs no build check of its own.
 
 **An absent secret store is backed up as an absence.** A device that never saved an account must have none afterwards,
 so the restore removes the file rather than keeping the test's. A swallowed copy failure would make that same restore

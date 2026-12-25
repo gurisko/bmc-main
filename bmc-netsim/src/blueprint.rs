@@ -23,7 +23,6 @@
 //! the exhaustive JSON schema — every device's params — from these types.
 
 use std::collections::BTreeMap;
-use std::path::Path;
 use std::sync::Arc;
 
 use std::fmt;
@@ -34,10 +33,7 @@ use serde::{Deserialize, Deserializer};
 use serde_json::Value as Json;
 
 use crate::cache::Cache;
-use crate::devices::{
-    axeos, bitcoin_mining_data, bos, braiins_pool, braiins_public_api, formula_1,
-    halving_countdown, prices, spacex_launch, ubos, weather,
-};
+use crate::devices::{axeos, bos, ubos, weather};
 use crate::http_status::HttpStatus;
 use crate::value::Value;
 
@@ -46,18 +42,6 @@ use crate::value::Value;
 pub struct Blueprint {
     /// Each entry instantiates one device `count` times.
     pub instances: Vec<Instance>,
-}
-
-impl Blueprint {
-    /// Anchor every path an instance names to `base`,
-    /// the directory the blueprint was read from.
-    pub fn resolve_paths(&mut self, base: &Path) {
-        for instance in &mut self.instances {
-            if let Instance::Formula1 { params, .. } = instance {
-                params.resolve_paths(base);
-            }
-        }
-    }
 }
 
 /// One device instance, discriminated by `device`
@@ -108,95 +92,6 @@ pub enum Instance {
         #[serde(default)]
         port: Option<u16>,
     },
-    /// A Braiins Pool account — a cloud API on its port, never announced.
-    #[serde(rename = "braiins-pool")]
-    BraiinsPool {
-        /// Human label describing this entry's scenario, shown in the readout.
-        #[serde(default)]
-        label: Option<String>,
-        #[serde(default)]
-        params: braiins_pool::Params,
-        #[serde(default = "one")]
-        count: usize,
-        /// Pinned TCP port for this entry (a `count` fans out from it);
-        /// omitted = auto-assigned from the base port upward.
-        #[serde(default)]
-        port: Option<u16>,
-    },
-    /// A Nexus Bitcoin mining deployment — a cloud API on its port, never announced.
-    #[serde(rename = "bitcoin-mining-data")]
-    BitcoinMiningData {
-        /// Human label describing this entry's scenario, shown in the readout.
-        #[serde(default)]
-        label: Option<String>,
-        #[serde(default)]
-        params: bitcoin_mining_data::Params,
-        #[serde(default = "one")]
-        count: usize,
-        /// Pinned TCP port for this entry (a `count` fans out from it);
-        /// omitted = auto-assigned from the base port upward.
-        #[serde(default)]
-        port: Option<u16>,
-    },
-    /// The Braiins public API — a cloud API on its port, never announced.
-    #[serde(rename = "braiins-public-api")]
-    BraiinsPublicApi {
-        /// Human label describing this entry's scenario, shown in the readout.
-        #[serde(default)]
-        label: Option<String>,
-        #[serde(default)]
-        params: braiins_public_api::Params,
-        #[serde(default = "one")]
-        count: usize,
-        /// Pinned TCP port for this entry (a `count` fans out from it);
-        /// omitted = auto-assigned from the base port upward.
-        #[serde(default)]
-        port: Option<u16>,
-    },
-    /// A Nexus Formula 1 deployment — a cloud API on its port, never announced.
-    #[serde(rename = "formula-1")]
-    Formula1 {
-        /// Human label describing this entry's scenario, shown in the readout.
-        #[serde(default)]
-        label: Option<String>,
-        #[serde(default)]
-        params: formula_1::Params,
-        #[serde(default = "one")]
-        count: usize,
-        /// Pinned TCP port for this entry (a `count` fans out from it);
-        /// omitted = auto-assigned from the base port upward.
-        #[serde(default)]
-        port: Option<u16>,
-    },
-    /// A Nexus halving prediction deployment — a cloud API on its port, never announced.
-    #[serde(rename = "halving-countdown")]
-    HalvingCountdown {
-        /// Human label describing this entry's scenario, shown in the readout.
-        #[serde(default)]
-        label: Option<String>,
-        #[serde(default)]
-        params: halving_countdown::Params,
-        #[serde(default = "one")]
-        count: usize,
-        /// Pinned TCP port for this entry (a `count` fans out from it);
-        /// omitted = auto-assigned from the base port upward.
-        #[serde(default)]
-        port: Option<u16>,
-    },
-    /// A Nexus prices deployment — a cloud API on its port, never announced.
-    Prices {
-        /// Human label describing this entry's scenario, shown in the readout.
-        #[serde(default)]
-        label: Option<String>,
-        #[serde(default)]
-        params: prices::Params,
-        #[serde(default = "one")]
-        count: usize,
-        /// Pinned TCP port for this entry (a `count` fans out from it);
-        /// omitted = auto-assigned from the base port upward.
-        #[serde(default)]
-        port: Option<u16>,
-    },
     /// A Nexus weather deployment — a cloud API on its port, never announced.
     Weather {
         /// Human label describing this entry's scenario, shown in the readout.
@@ -211,21 +106,6 @@ pub enum Instance {
         #[serde(default)]
         port: Option<u16>,
     },
-    /// A Nexus SpaceX next-launch deployment — a cloud API on its port, never announced.
-    #[serde(rename = "spacex-launch")]
-    SpacexLaunch {
-        /// Human label describing this entry's scenario, shown in the readout.
-        #[serde(default)]
-        label: Option<String>,
-        #[serde(default)]
-        params: spacex_launch::Params,
-        #[serde(default = "one")]
-        count: usize,
-        /// Pinned TCP port for this entry (a `count` fans out from it);
-        /// omitted = auto-assigned from the base port upward.
-        #[serde(default)]
-        port: Option<u16>,
-    },
 }
 
 fn one() -> usize {
@@ -233,19 +113,7 @@ fn one() -> usize {
 }
 
 /// The device keys a blueprint may name, as written in the `device` field.
-const DEVICE_KEYS: &[&str] = &[
-    "bos",
-    "bos-libre",
-    "axeos",
-    "braiins-pool",
-    "bitcoin-mining-data",
-    "braiins-public-api",
-    "formula-1",
-    "halving-countdown",
-    "prices",
-    "weather",
-    "spacex-launch",
-];
+const DEVICE_KEYS: &[&str] = &["bos", "bos-libre", "axeos", "weather"];
 const INSTANCE_FIELDS: &[&str] = &["device", "label", "params", "count", "port"];
 
 /// One device's typed params, before they are folded into an [`Instance`].
@@ -253,14 +121,7 @@ enum DeviceParams {
     Bos(bos::Params),
     Ubos(ubos::Params),
     Axeos(axeos::Params),
-    BraiinsPool(braiins_pool::Params),
-    BitcoinMiningData(bitcoin_mining_data::Params),
-    BraiinsPublicApi(braiins_public_api::Params),
-    Formula1(formula_1::Params),
-    HalvingCountdown(halving_countdown::Params),
-    Prices(prices::Params),
     Weather(weather::Params),
-    SpacexLaunch(spacex_launch::Params),
 }
 
 impl DeviceParams {
@@ -271,14 +132,7 @@ impl DeviceParams {
             "bos" => DeviceParams::Bos(map.next_value()?),
             "bos-libre" => DeviceParams::Ubos(map.next_value()?),
             "axeos" => DeviceParams::Axeos(map.next_value()?),
-            "braiins-pool" => DeviceParams::BraiinsPool(map.next_value()?),
-            "bitcoin-mining-data" => DeviceParams::BitcoinMiningData(map.next_value()?),
-            "braiins-public-api" => DeviceParams::BraiinsPublicApi(map.next_value()?),
-            "formula-1" => DeviceParams::Formula1(map.next_value()?),
-            "halving-countdown" => DeviceParams::HalvingCountdown(map.next_value()?),
-            "prices" => DeviceParams::Prices(map.next_value()?),
             "weather" => DeviceParams::Weather(map.next_value()?),
-            "spacex-launch" => DeviceParams::SpacexLaunch(map.next_value()?),
             other => return Err(de::Error::unknown_variant(other, DEVICE_KEYS)),
         })
     }
@@ -291,24 +145,7 @@ impl DeviceParams {
             "bos" => DeviceParams::Bos(serde_json::from_value(json).map_err(E::custom)?),
             "bos-libre" => DeviceParams::Ubos(serde_json::from_value(json).map_err(E::custom)?),
             "axeos" => DeviceParams::Axeos(serde_json::from_value(json).map_err(E::custom)?),
-            "braiins-pool" => {
-                DeviceParams::BraiinsPool(serde_json::from_value(json).map_err(E::custom)?)
-            }
-            "bitcoin-mining-data" => {
-                DeviceParams::BitcoinMiningData(serde_json::from_value(json).map_err(E::custom)?)
-            }
-            "braiins-public-api" => {
-                DeviceParams::BraiinsPublicApi(serde_json::from_value(json).map_err(E::custom)?)
-            }
-            "formula-1" => DeviceParams::Formula1(serde_json::from_value(json).map_err(E::custom)?),
-            "halving-countdown" => {
-                DeviceParams::HalvingCountdown(serde_json::from_value(json).map_err(E::custom)?)
-            }
-            "prices" => DeviceParams::Prices(serde_json::from_value(json).map_err(E::custom)?),
             "weather" => DeviceParams::Weather(serde_json::from_value(json).map_err(E::custom)?),
-            "spacex-launch" => {
-                DeviceParams::SpacexLaunch(serde_json::from_value(json).map_err(E::custom)?)
-            }
             other => return Err(de::Error::unknown_variant(other, DEVICE_KEYS)),
         })
     }
@@ -318,20 +155,7 @@ impl DeviceParams {
             "bos" => DeviceParams::Bos(bos::Params::default()),
             "bos-libre" => DeviceParams::Ubos(ubos::Params::default()),
             "axeos" => DeviceParams::Axeos(axeos::Params::default()),
-            "braiins-pool" => DeviceParams::BraiinsPool(braiins_pool::Params::default()),
-            "bitcoin-mining-data" => {
-                DeviceParams::BitcoinMiningData(bitcoin_mining_data::Params::default())
-            }
-            "braiins-public-api" => {
-                DeviceParams::BraiinsPublicApi(braiins_public_api::Params::default())
-            }
-            "formula-1" => DeviceParams::Formula1(formula_1::Params::default()),
-            "halving-countdown" => {
-                DeviceParams::HalvingCountdown(halving_countdown::Params::default())
-            }
-            "prices" => DeviceParams::Prices(prices::Params::default()),
             "weather" => DeviceParams::Weather(weather::Params::default()),
-            "spacex-launch" => DeviceParams::SpacexLaunch(spacex_launch::Params::default()),
             other => return Err(de::Error::unknown_variant(other, DEVICE_KEYS)),
         })
     }
@@ -356,49 +180,7 @@ impl DeviceParams {
                 count,
                 port,
             },
-            DeviceParams::BraiinsPool(params) => Instance::BraiinsPool {
-                label,
-                params,
-                count,
-                port,
-            },
-            DeviceParams::BitcoinMiningData(params) => Instance::BitcoinMiningData {
-                label,
-                params,
-                count,
-                port,
-            },
-            DeviceParams::BraiinsPublicApi(params) => Instance::BraiinsPublicApi {
-                label,
-                params,
-                count,
-                port,
-            },
-            DeviceParams::Formula1(params) => Instance::Formula1 {
-                label,
-                params,
-                count,
-                port,
-            },
-            DeviceParams::HalvingCountdown(params) => Instance::HalvingCountdown {
-                label,
-                params,
-                count,
-                port,
-            },
-            DeviceParams::Prices(params) => Instance::Prices {
-                label,
-                params,
-                count,
-                port,
-            },
             DeviceParams::Weather(params) => Instance::Weather {
-                label,
-                params,
-                count,
-                port,
-            },
-            DeviceParams::SpacexLaunch(params) => Instance::SpacexLaunch {
                 label,
                 params,
                 count,
@@ -496,14 +278,7 @@ impl Instance {
             Instance::Bos { .. } => "bos",
             Instance::Ubos { .. } => "bos-libre",
             Instance::Axeos { .. } => "axeos",
-            Instance::BraiinsPool { .. } => "braiins-pool",
-            Instance::BitcoinMiningData { .. } => "bitcoin-mining-data",
-            Instance::BraiinsPublicApi { .. } => "braiins-public-api",
-            Instance::Formula1 { .. } => "formula-1",
-            Instance::HalvingCountdown { .. } => "halving-countdown",
-            Instance::Prices { .. } => "prices",
             Instance::Weather { .. } => "weather",
-            Instance::SpacexLaunch { .. } => "spacex-launch",
         }
     }
 
@@ -514,14 +289,7 @@ impl Instance {
             Instance::Bos { count, .. }
             | Instance::Ubos { count, .. }
             | Instance::Axeos { count, .. }
-            | Instance::BraiinsPool { count, .. }
-            | Instance::BitcoinMiningData { count, .. }
-            | Instance::BraiinsPublicApi { count, .. }
-            | Instance::Formula1 { count, .. }
-            | Instance::HalvingCountdown { count, .. }
-            | Instance::Prices { count, .. }
-            | Instance::Weather { count, .. }
-            | Instance::SpacexLaunch { count, .. } => *count,
+            | Instance::Weather { count, .. } => *count,
         }
     }
 
@@ -532,14 +300,7 @@ impl Instance {
             Instance::Bos { label, .. }
             | Instance::Ubos { label, .. }
             | Instance::Axeos { label, .. }
-            | Instance::BraiinsPool { label, .. }
-            | Instance::BitcoinMiningData { label, .. }
-            | Instance::BraiinsPublicApi { label, .. }
-            | Instance::Formula1 { label, .. }
-            | Instance::HalvingCountdown { label, .. }
-            | Instance::Prices { label, .. }
-            | Instance::Weather { label, .. }
-            | Instance::SpacexLaunch { label, .. } => label.as_deref(),
+            | Instance::Weather { label, .. } => label.as_deref(),
         }
     }
 
@@ -550,14 +311,7 @@ impl Instance {
             Instance::Bos { port, .. }
             | Instance::Ubos { port, .. }
             | Instance::Axeos { port, .. }
-            | Instance::BraiinsPool { port, .. }
-            | Instance::BitcoinMiningData { port, .. }
-            | Instance::BraiinsPublicApi { port, .. }
-            | Instance::Formula1 { port, .. }
-            | Instance::HalvingCountdown { port, .. }
-            | Instance::Prices { port, .. }
-            | Instance::Weather { port, .. }
-            | Instance::SpacexLaunch { port, .. } => *port,
+            | Instance::Weather { port, .. } => *port,
         }
     }
 
@@ -568,14 +322,7 @@ impl Instance {
             Instance::Bos { params, .. } => params.resource(name, port),
             Instance::Ubos { params, .. } => params.resource(name, port),
             Instance::Axeos { params, .. } => params.resource(name, port),
-            Instance::BraiinsPool { params, .. } => params.resource(name, port),
-            Instance::BitcoinMiningData { params, .. } => params.resource(name, port),
-            Instance::BraiinsPublicApi { params, .. } => params.resource(name, port),
-            Instance::Formula1 { params, .. } => params.resource(name, port),
-            Instance::HalvingCountdown { params, .. } => params.resource(name, port),
-            Instance::Prices { params, .. } => params.resource(name, port),
             Instance::Weather { params, .. } => params.resource(name, port),
-            Instance::SpacexLaunch { params, .. } => params.resource(name, port),
         }
     }
 }
