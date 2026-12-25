@@ -38,7 +38,7 @@
       </description>
       <entry name="wifi" value="1" summary="a WiFi station interface"/>
       <entry name="ethernet" value="2" summary="a wired Ethernet interface"/>
-      <entry name="mining" value="4" summary="the board mines; a BOS API answers on the local host"/>
+      <entry name="mining" value="4" summary="retired, never set"/>
       <entry name="boser_managed" value="8" summary="retired, never set"/>
       <entry name="cable_parks_setup_ap" value="16" since="4"
              summary="a plugged-in cable takes the setup access point down"/>

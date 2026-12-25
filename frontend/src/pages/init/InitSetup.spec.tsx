@@ -20,7 +20,7 @@
 
 import { afterEach, describe, test, expect, rstest } from '@rstest/core';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react/pure';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { IntlProvider } from 'react-intl';
 import { HelmetProvider } from '@dr.pogodin/react-helmet';
 import { Code, ConnectError } from '@connectrpc/connect';
@@ -29,6 +29,7 @@ import InitSetup from './InitSetup';
 import * as pb from '@/proto';
 import { mocks } from '@/proto/transport';
 import { store } from '@/store';
+import { URLS } from '@/constants';
 import type { ServiceMocks } from '@/lib/proto';
 import { timezones } from '@/mocks';
 import { deckSystemWire } from '@/pages/workspace/Display/capabilities.fixture';
@@ -100,6 +101,28 @@ describe('InitSetup', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Save and Continue' }));
 
         await waitFor(() => expect(load).toHaveBeenCalledTimes(1));
+    });
+
+    test('a display device leaving the setup lands on the login page', async () => {
+        installMocks(rstest.fn(() => ({})));
+        rstest.spyOn(store, 'loadFormats').mockResolvedValue();
+        render(
+            <HelmetProvider>
+                <IntlProvider locale="en">
+                    <MemoryRouter initialEntries={[URLS.pages.initSetup]}>
+                        <Routes>
+                            <Route path={URLS.pages.initSetup} element={<InitSetup />} />
+                            <Route path={URLS.auth.login} element={<p>Login page</p>} />
+                        </Routes>
+                    </MemoryRouter>
+                </IntlProvider>
+            </HelmetProvider>,
+        );
+
+        await screen.findByText('Time, Date and Regional Settings');
+        fireEvent.click(screen.getByRole('button', { name: 'Save and Continue' }));
+
+        expect(await screen.findByText('Login page')).toBeTruthy();
     });
 
     test('a setup can have dates follow the language', async () => {

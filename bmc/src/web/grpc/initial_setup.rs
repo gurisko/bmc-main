@@ -614,7 +614,26 @@ mod tests {
         );
     }
 
-    /// A Deck at the settings step whose setup flag is the one the test passes in.
+    #[tokio::test]
+    async fn a_deck_cannot_skip_the_wifi_step() {
+        let deck = Deck::at_the_wifi_step().await;
+
+        wire_request!(request, Empty::default());
+        let error = deck
+            .service
+            .skip_wifi(no_session(), request)
+            .await
+            .expect_err("a Deck has no cable to continue setting up over");
+
+        assert_eq!(error.code, ErrorCode::FailedPrecondition);
+        assert_eq!(
+            error.message.as_deref(),
+            Some("Wi-Fi setup is required on this device."),
+            "refused for having no cable, not for being at the wrong step"
+        );
+    }
+
+    /// A Deck at a setup step, with the setup flag the test passes in.
     struct Deck {
         service: InitialSetupService<StubManager, StubFirmwareIndex>,
         _dir: tempfile::TempDir,
@@ -623,6 +642,22 @@ mod tests {
 
     impl Deck {
         async fn at_the_settings_step(in_progress: Arc<AtomicBool>) -> Self {
+            Self::with_network(
+                MockNetworkManager::with_provisioning(false, true),
+                in_progress,
+            )
+            .await
+        }
+
+        async fn at_the_wifi_step() -> Self {
+            Self::with_network(
+                MockNetworkManager::with_provisioning(true, true),
+                Arc::new(AtomicBool::new(false)),
+            )
+            .await
+        }
+
+        async fn with_network(network: MockNetworkManager, in_progress: Arc<AtomicBool>) -> Self {
             let dir = tempfile::tempdir().expect("BUG: test tempdir creation must succeed");
             let platform = BosPlatform::Bmc1;
             let (config, _accounts) = ConfigHandle::init(
@@ -630,10 +665,7 @@ mod tests {
                 crate::config::ConfigDefaults::for_tests(platform.product()),
             )
             .await;
-            let manager = Arc::new(
-                StubManager::with_network(MockNetworkManager::with_provisioning(false, true))
-                    .on(platform),
-            );
+            let manager = Arc::new(StubManager::with_network(network).on(platform));
             let (timezone, timezone_receiver) = watch::channel(Timezone::default());
             let upgrades = SystemUpgradeService::new(
                 StubFirmwareIndex,
