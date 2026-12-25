@@ -586,9 +586,6 @@ fn braiins_pool() -> CredentialType {
     }
 }
 
-/// Where Boser publishes its local API token on a Braiins OS miner.
-pub const LOCAL_BOS_TOKEN_PATH: &str = "/var/run/boser-api.token";
-
 /// The configured field of a local file token: where to read it from.
 pub const FILE_TOKEN_PATH_FIELD: &str = "path";
 
@@ -599,24 +596,17 @@ fn local_file_token() -> CredentialType {
     CredentialType {
         id: BuiltinType::LocalFileToken.id().to_owned(),
         name: "Local file token".to_owned(),
-        description: format!(
-            "A token that a service on this device writes to a file.\n\n\
-             Made for miners running Braiins OS. BMC reads the local BOS API token from \
-             `{LOCAL_BOS_TOKEN_PATH}` and widgets use it to talk to the local miner. \
-             A miner password change does not affect them.\n\n\
+        description: "A token that a service on this device writes to a file.\n\n\
              Enter the file path only. The token is read on the device. It is never stored in \
              the account and never shown."
-        ),
+            .to_owned(),
         fields: field_map([(
             FILE_TOKEN_PATH_FIELD,
             string_field(
                 "Token file path",
-                &format!(
-                    "Absolute path to a file with the token on one line, for example \
-                     {LOCAL_BOS_TOKEN_PATH}. The file may appear later; the widget authenticates \
-                     once it exists. Keep it outside /etc and /var/log, which support archives \
-                     collect."
-                ),
+                "Absolute path to a file with the token on one line. The file may appear later; \
+                 the widget authenticates once it exists. Keep it outside /etc and /var/log, \
+                 which support archives collect.",
                 None,
             ),
         )]),
@@ -1012,15 +1002,6 @@ mod tests {
             &path.kind,
             ScalarKind::String(StringParam { format: None, .. })
         ));
-    }
-
-    #[test]
-    fn the_type_description_names_the_shared_token_path() {
-        let t = find("local-file-token");
-        assert!(t.description.contains(LOCAL_BOS_TOKEN_PATH));
-        let (_, path) = t.fields.first().expect("BUG: local-file-token has a field");
-        let description = path.description.as_deref().unwrap_or_default();
-        assert!(description.contains(LOCAL_BOS_TOKEN_PATH));
     }
 
     #[test]

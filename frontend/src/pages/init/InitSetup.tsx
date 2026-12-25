@@ -24,17 +24,15 @@ import { useIntl, type IntlShape } from 'react-intl';
 import { useNavigate, type NavigateFunction } from 'react-router';
 
 // App, lib
+import { URLS } from '@/constants';
 import * as pb from '@/proto';
-import { dnsJoin, dnsSplit } from '@/lib/format';
 import { setState } from '@/lib/react';
-import type { Capabilities } from '@/lib/system';
-import { assertUnreachable } from '@/lib/ts';
-import { store, useStore } from '@/store';
+import { store } from '@/store';
 
 // Components
 import { InlineNotificationsGroup } from '@/components';
-import { MiningSetup, Setup } from './components/Setup';
-import { awaitSetupOutcome, type FormState, isMiningSetup, postSetupDestination, toFormErrors } from './fn';
+import { Setup } from './components/Setup';
+import { type FormState, toFormErrors } from './fn';
 
 // Styles
 import '@/styles/carbon/carbon.global.scss';
@@ -43,7 +41,6 @@ import css from './Init.scss';
 interface Props {
     intl: IntlShape;
     navigate: NavigateFunction;
-    capabilities: Capabilities;
 }
 
 interface State {
@@ -61,7 +58,7 @@ const getInitialState = (): State => ({
 
     loadError: null,
     data: {
-        values: { protocol: 'dhcp' },
+        values: {},
         errors: null,
     },
     timezones: [],
@@ -82,7 +79,7 @@ class View extends Component<Props, State> {
         let timezones: Array<pb.Timezone> = [];
         let loadError: null | string[] = null;
         const res: FormState = {
-            values: { protocol: 'dhcp' },
+            values: {},
             errors: null,
         };
 
@@ -95,8 +92,6 @@ class View extends Component<Props, State> {
             const selectedTimezone =
                 timezones.find(x => x.id === browserTimezone) ?? timezones.find(x => x.id === v.timezoneId);
 
-            const staticNet = v.network?.protocol?.case === 'static' ? v.network.protocol.value : undefined;
-
             res.values = {
                 timezone: selectedTimezone,
                 timeFormat: v.timeFormat || undefined,
@@ -104,21 +99,6 @@ class View extends Component<Props, State> {
                 numberFormat: v.numberFormat || undefined,
                 temperatureUnits: v.temperatureUnit || undefined,
                 unitSystem: v.unitSystem || undefined,
-
-                // Mining variant prefill; the backend supplies the current
-                // network config, hostname, and the solo pool default for
-                // miners (all null on display devices).
-                // NOTE: an unset oneof (`case: undefined`) is the one value the
-                // form cannot show; it is read as DHCP here, and only here.
-                protocol: v.network?.protocol?.case ?? 'dhcp',
-                staticAddress: staticNet?.address || undefined,
-                staticNetmask: staticNet?.netmask || undefined,
-                staticGateway: staticNet?.gateway || undefined,
-                staticDns: staticNet ? dnsJoin(staticNet.dnsServers) || undefined : undefined,
-                hostname: v.hostname || undefined,
-                poolUrl: v.pool?.url || undefined,
-                poolUser: v.pool?.user || undefined,
-                poolPassword: v.pool?.password || undefined,
             };
         } catch ($) {
             if (pb.abort.is($)) return;
@@ -146,47 +126,11 @@ class View extends Component<Props, State> {
         return pb.renderFieldErrorsAsList(errors?.fields?.[key]);
     };
 
-    // A miner requires the pool + network form; every other device uses the
-    // localization form.
-    get #isMiningSetup(): boolean {
-        return isMiningSetup(this.props.capabilities);
-    }
-
     #leaveSetup = (): void => {
-        const { protocol, staticAddress } = this.state.data.values;
-        const destination = postSetupDestination(this.props.capabilities, { protocol, staticAddress }, window.location);
-        if ('url' in destination) {
-            window.location.replace(destination.url);
-            return;
-        }
-
         // The page stays loaded, so it reads the preferences the form saved.
         // A device that now wants a password refuses this, and its login reads them instead.
         void store.loadFormats();
-        this.props.navigate(destination.route, { replace: true });
-    };
-
-    #buildNetworkConfig = (): pb.NetworkConfig => {
-        const { protocol, staticAddress, staticNetmask, staticGateway, staticDns } = this.state.data.values;
-        switch (protocol) {
-            case 'static':
-                return pb.create(pb.NetworkConfigSchema, {
-                    protocol: {
-                        case: 'static',
-                        value: pb.create(pb.NetworkConfigStaticSchema, {
-                            address: staticAddress ?? '',
-                            netmask: staticNetmask ?? '',
-                            gateway: staticGateway ?? '',
-                            dnsServers: dnsSplit(staticDns ?? ''),
-                        }),
-                    },
-                });
-            case 'dhcp':
-            case undefined:
-                return pb.create(pb.NetworkConfigSchema, { protocol: { case: 'dhcp', value: {} } });
-            default:
-                return assertUnreachable(protocol, 'init-setup: network protocol');
-        }
+        this.props.navigate(URLS.auth.login, { replace: true });
     };
 
     private abortSubmit = pb.abort.get();
@@ -203,12 +147,6 @@ class View extends Component<Props, State> {
             timeFormat,
             temperatureUnits,
             unitSystem,
-
-            // Mining
-            poolUrl,
-            poolUser,
-            poolPassword,
-            hostname,
         } = this.state.data.values;
         const {
             intl: { formatMessage },
@@ -228,32 +166,15 @@ class View extends Component<Props, State> {
             return;
         }
 
-        const request = this.#isMiningSetup
-            ? pb.create(pb.SettingsRequestSchema, {
-                  dateFormat,
-                  numberFormat,
-                  password: password1,
-                  timezoneId: timezone?.id,
-                  timeFormat,
-                  temperatureUnit: temperatureUnits,
-                  unitSystem,
-                  hostname: hostname || undefined,
-                  network: this.#buildNetworkConfig(),
-                  pool: pb.create(pb.PoolConfigSchema, {
-                      url: poolUrl ?? '',
-                      user: poolUser ?? '',
-                      password: poolPassword,
-                  }),
-              })
-            : pb.create(pb.SettingsRequestSchema, {
-                  dateFormat,
-                  numberFormat,
-                  password: password1,
-                  timezoneId: timezone?.id,
-                  timeFormat,
-                  temperatureUnit: temperatureUnits,
-                  unitSystem,
-              });
+        const request = pb.create(pb.SettingsRequestSchema, {
+            dateFormat,
+            numberFormat,
+            password: password1,
+            timezoneId: timezone?.id,
+            timeFormat,
+            temperatureUnit: temperatureUnits,
+            unitSystem,
+        });
 
         const { signal } = this.abortSubmit.replace();
         this.setState({ isSaving: true });
@@ -262,24 +183,6 @@ class View extends Component<Props, State> {
             this.#leaveSetup();
         } catch ($) {
             if (pb.abort.is($)) return;
-            // NOTE: applying the network settings restarts networking on the
-            // device, which can drop this very connection after the request
-            // was accepted; only a device still answering as setup-pending
-            // proves the request was lost. One that moved to another address
-            // never answers here, so silence is taken as success.
-            if (this.#isMiningSetup && pb.isConnectionLost($)) {
-                try {
-                    const outcome = await awaitSetupOutcome(() => pb.rpc.init.getSettingsData({}, { signal }), {
-                        signal,
-                    });
-                    if (outcome !== 'pending') {
-                        this.#leaveSetup();
-                        return;
-                    }
-                } catch (probeError) {
-                    if (pb.abort.is(probeError)) return;
-                }
-            }
             const errors = toFormErrors(
                 $,
                 formatMessage({
@@ -314,116 +217,7 @@ class View extends Component<Props, State> {
                         items={loadError?.map(text => ({ children: text, action: retry })) ?? errors?.global}
                         stretch
                     />
-                    {loadError !== null ? null : this.#isMiningSetup ? (
-                        <MiningSetup
-                            timeFormat={{
-                                disabled,
-                                value: values.timeFormat || null,
-                                error: this.#getFieldError('timeFormat'),
-                                onChange: this.#handleChange('timeFormat'),
-                            }}
-                            timezone={{
-                                value: values.timezone || null,
-                                disabled,
-                                items: timezones,
-                                error: this.#getFieldError('timezone'),
-                                onChange: this.#handleChange('timezone'),
-                            }}
-                            dateFormat={{
-                                disabled,
-                                value: values.dateFormat || null,
-                                error: this.#getFieldError('dateFormat'),
-                                onChange: this.#handleChange('dateFormat'),
-                            }}
-                            numberFormat={{
-                                disabled,
-                                value: values.numberFormat || null,
-                                error: this.#getFieldError('numberFormat'),
-                                onChange: this.#handleChange('numberFormat'),
-                            }}
-                            temperatureUnits={{
-                                disabled,
-                                value: values.temperatureUnits || null,
-                                error: this.#getFieldError('temperatureUnits'),
-                                onChange: this.#handleChange('temperatureUnits'),
-                            }}
-                            unitSystem={{
-                                disabled,
-                                value: values.unitSystem || null,
-                                error: this.#getFieldError('unitSystem'),
-                                onChange: this.#handleChange('unitSystem'),
-                            }}
-                            poolUrl={{
-                                disabled,
-                                value: values.poolUrl || null,
-                                error: this.#getFieldError('poolUrl'),
-                                onChange: this.#handleChange('poolUrl'),
-                            }}
-                            poolUser={{
-                                disabled,
-                                value: values.poolUser || null,
-                                error: this.#getFieldError('poolUser'),
-                                onChange: this.#handleChange('poolUser'),
-                            }}
-                            poolPassword={{
-                                disabled,
-                                value: values.poolPassword || null,
-                                error: this.#getFieldError('poolPassword'),
-                                onChange: this.#handleChange('poolPassword'),
-                            }}
-                            hostname={{
-                                disabled,
-                                value: values.hostname || null,
-                                error: this.#getFieldError('hostname'),
-                                onChange: this.#handleChange('hostname'),
-                            }}
-                            protocol={{
-                                disabled,
-                                value: values.protocol || 'dhcp',
-                                error: this.#getFieldError('protocol'),
-                                onChange: this.#handleChange('protocol'),
-                            }}
-                            staticAddress={{
-                                disabled,
-                                value: values.staticAddress || null,
-                                error: this.#getFieldError('staticAddress'),
-                                onChange: this.#handleChange('staticAddress'),
-                            }}
-                            staticNetmask={{
-                                disabled,
-                                value: values.staticNetmask || null,
-                                error: this.#getFieldError('staticNetmask'),
-                                onChange: this.#handleChange('staticNetmask'),
-                            }}
-                            staticGateway={{
-                                disabled,
-                                value: values.staticGateway || null,
-                                error: this.#getFieldError('staticGateway'),
-                                onChange: this.#handleChange('staticGateway'),
-                            }}
-                            staticDns={{
-                                disabled,
-                                value: values.staticDns || null,
-                                error: this.#getFieldError('staticDns'),
-                                onChange: this.#handleChange('staticDns'),
-                            }}
-                            password1={{
-                                disabled,
-                                value: values.password1 || null,
-                                error: this.#getFieldError('password1'),
-                                onChange: this.#handleChange('password1'),
-                            }}
-                            password2={{
-                                disabled,
-                                value: values.password2 || null,
-                                error: this.#getFieldError('password2'),
-                                onChange: this.#handleChange('password2'),
-                            }}
-                            onSubmit={this.#submit}
-                            submitDisabled={pb.hasFormErrors(errors)}
-                            submitting={isSaving}
-                        />
-                    ) : (
+                    {loadError !== null ? null : (
                         <Setup
                             timeFormat={{
                                 disabled,
@@ -490,6 +284,5 @@ class View extends Component<Props, State> {
 export default function InitSetup() {
     const intl = useIntl();
     const navigate = useNavigate();
-    const capabilities = useStore(x => x.state.hardwareCapabilities);
-    return <View intl={intl} navigate={navigate} capabilities={capabilities} />;
+    return <View intl={intl} navigate={navigate} />;
 }

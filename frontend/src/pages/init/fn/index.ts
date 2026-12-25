@@ -19,5 +19,4 @@
 // under any terms, and such a grant shall be considered distinct from
 // the grant above.
 
-export * from './fn';
 export * from './errors';

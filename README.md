@@ -4,8 +4,8 @@
 
 This repository provides the display application, widgets, and web UI for the
 [Braiins Deck](https://braiinsforge.com/hardware/braiins-deck) starting with firmware 26.09 and the Braiins Mini Miner
-101 (BMM101) starting with firmware 26.10. The Deck is a standalone display; on BMM101, the application shows miner
-status and widgets alongside Braiins OS. See the [changelog](CHANGELOG.md) for package release notes.
+101 (BMM101) starting with firmware 26.10. The Deck is a standalone display; on BMM101, the application shows widgets
+alongside Braiins OS. See the [changelog](CHANGELOG.md) for package release notes.
 
 Update your device through its normal software upgrade flow before deploying a development build.
 

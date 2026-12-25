@@ -33,7 +33,7 @@ use serde::{Deserialize, Deserializer};
 use serde_json::Value as Json;
 
 use crate::cache::Cache;
-use crate::devices::{axeos, bos, ubos, weather};
+use crate::devices::weather;
 use crate::http_status::HttpStatus;
 use crate::value::Value;
 
@@ -51,47 +51,6 @@ pub struct Blueprint {
 #[derive(Debug, Clone, JsonSchema)]
 #[serde(tag = "device", rename_all = "snake_case")]
 pub enum Instance {
-    Bos {
-        /// Human label describing this entry's scenario, shown in the readout.
-        #[serde(default)]
-        label: Option<String>,
-        #[serde(default)]
-        params: bos::Params,
-        #[serde(default = "one")]
-        count: usize,
-        /// Pinned TCP port for this entry (a `count` fans out from it);
-        /// omitted = auto-assigned from the base port upward.
-        #[serde(default)]
-        port: Option<u16>,
-    },
-    // Keyed by the old Braiins OS Libre name so existing blueprints still parse.
-    #[serde(rename = "bos-libre")]
-    Ubos {
-        /// Human label describing this entry's scenario, shown in the readout.
-        #[serde(default)]
-        label: Option<String>,
-        #[serde(default)]
-        params: ubos::Params,
-        #[serde(default = "one")]
-        count: usize,
-        /// Pinned TCP port for this entry (a `count` fans out from it);
-        /// omitted = auto-assigned from the base port upward.
-        #[serde(default)]
-        port: Option<u16>,
-    },
-    Axeos {
-        /// Human label describing this entry's scenario, shown in the readout.
-        #[serde(default)]
-        label: Option<String>,
-        #[serde(default)]
-        params: axeos::Params,
-        #[serde(default = "one")]
-        count: usize,
-        /// Pinned TCP port for this entry (a `count` fans out from it);
-        /// omitted = auto-assigned from the base port upward.
-        #[serde(default)]
-        port: Option<u16>,
-    },
     /// A Nexus weather deployment — a cloud API on its port, never announced.
     Weather {
         /// Human label describing this entry's scenario, shown in the readout.
@@ -113,14 +72,11 @@ fn one() -> usize {
 }
 
 /// The device keys a blueprint may name, as written in the `device` field.
-const DEVICE_KEYS: &[&str] = &["bos", "bos-libre", "axeos", "weather"];
+const DEVICE_KEYS: &[&str] = &["weather"];
 const INSTANCE_FIELDS: &[&str] = &["device", "label", "params", "count", "port"];
 
 /// One device's typed params, before they are folded into an [`Instance`].
 enum DeviceParams {
-    Bos(bos::Params),
-    Ubos(ubos::Params),
-    Axeos(axeos::Params),
     Weather(weather::Params),
 }
 
@@ -129,9 +85,6 @@ impl DeviceParams {
     /// its source span for anything the params reject.
     fn read<'de, A: MapAccess<'de>>(device: &str, map: &mut A) -> Result<Self, A::Error> {
         Ok(match device {
-            "bos" => DeviceParams::Bos(map.next_value()?),
-            "bos-libre" => DeviceParams::Ubos(map.next_value()?),
-            "axeos" => DeviceParams::Axeos(map.next_value()?),
             "weather" => DeviceParams::Weather(map.next_value()?),
             other => return Err(de::Error::unknown_variant(other, DEVICE_KEYS)),
         })
@@ -142,9 +95,6 @@ impl DeviceParams {
     /// keeps such blueprints working — put `device` first to keep the caret.
     fn reparse<E: de::Error>(device: &str, json: Json) -> Result<Self, E> {
         Ok(match device {
-            "bos" => DeviceParams::Bos(serde_json::from_value(json).map_err(E::custom)?),
-            "bos-libre" => DeviceParams::Ubos(serde_json::from_value(json).map_err(E::custom)?),
-            "axeos" => DeviceParams::Axeos(serde_json::from_value(json).map_err(E::custom)?),
             "weather" => DeviceParams::Weather(serde_json::from_value(json).map_err(E::custom)?),
             other => return Err(de::Error::unknown_variant(other, DEVICE_KEYS)),
         })
@@ -152,9 +102,6 @@ impl DeviceParams {
 
     fn fallback<E: de::Error>(device: &str) -> Result<Self, E> {
         Ok(match device {
-            "bos" => DeviceParams::Bos(bos::Params::default()),
-            "bos-libre" => DeviceParams::Ubos(ubos::Params::default()),
-            "axeos" => DeviceParams::Axeos(axeos::Params::default()),
             "weather" => DeviceParams::Weather(weather::Params::default()),
             other => return Err(de::Error::unknown_variant(other, DEVICE_KEYS)),
         })
@@ -162,24 +109,6 @@ impl DeviceParams {
 
     fn into_instance(self, label: Option<String>, count: usize, port: Option<u16>) -> Instance {
         match self {
-            DeviceParams::Bos(params) => Instance::Bos {
-                label,
-                params,
-                count,
-                port,
-            },
-            DeviceParams::Ubos(params) => Instance::Ubos {
-                label,
-                params,
-                count,
-                port,
-            },
-            DeviceParams::Axeos(params) => Instance::Axeos {
-                label,
-                params,
-                count,
-                port,
-            },
             DeviceParams::Weather(params) => Instance::Weather {
                 label,
                 params,
@@ -275,9 +204,6 @@ impl Instance {
     #[must_use]
     pub fn key(&self) -> &'static str {
         match self {
-            Instance::Bos { .. } => "bos",
-            Instance::Ubos { .. } => "bos-libre",
-            Instance::Axeos { .. } => "axeos",
             Instance::Weather { .. } => "weather",
         }
     }
@@ -286,10 +212,7 @@ impl Instance {
     #[must_use]
     pub fn count(&self) -> usize {
         match self {
-            Instance::Bos { count, .. }
-            | Instance::Ubos { count, .. }
-            | Instance::Axeos { count, .. }
-            | Instance::Weather { count, .. } => *count,
+            Instance::Weather { count, .. } => *count,
         }
     }
 
@@ -297,10 +220,7 @@ impl Instance {
     #[must_use]
     pub fn label(&self) -> Option<&str> {
         match self {
-            Instance::Bos { label, .. }
-            | Instance::Ubos { label, .. }
-            | Instance::Axeos { label, .. }
-            | Instance::Weather { label, .. } => label.as_deref(),
+            Instance::Weather { label, .. } => label.as_deref(),
         }
     }
 
@@ -308,10 +228,7 @@ impl Instance {
     #[must_use]
     pub fn port(&self) -> Option<u16> {
         match self {
-            Instance::Bos { port, .. }
-            | Instance::Ubos { port, .. }
-            | Instance::Axeos { port, .. }
-            | Instance::Weather { port, .. } => *port,
+            Instance::Weather { port, .. } => *port,
         }
     }
 
@@ -319,9 +236,6 @@ impl Instance {
     #[must_use]
     pub fn resource(&self, name: &str, port: u16) -> ResourceSpec {
         match self {
-            Instance::Bos { params, .. } => params.resource(name, port),
-            Instance::Ubos { params, .. } => params.resource(name, port),
-            Instance::Axeos { params, .. } => params.resource(name, port),
             Instance::Weather { params, .. } => params.resource(name, port),
         }
     }
@@ -363,9 +277,9 @@ pub struct SeriesSpec {
 pub enum AnnounceSpec {
     /// Advertise over mDNS/DNS-SD.
     Mdns {
-        /// Base service type, e.g. `_http._tcp` or `_ubos._tcp`.
+        /// Base service type, e.g. `_http._tcp`.
         service_type: String,
-        /// Optional DNS-SD subtype without the `._sub.` glue, e.g. `_bos`.
+        /// Optional DNS-SD subtype without the `._sub.` glue, e.g. `_printer`.
         subtype: Option<String>,
         /// TXT record key/values.
         txt: BTreeMap<String, String>,
@@ -374,7 +288,7 @@ pub enum AnnounceSpec {
 
 impl AnnounceSpec {
     /// The DNS-SD browse string a widget uses to discover this resource,
-    /// e.g. `_bos._sub._http._tcp` or `_ubos._tcp`. Readout only.
+    /// e.g. `_printer._sub._http._tcp` or `_http._tcp`. Readout only.
     #[must_use]
     pub fn browse(&self) -> String {
         let AnnounceSpec::Mdns {
@@ -553,39 +467,24 @@ mod tests {
     }
 
     #[test]
-    fn reads_each_device_key_into_its_variant() {
-        assert!(matches!(
-            instance(r#"{ device: "bos" }"#),
-            Instance::Bos { .. }
-        ));
-        assert!(matches!(
-            instance(r#"{ device: "bos-libre" }"#),
-            Instance::Ubos { .. }
-        ));
-        assert!(matches!(
-            instance(r#"{ device: "axeos" }"#),
-            Instance::Axeos { .. }
-        ));
-    }
-
-    #[test]
     fn omitted_params_and_count_fall_back_to_defaults() {
-        let Instance::Bos { label, count, .. } = instance(r#"{ device: "bos" }"#) else {
-            panic!("BUG: expected a BOS instance");
-        };
+        let Instance::Weather {
+            label,
+            count,
+            params,
+            ..
+        } = instance(r#"{ device: "weather" }"#);
         assert_eq!(count, 1, "count defaults to one");
         assert_eq!(label, None);
+        assert_eq!(params.warmup_secs, 0);
     }
 
     #[test]
     fn params_before_device_still_load() {
         // The span is lost for this ordering, but the blueprint must not break.
-        let Instance::Bos { params, .. } =
-            instance(r#"{ params: { uptime_s: 42 }, device: "bos" }"#)
-        else {
-            panic!("BUG: expected a BOS instance");
-        };
-        assert_eq!(params.uptime_s, 42);
+        let Instance::Weather { params, .. } =
+            instance(r#"{ params: { warmup_secs: 42 }, device: "weather" }"#);
+        assert_eq!(params.warmup_secs, 42);
     }
 
     #[test]
@@ -593,7 +492,7 @@ mod tests {
         // The whole reason `Deserialize` is hand-written: a derived, internally
         // tagged enum buffers the entry and loses this location.
         let err = json5::from_str::<Instance>(
-            "{\n  device: \"bos\",\n  params: {\n    status: 99,\n  },\n}",
+            "{\n  device: \"weather\",\n  params: {\n    status: 99,\n  },\n}",
         )
         .expect_err("BUG: 99 must be rejected");
         let json5::Error::Message { location, .. } = err;
@@ -607,7 +506,7 @@ mod tests {
             .expect_err("BUG: unknown device must be rejected");
         let json5::Error::Message { msg, .. } = err;
         assert!(msg.contains("toaster"), "message was: {msg}");
-        assert!(msg.contains("bos-libre"), "must list the valid keys: {msg}");
+        assert!(msg.contains("weather"), "must list the valid keys: {msg}");
     }
 
     #[test]
@@ -618,7 +517,7 @@ mod tests {
     #[test]
     fn a_repeated_key_is_refused() {
         let err = json5::from_str::<Instance>(
-            r#"{ device: "bos", params: { uptime_s: 1 }, params: { uptime_s: 2 } }"#,
+            r#"{ device: "weather", params: { warmup_secs: 1 }, params: { warmup_secs: 2 } }"#,
         )
         .expect_err("BUG: a duplicated params block must be refused");
         let json5::Error::Message { msg, .. } = err;
@@ -629,7 +528,7 @@ mod tests {
     fn an_unknown_field_is_refused() {
         // A blueprint is hand-authored input, not persisted state: a mistyped
         // key would silently drop the fault it meant to inject.
-        let err = json5::from_str::<Instance>(r#"{ device: "bos", stauts: 503 }"#)
+        let err = json5::from_str::<Instance>(r#"{ device: "weather", stauts: 503 }"#)
             .expect_err("BUG: a mistyped key must be refused");
         let json5::Error::Message { msg, .. } = err;
         assert!(msg.contains("stauts"), "names the offender: {msg}");

@@ -21,25 +21,15 @@
 
 import * as pb from '@/proto';
 import type { FormPropsToLocalState } from '@/lib/form';
-import type { MiningSetupProps, NetworkProtocol, SetupProps } from '../components/Setup';
+import type { SetupProps } from '../components/Setup';
 
-// The form carries fields for both variants; only the ones relevant to the
-// active device capabilities are rendered and submitted.
-export type FormState = FormPropsToLocalState<SetupProps & MiningSetupProps>;
+export type FormState = FormPropsToLocalState<SetupProps>;
 export type FormKey = keyof FormState['values'];
 
 type ProtoField<T> = Exclude<keyof T, '$typeName' | '$unknown'>;
-// NOTE: field paths as the backend names them in its violations: the request
-// message's own fields and the nested pool and network ones. Typed
-// from the generated messages, so a proto rename fails the build here.
-type PoolPath = Extract<ProtoField<pb.SettingsRequest>, 'pool'>;
-type NetworkPath = Extract<ProtoField<pb.SettingsRequest>, 'network'>;
-type StaticPath = `${NetworkPath}.${Extract<NetworkProtocol, 'static'>}`;
-type WirePath =
-    | ProtoField<pb.SettingsRequest>
-    | `${PoolPath}.${ProtoField<pb.PoolConfig>}`
-    | `${NetworkPath}.${ProtoField<pb.NetworkConfig>}`
-    | `${StaticPath}.${ProtoField<pb.NetworkConfigStatic>}`;
+// NOTE: field paths as the backend names them in its violations. Typed from
+// the generated message, so a proto rename fails the build here.
+type WirePath = ProtoField<pb.SettingsRequest>;
 
 export const FORM_KEY_BY_WIRE_PATH = {
     password: 'password1',
@@ -49,14 +39,6 @@ export const FORM_KEY_BY_WIRE_PATH = {
     numberFormat: 'numberFormat',
     temperatureUnit: 'temperatureUnits',
     unitSystem: 'unitSystem',
-    hostname: 'hostname',
-    'pool.url': 'poolUrl',
-    'pool.user': 'poolUser',
-    'network.protocol': 'protocol',
-    'network.static.address': 'staticAddress',
-    'network.static.netmask': 'staticNetmask',
-    'network.static.gateway': 'staticGateway',
-    'network.static.dnsServers': 'staticDns',
 } as const satisfies Partial<Record<WirePath, FormKey>>;
 
 /**

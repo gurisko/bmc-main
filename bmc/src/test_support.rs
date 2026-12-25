@@ -25,7 +25,7 @@
 //! so code under test cannot consult it by accident.
 
 use std::cell::RefCell;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use axum_extra::extract::cookie::Cookie;
@@ -173,8 +173,6 @@ impl session::Manager for StubSessionManager {
 pub(crate) struct StubManager {
     network: Option<bmc_net::mock::MockNetworkManager>,
     platform: BosPlatform,
-    services: Option<ServiceRecorder>,
-    loopback: Option<Loopback>,
 }
 
 impl Default for StubManager {
@@ -182,8 +180,6 @@ impl Default for StubManager {
         Self {
             network: None,
             platform: BosPlatform::Bmc1,
-            services: None,
-            loopback: None,
         }
     }
 }
@@ -198,88 +194,6 @@ impl StubManager {
 
     pub(crate) fn on(self, platform: BosPlatform) -> Self {
         Self { platform, ..self }
-    }
-
-    /// Creates a stub that records service control and reboots in `services` instead of running them,
-    /// and answers [`BmcManager::loopback_ready`] from `loopback`.
-    pub(crate) fn with_services(
-        network: bmc_net::mock::MockNetworkManager,
-        services: ServiceRecorder,
-        loopback: Loopback,
-    ) -> Self {
-        Self {
-            network: Some(network),
-            services: Some(services),
-            loopback: Some(loopback),
-            ..Self::default()
-        }
-    }
-}
-
-/// What a [`StubManager::with_services`] stub was asked to do, in order.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum ServiceCall {
-    /// A service action, with the state of bosminer's config at the time.
-    Control {
-        service: String,
-        bosminer_config: BosminerConfig,
-    },
-    Reboot,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum BosminerConfig {
-    Missing,
-    Written,
-}
-
-/// What [`BmcManager::loopback_ready`] answers on a [`StubManager`].
-#[derive(Debug, Clone, Copy)]
-pub(crate) enum Loopback {
-    Up,
-    Down,
-    BackAt(tokio::time::Instant),
-}
-
-#[derive(Debug, Clone)]
-pub(crate) struct ServiceRecorder {
-    bosminer_config: PathBuf,
-    failing: Option<&'static str>,
-    calls: Arc<Mutex<Vec<ServiceCall>>>,
-}
-
-impl ServiceRecorder {
-    /// Creates a recorder that notes on each service action whether `bosminer_config` exists;
-    /// the stub also answers it as the manager's bosminer config path,
-    /// and keeps the custom installation config beside it.
-    pub(crate) fn new(bosminer_config: PathBuf) -> Self {
-        Self {
-            bosminer_config,
-            failing: None,
-            calls: Arc::default(),
-        }
-    }
-
-    /// Every action on `service` fails after it is recorded.
-    pub(crate) fn failing(self, service: &'static str) -> Self {
-        Self {
-            failing: Some(service),
-            ..self
-        }
-    }
-
-    pub(crate) fn calls(&self) -> Vec<ServiceCall> {
-        self.calls
-            .lock()
-            .expect("BUG: service calls poisoned")
-            .clone()
-    }
-
-    fn record(&self, call: ServiceCall) {
-        self.calls
-            .lock()
-            .expect("BUG: service calls poisoned")
-            .push(call);
     }
 }
 
@@ -336,9 +250,7 @@ impl BmcManager for StubManager {
         unimplemented!("{UNREACHABLE}")
     }
     async fn reboot(&self) -> anyhow::Result<()> {
-        let services = self.services.as_ref().expect(UNREACHABLE);
-        services.record(ServiceCall::Reboot);
-        Ok(())
+        unimplemented!("{UNREACHABLE}")
     }
     async fn handle_graceful_shutdown(&self) {
         unimplemented!("{UNREACHABLE}")
@@ -354,53 +266,8 @@ impl BmcManager for StubManager {
     async fn sync_boot_environment(&self, _config: &BootloaderConfig) -> Result<(), Self::Error> {
         unimplemented!("{UNREACHABLE}")
     }
-    async fn control_service(&self, service: &str, _actions: &[&str]) -> anyhow::Result<()> {
-        let services = self.services.as_ref().expect(UNREACHABLE);
-        services.record(ServiceCall::Control {
-            service: service.to_owned(),
-            bosminer_config: if services.bosminer_config.exists() {
-                BosminerConfig::Written
-            } else {
-                BosminerConfig::Missing
-            },
-        });
-        // Refused, so that a test catches a service started before the setup advances.
-        if self
-            .network_manager()
-            .provisioning()
-            .is_setup_pending()
-            .await
-        {
-            anyhow::bail!("{service} refuses to start while the setup is pending");
-        }
-        match services.failing {
-            Some(failing) if failing == service => anyhow::bail!("{service} failed to start"),
-            Some(_) | None => Ok(()),
-        }
-    }
     fn network_manager(&self) -> &dyn bmc_net::NetworkManager {
         self.network.as_ref().expect(UNREACHABLE)
-    }
-    fn bosminer_config_path(&self) -> PathBuf {
-        self.services
-            .as_ref()
-            .expect(UNREACHABLE)
-            .bosminer_config
-            .clone()
-    }
-    fn custom_installation_config_path(&self) -> PathBuf {
-        self.services
-            .as_ref()
-            .expect(UNREACHABLE)
-            .bosminer_config
-            .with_file_name("custom_config.json")
-    }
-    fn loopback_ready(&self) -> bool {
-        match self.loopback.expect(UNREACHABLE) {
-            Loopback::Up => true,
-            Loopback::Down => false,
-            Loopback::BackAt(at) => tokio::time::Instant::now() >= at,
-        }
     }
 }
 

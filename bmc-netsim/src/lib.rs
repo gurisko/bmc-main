@@ -26,14 +26,12 @@
 
 pub mod announce;
 pub mod blueprint;
-pub mod build;
 pub mod cache;
 pub mod calendar_day;
 pub mod devices;
 pub mod diag;
 pub mod http_status;
 pub mod noise;
-pub mod quantity;
 pub mod render;
 pub mod respond;
 pub mod sampler;
@@ -180,7 +178,7 @@ pub async fn serve(blueprint: Blueprint) -> Result<()> {
 mod port_plan_tests {
     use super::*;
     use crate::blueprint::Instance;
-    use crate::devices::{bos, weather};
+    use crate::devices::weather;
 
     fn forecast(port: Option<u16>, count: usize) -> Instance {
         Instance::Weather {
@@ -191,19 +189,10 @@ mod port_plan_tests {
         }
     }
 
-    fn bos_auto(count: usize) -> Instance {
-        Instance::Bos {
-            label: None,
-            params: bos::Params::default(),
-            count,
-            port: None,
-        }
-    }
-
     #[test]
     fn pinned_entries_claim_their_range_and_autos_skip_it() {
         let blueprint = Blueprint {
-            instances: vec![bos_auto(2), forecast(Some(20_001), 2)],
+            instances: vec![forecast(None, 2), forecast(Some(20_001), 2)],
         };
         assert_eq!(
             port_plan(&blueprint).expect("mixed plan resolves"),

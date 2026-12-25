@@ -30,9 +30,8 @@ import * as pb from '@/proto';
 import { mocks } from '@/proto/transport';
 import { store } from '@/store';
 import type { ServiceMocks } from '@/lib/proto';
-import { proto, timezones } from '@/mocks';
-import { deckCapabilities, deckSystemWire } from '@/pages/workspace/Display/capabilities.fixture';
-import type { Capabilities } from '@/lib/system';
+import { timezones } from '@/mocks';
+import { deckSystemWire } from '@/pages/workspace/Display/capabilities.fixture';
 
 // `mocks.service` wants every method typed;
 // at runtime it only registers what we pass.
@@ -42,11 +41,6 @@ function registerMocks<S extends AnyService>(service: S, methods: Partial<Servic
     mocks.service(service, methods as ServiceMocks<S>);
 }
 
-const miner = deckCapabilities({ miningSupported: true, ethernetSupported: true, productName: 'Braiins Mini Miner' });
-const deck = deckCapabilities();
-
-const POOL_URL = 'stratum+tcp://solo.stratum.braiins.com:3333';
-const HOSTNAME = 'miner-01';
 const settingsData = pb.create(pb.SettingsDataResponseSchema, {
     timezones,
     timezoneId: timezones[0]?.id ?? 'Europe/Prague',
@@ -55,31 +49,16 @@ const settingsData = pb.create(pb.SettingsDataResponseSchema, {
     numberFormat: pb.NumberFormat.SPACE_GROUP_COMMA_DECIMAL,
     temperatureUnit: pb.TemperatureUnit.CELSIUS,
     unitSystem: pb.UnitSystem.METRIC,
-    hostname: HOSTNAME,
-    pool: pb.create(pb.PoolConfigSchema, { url: POOL_URL, user: '' }),
-    network: pb.create(pb.NetworkConfigSchema, { protocol: { case: 'dhcp', value: {} } }),
 });
 
 type SetupDeviceMock = ServiceMocks<typeof pb.services.InitialSetupService>['setupDevice'];
 
-function installMocks(capabilities: Capabilities, setupDevice: SetupDeviceMock): void {
+function installMocks(setupDevice: SetupDeviceMock): void {
     mocks.clear();
-    store.setHardwareCapabilities(capabilities);
     registerMocks(pb.services.InitialSetupService, {
         getSettingsData: () => settingsData,
         setupDevice,
     });
-}
-
-// jsdom won't let us spy on location.replace directly; swap the whole location.
-const REAL_LOCATION = window.location;
-function stubReplace(): ReturnType<typeof rstest.fn> {
-    const replace = rstest.fn();
-    Object.defineProperty(window, 'location', {
-        configurable: true,
-        value: Object.assign(new URL(window.location.href), { replace }),
-    });
-    return replace;
 }
 
 /**
@@ -109,39 +88,11 @@ afterEach(() => {
     bootOffering(false);
     mocks.clear();
     rstest.restoreAllMocks();
-    Object.defineProperty(window, 'location', { configurable: true, value: REAL_LOCATION });
 });
 
 describe('InitSetup', () => {
-    test('a miner gets the pool and network form, prefilled from the backend', async () => {
-        installMocks(
-            miner,
-            rstest.fn(() => ({})),
-        );
-        renderPage();
-
-        await screen.findByDisplayValue(POOL_URL);
-        expect(screen.getByText('Mining Pool')).toBeTruthy();
-        expect(screen.getByText('Ethernet Network')).toBeTruthy();
-        expect(screen.getByDisplayValue(HOSTNAME)).toBeTruthy();
-    });
-
-    test('a display device gets the localization form only', async () => {
-        installMocks(
-            deck,
-            rstest.fn(() => ({})),
-        );
-        renderPage();
-
-        await screen.findByText('Time, Date and Regional Settings');
-        expect(screen.queryByText('Mining Pool')).toBeNull();
-    });
-
     test('a display device leaving the setup has the store read what the form saved', async () => {
-        installMocks(
-            deck,
-            rstest.fn(() => ({})),
-        );
+        installMocks(rstest.fn(() => ({})));
         const load = rstest.spyOn(store, 'loadFormats').mockResolvedValue();
         renderPage();
 
@@ -153,7 +104,7 @@ describe('InitSetup', () => {
 
     test('a setup can have dates follow the language', async () => {
         let received: pb.SettingsRequest | undefined;
-        installMocks(deck, ({ req }) => {
+        installMocks(({ req }) => {
             received = req;
             return {};
         });
@@ -171,7 +122,7 @@ describe('InitSetup', () => {
 
     test('a setup can have numbers follow the language', async () => {
         let received: pb.SettingsRequest | undefined;
-        installMocks(deck, ({ req }) => {
+        installMocks(({ req }) => {
             received = req;
             return {};
         });
@@ -188,7 +139,7 @@ describe('InitSetup', () => {
     });
 
     test('a setup without the languages offers no layout that follows them', async () => {
-        installMocks(deck, () => ({}));
+        installMocks(() => ({}));
         rstest.spyOn(store, 'loadFormats').mockResolvedValue();
         renderPage();
 
@@ -199,7 +150,7 @@ describe('InitSetup', () => {
     });
 
     test('a setup without the languages offers no number format that follows them', async () => {
-        installMocks(deck, () => ({}));
+        installMocks(() => ({}));
         rstest.spyOn(store, 'loadFormats').mockResolvedValue();
         renderPage();
 
@@ -209,34 +160,9 @@ describe('InitSetup', () => {
         expect(screen.queryByText('Follow the language')).toBeNull();
     });
 
-    test('saving a miner sends the pool and network and leaves for the site root', async () => {
-        let received: pb.SettingsRequest | undefined;
-        const setupDevice: SetupDeviceMock = ({ req }) => {
-            received = req;
-            return {};
-        };
-        installMocks(miner, setupDevice);
-        const replace = stubReplace();
-        const load = rstest.spyOn(store, 'loadFormats').mockResolvedValue();
-        renderPage();
-
-        await screen.findByDisplayValue(POOL_URL);
-        fireEvent.click(screen.getByRole('button', { name: 'Save and Continue' }));
-
-        await waitFor(() => expect(received).toBeDefined());
-        expect(received?.pool?.url).toBe(POOL_URL);
-        expect(received?.hostname).toBe(HOSTNAME);
-        expect(received?.network?.protocol.case).toBe('dhcp');
-        await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
-        expect(load, 'a full reload reads them at boot').not.toHaveBeenCalled();
-    });
-
     test('a failed settings load holds the form behind a Retry that reloads it', async () => {
         let attempts = 0;
-        installMocks(
-            miner,
-            rstest.fn(() => ({})),
-        );
+        installMocks(rstest.fn(() => ({})));
         registerMocks(pb.services.InitialSetupService, {
             getSettingsData: () => {
                 attempts += 1;
@@ -248,68 +174,11 @@ describe('InitSetup', () => {
         renderPage();
 
         const retry = await screen.findByRole('button', { name: 'Retry' });
-        expect(screen.queryByText('Mining Pool')).toBeNull();
+        expect(screen.queryByText('Time, Date and Regional Settings')).toBeNull();
 
         fireEvent.click(retry);
 
-        await screen.findByDisplayValue(POOL_URL);
+        await screen.findByText('Time, Date and Regional Settings');
         expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
-    });
-});
-
-describe('InitSetup save that the network restart may drop', () => {
-    // The first read loads the form, every later one
-    // is the probe asking whether the setup applied
-    function saveMinerFailing(setupError: ConnectError, probe: () => pb.SettingsDataResponse): () => number {
-        let reads = 0;
-        installMocks(miner, () => {
-            throw setupError;
-        });
-        registerMocks(pb.services.InitialSetupService, {
-            getSettingsData: () => {
-                reads += 1;
-                return reads === 1 ? settingsData : probe();
-            },
-        });
-        return () => reads;
-    }
-
-    test('a lost connection the probe finds applied leaves the setup', async () => {
-        saveMinerFailing(proto.lostConnection(), () => {
-            throw new ConnectError('The device is already set up.', Code.FailedPrecondition);
-        });
-        const replace = stubReplace();
-        renderPage();
-
-        await screen.findByDisplayValue(POOL_URL);
-        fireEvent.click(screen.getByRole('button', { name: 'Save and Continue' }));
-
-        await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
-    });
-
-    test('a lost connection the probe finds still pending says the save failed', async () => {
-        saveMinerFailing(proto.lostConnection(), () => settingsData);
-        const replace = stubReplace();
-        renderPage();
-
-        await screen.findByDisplayValue(POOL_URL);
-        fireEvent.click(screen.getByRole('button', { name: 'Save and Continue' }));
-
-        await screen.findByText('Failed to save the device setup!');
-        expect(replace).not.toHaveBeenCalled();
-    });
-
-    test("the device's own Unavailable is shown without probing", async () => {
-        const reads = saveMinerFailing(
-            new ConnectError('The network is being reconfigured.', Code.Unavailable),
-            () => settingsData,
-        );
-        renderPage();
-
-        await screen.findByDisplayValue(POOL_URL);
-        fireEvent.click(screen.getByRole('button', { name: 'Save and Continue' }));
-
-        await screen.findByText('The network is being reconfigured.');
-        expect(reads(), 'only the form load read the settings').toBe(1);
     });
 });

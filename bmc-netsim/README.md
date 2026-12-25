@@ -4,28 +4,23 @@ A generic **mDNS + REST network-resource simulator**. It advertises fake devices
 their HTTP endpoints, so a widget (or anything else) discovers and polls them exactly as it would real hardware — no
 physical devices required.
 
-The engine knows nothing about miners. A **device profile** declares how a resource announces itself, what endpoints it
-serves, and the shape of their responses. The miner profiles (BOS+, uBOS, AxeOS) ship as slim, typed modules under
-`src/devices/`; the engine (`announce`, `respond`, `value`, `render`) is device-agnostic.
+The engine knows nothing about any particular device. A **device profile** declares how a resource announces itself,
+what endpoints it serves, and the shape of their responses. Profiles ship as slim, typed modules under `src/devices/`;
+the engine (`announce`, `respond`, `value`, `render`) is device-agnostic.
 
 ## Scope: a subset modelled from upstream
 
-Each device profile reproduces **only** the fields a consumer reads or once read — the offline system overlay's BOS
-poller (`system-overlays/bmc-overlay-offline/src/bos.rs`) for BOS+ boser REST, the weather widget for the Nexus weather
-endpoint — and the uBOS `/api/info` and ESP-Miner `/api/system/info` shapes miner discovery was built against. It is a
-deliberate subset, not a mirror of those APIs.
+Each device profile reproduces **only** the fields a consumer reads — the weather widget for the Nexus weather endpoint.
+It is a deliberate subset, not a mirror of the upstream API.
 
 So a field being absent from a profile is **not** evidence that the upstream API lacks it; it only means no consumer has
 needed it yet. Before concluding a field is unavailable, check the upstream source of truth (the API's openapi/spec or
 the firmware), never netsim. When a consumer starts reading a new field, model it here too.
 
-Those upstream contracts are recorded under [`reference/`](reference/) for in-repo lookup. Only the BOS+ boser openapi
-is snapshotted; the rest are described there, each with the provenance that says how far to trust it.
-
 ## Quick start
 
 ```sh
-# Run the fleet described by a blueprint, advertising on every LAN interface.
+# Run the devices a blueprint describes.
 cargo run -p bmc-netsim -- run bmc-netsim/blueprints/example.json5
 
 # Print the blueprint JSON schema (editor autocomplete / validation, CI drift guard).
@@ -33,7 +28,8 @@ cargo run -p bmc-netsim -- schema
 ```
 
 Unpinned devices fill ports from `20000` upward in blueprint order, skipping any an instance pins via `port`. A widget
-browsing the LAN finds each over mDNS and polls its `host:port`. The sim accepts any BOS or Forge Firmware credentials.
+browsing the LAN finds an announced device over mDNS and polls its `host:port`; a cloud profile is reached by its port
+alone.
 
 ## Blueprint
 
@@ -45,16 +41,15 @@ twice refuses the blueprint). Point `$schema` at the generated schema for editor
 {
   "$schema": "../blueprint.schema.json",
   instances: [
-    { device: "bos", count: 3 },                                    // a healthy Braiins Mini Miner BMM 101 fleet
-    { device: "bos", count: 1, params: { hashrate_ths: 0.15 } },    // degraded: under 20% of nominal
-    { device: "bos-libre", params: { status: 503 } },               // present over mDNS, API fails
-    { device: "axeos", count: 2 },
+    { device: "weather" },                                    // a healthy forecast
+    { device: "weather", params: { warmup_secs: 60 } },       // 503 until a minute in
+    { device: "weather", params: { status: 404 }, port: 20502 }, // a location miss on a pinned port
   ],
 }
 ```
 
-Scenarios are just params — there is no scenario type. A degraded miner is a low `hashrate_ths`; an unreachable one is
-`status: 503` (discoverable, but its telemetry endpoints error).
+Scenarios are just params — there is no scenario type. A failing deployment is `status: 503`; a slow start is
+`warmup_secs`.
 
 ## Dynamic values
 
@@ -67,20 +62,15 @@ Any leaf of a response body may be dynamic, re-evaluated on every request:
 ```
 
 `drift` is a slow sine wander around `center` (with light `jitter`), `ranged` is a uniform draw, `fixed` is a constant.
-Everything else in a body is served verbatim. Device profiles build these from their typed params, e.g. a hashrate that
-drifts around `hashrate_ths`.
+Everything else in a body is served verbatim. Device profiles build these from their typed params.
 
 ## Devices
 
-| `device`    | mDNS service                   | endpoints                                                                                                                         |
-| ----------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| `bos`       | `_bos._sub._http._tcp` + TXT   | boser `/api/v1/{auth/login, miner/stats, miner/hw/hashboards, miner/details, configuration/constraints, cooling/state, network/}` |
-| `bos-libre` | `_ubos._tcp`                   | `/api/info`                                                                                                                       |
-| `axeos`     | `_axeos._sub._http._tcp` + TXT | `/api/system/info`                                                                                                                |
-| `weather`   | — (cloud, not announced)       | Nexus `/api/v1/data/weather/{location}`                                                                                           |
+| `device`  | mDNS service             | endpoints                               |
+| --------- | ------------------------ | --------------------------------------- |
+| `weather` | — (cloud, not announced) | Nexus `/api/v1/data/weather/{location}` |
 
-Each device's params — `model_name`, `hashrate_ths`, `power_w`, `temp_c`, `uptime_s`, `status` — live in its module and
-appear in the schema under `BosParams` / `UbosParams` / `AxeosParams` / `WeatherParams`.
+Each device's params live in its module and appear in the schema under `<Name>Params`, such as `WeatherParams`.
 
 ## Cloud profiles
 

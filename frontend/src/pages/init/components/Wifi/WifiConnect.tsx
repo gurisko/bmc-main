@@ -30,7 +30,7 @@ import { Layout } from '../Layout';
 import { DoneScene } from './DoneScene';
 import { SetupProgress } from '../SetupProgress';
 import { Renew as IconReload } from '@carbon/react/icons';
-import { Button, Dropdown, LogoHeaderMiner, LogoHeader, WifiNetworkLine } from '@/components';
+import { Button, Dropdown, LogoHeader, WifiNetworkLine } from '@/components';
 import {
     // biome-ignore lint/style/noRestrictedImports: ours navigates through the router, and the Wi-Fi setup entry has none
     Link,
@@ -50,8 +50,6 @@ export interface WifiConnectProps {
     onSubmit(net: pb.SetWifiRequest): Promise<boolean>;
     // Present only on devices that can skip WiFi (i.e. have a wired uplink).
     onSkip?(): Promise<boolean>;
-    // Miner devices show the plain Braiins logo instead of the Deck lockup.
-    miner?: boolean;
 }
 interface Props extends WifiConnectProps {
     intl: IntlShape;
@@ -188,7 +186,7 @@ class View extends Component<Props, State> {
     };
 
     render() {
-        if (this.state.isDone) return <DoneScene miner={this.props.miner} wired={this.state.isSkipped} />;
+        if (this.state.isDone) return <DoneScene wired={this.state.isSkipped} />;
 
         const { networks, onReload, isLoading } = this.props;
         const { isManualEntryActive, selectedNetwork, manualEntryData } = this.state;
@@ -368,16 +366,7 @@ class View extends Component<Props, State> {
         } else if (goBackBtn) footer.push(<span key="b" />);
 
         return (
-            <Layout
-                header={
-                    this.props.miner ? (
-                        <LogoHeaderMiner style={{ width: 'auto', height: 18 }} />
-                    ) : (
-                        <LogoHeader style={{ width: 'auto', height: 18 }} />
-                    )
-                }
-                footer={footer}
-            >
+            <Layout header={<LogoHeader style={{ width: 'auto', height: 18 }} />} footer={footer}>
                 <SetupProgress step="wifi" />
                 {content}
             </Layout>

@@ -184,7 +184,6 @@ fn wired_board(uplinks: Uplinks, ip: Option<Ipv4Addr>) -> DeviceInfoOverlay {
 fn a_board_reads_as_the_deck_until_the_compositor_says_otherwise() {
     let overlay = DeviceInfoOverlay::default();
     assert_eq!(overlay.device_name, "Braiins Deck");
-    assert!(!overlay.miner);
     assert_eq!(overlay.uplinks, Uplinks::WIFI_ONLY);
 }
 
@@ -194,12 +193,10 @@ fn the_platform_events_name_the_board_and_its_uplinks() {
     overlay.on_platform_capabilities(PlatformCaps {
         wifi: false,
         ethernet: true,
-        mining: true,
         cable_parks_setup_ap: true,
     });
     overlay.on_platform_product_name("Braiins Mini Miner");
     assert_eq!(overlay.device_name, "Braiins Mini Miner");
-    assert!(overlay.miner);
     assert_eq!(overlay.uplinks, CABLE_ONLY);
     assert!(overlay.dirty, "a change of wording is a change of content");
 }

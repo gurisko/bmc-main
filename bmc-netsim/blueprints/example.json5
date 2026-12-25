@@ -3,36 +3,20 @@
 
   instances: [
     {
-        count: 3,
-        device: "bos",
-        label: "Healthy Braiins Mini Miner BMM 101 fleet",
+        device: "weather",
+        label: "Healthy Nexus forecast",
     },
 
     {
-        count: 1,
-        device: "bos",
-        label: "Straggler mining <20% of nominal → not-okay",
-        params: { model_name: "Braiins Mini Miner BMM 101", hashrate_ths: 0.15 }
-      },
-
-    {
-        count: 2,
-        device: "bos-libre",
-        label: "Healthy Braiins Forge Miner x4 fleet",
-        params: { model_name: "Braiins Forge Miner x4", hashrate_ths: 4.2, power_w: 70, temp_c: 62 }
+        device: "weather",
+        label: "Warming up — 503 until a minute in",
+        params: { warmup_secs: 60 }
     },
 
     {
-        count: 1,
-        device: "bos-libre",
-        label: "Present over mDNS but API 503s → identified, API-error status",
-        params: { status: 503 }
-    },
-
-    {
-        count: 2,
-        device: "axeos",
-        label: "Pair of NerdQAxe++ miners",
+        device: "weather",
+        label: "Location not found",
+        params: { status: 404 }
     },
   ],
 }

@@ -138,7 +138,7 @@ mod tests {
     use super::{Cache, Sample};
 
     fn cache() -> Cache {
-        Cache::new([("hashrate".to_owned(), 3)])
+        Cache::new([("temperature".to_owned(), 3)])
     }
 
     fn values(cache: &Cache, series: &str) -> Vec<f64> {
@@ -158,19 +158,19 @@ mod tests {
     fn push_row_appends_in_order() {
         let cache = cache();
         for value in [1.0, 2.0] {
-            cache.push_row(&[("hashrate", Sample { t_s: value, value })]);
+            cache.push_row(&[("temperature", Sample { t_s: value, value })]);
         }
-        assert_eq!(values(&cache, "hashrate"), vec![1.0, 2.0]);
+        assert_eq!(values(&cache, "temperature"), vec![1.0, 2.0]);
     }
 
     #[test]
     fn push_past_capacity_drops_oldest() {
         let cache = cache();
         for value in [1.0, 2.0, 3.0, 4.0] {
-            cache.push_row(&[("hashrate", Sample { t_s: value, value })]);
+            cache.push_row(&[("temperature", Sample { t_s: value, value })]);
         }
         assert_eq!(
-            values(&cache, "hashrate"),
+            values(&cache, "temperature"),
             vec![2.0, 3.0, 4.0],
             "capacity 3 keeps the newest three"
         );
@@ -181,7 +181,7 @@ mod tests {
         let cache = cache();
         cache.push_row(&[
             (
-                "hashrate",
+                "temperature",
                 Sample {
                     t_s: 1.0,
                     value: 5.0,
@@ -195,7 +195,11 @@ mod tests {
                 },
             ),
         ]);
-        assert_eq!(values(&cache, "hashrate"), vec![5.0], "registered recorded");
+        assert_eq!(
+            values(&cache, "temperature"),
+            vec![5.0],
+            "registered recorded"
+        );
     }
 
     #[test]

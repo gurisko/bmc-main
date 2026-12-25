@@ -29,7 +29,7 @@ import type { EmptySchema } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_empty, file_google_protobuf_wrappers } from "@bufbuild/protobuf/wkt";
 import type { SetLanguageRequestSchema } from "./configuration_pb";
 import { file_web_configuration } from "./configuration_pb";
-import type { NetworkConfig, ScanWifiResponseSchema, SetWifiRequestSchema } from "./network_pb";
+import type { ScanWifiResponseSchema, SetWifiRequestSchema } from "./network_pb";
 import { file_web_network } from "./network_pb";
 import type { DateFormat, NumberFormat, TemperatureUnit, TimeFormat, Timezone, UnitSystem } from "./shared_pb";
 import { file_web_shared } from "./shared_pb";
@@ -39,34 +39,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file web/initial_setup.proto.
  */
 export const file_web_initial_setup: GenFile = /*@__PURE__*/
-  fileDesc("Chd3ZWIvaW5pdGlhbF9zZXR1cC5wcm90bxIPYnJhaWlucy5ibWMud2ViIksKClBvb2xDb25maWcSCwoDdXJsGAEgASgJEgwKBHVzZXIYAiABKAkSFQoIcGFzc3dvcmQYAyABKAlIAIgBAUILCglfcGFzc3dvcmQi6QMKD1NldHRpbmdzUmVxdWVzdBIwCgt0aW1lX2Zvcm1hdBgBIAEoDjIbLmJyYWlpbnMuYm1jLndlYi5UaW1lRm9ybWF0EhMKC3RpbWV6b25lX2lkGAIgASgJEjAKC2RhdGVfZm9ybWF0GAMgASgOMhsuYnJhaWlucy5ibWMud2ViLkRhdGVGb3JtYXQSNAoNbnVtYmVyX2Zvcm1hdBgEIAEoDjIdLmJyYWlpbnMuYm1jLndlYi5OdW1iZXJGb3JtYXQSFQoIcGFzc3dvcmQYBSABKAlIAIgBARI6ChB0ZW1wZXJhdHVyZV91bml0GAcgASgOMiAuYnJhaWlucy5ibWMud2ViLlRlbXBlcmF0dXJlVW5pdBIwCgt1bml0X3N5c3RlbRgIIAEoDjIbLmJyYWlpbnMuYm1jLndlYi5Vbml0U3lzdGVtEi8KB25ldHdvcmsYCSABKAsyHi5icmFpaW5zLmJtYy53ZWIuTmV0d29ya0NvbmZpZxIpCgRwb29sGAogASgLMhsuYnJhaWlucy5ibWMud2ViLlBvb2xDb25maWcSFQoIaG9zdG5hbWUYCyABKAlIAYgBAUILCglfcGFzc3dvcmRCCwoJX2hvc3RuYW1lSgQIBhAHUg9kYXRhX2NvbGxlY3Rpb24i+AMKFFNldHRpbmdzRGF0YVJlc3BvbnNlEjAKC3RpbWVfZm9ybWF0GAEgASgOMhsuYnJhaWlucy5ibWMud2ViLlRpbWVGb3JtYXQSLAoJdGltZXpvbmVzGAIgAygLMhkuYnJhaWlucy5ibWMud2ViLlRpbWV6b25lEhMKC3RpbWV6b25lX2lkGAMgASgJEjAKC2RhdGVfZm9ybWF0GAQgASgOMhsuYnJhaWlucy5ibWMud2ViLkRhdGVGb3JtYXQSNAoNbnVtYmVyX2Zvcm1hdBgFIAEoDjIdLmJyYWlpbnMuYm1jLndlYi5OdW1iZXJGb3JtYXQSOgoQdGVtcGVyYXR1cmVfdW5pdBgHIAEoDjIgLmJyYWlpbnMuYm1jLndlYi5UZW1wZXJhdHVyZVVuaXQSMAoLdW5pdF9zeXN0ZW0YCCABKA4yGy5icmFpaW5zLmJtYy53ZWIuVW5pdFN5c3RlbRIpCgRwb29sGAkgASgLMhsuYnJhaWlucy5ibWMud2ViLlBvb2xDb25maWcSFQoIaG9zdG5hbWUYCiABKAlIAIgBARIvCgduZXR3b3JrGAsgASgLMh4uYnJhaWlucy5ibWMud2ViLk5ldHdvcmtDb25maWdCCwoJX2hvc3RuYW1lSgQIBhAHUg9kYXRhX2NvbGxlY3Rpb24ywwMKE0luaXRpYWxTZXR1cFNlcnZpY2USQgoHU2V0V2lmaRIfLmJyYWlpbnMuYm1jLndlYi5TZXRXaWZpUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRI6CghTa2lwV2lmaRIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRJFCghTY2FuV2lmaRIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRohLmJyYWlpbnMuYm1jLndlYi5TY2FuV2lmaVJlc3BvbnNlElAKD0dldFNldHRpbmdzRGF0YRIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRolLmJyYWlpbnMuYm1jLndlYi5TZXR0aW5nc0RhdGFSZXNwb25zZRJHCgtTZXR1cERldmljZRIgLmJyYWlpbnMuYm1jLndlYi5TZXR0aW5nc1JlcXVlc3QaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSSgoLU2V0TGFuZ3VhZ2USIy5icmFpaW5zLmJtYy53ZWIuU2V0TGFuZ3VhZ2VSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5YgZwcm90bzM", [file_google_protobuf_empty, file_google_protobuf_wrappers, file_web_configuration, file_web_network, file_web_shared]);
-
-/**
- * @generated from message braiins.bmc.web.PoolConfig
- */
-export type PoolConfig = Message<"braiins.bmc.web.PoolConfig"> & {
-  /**
-   * @generated from field: string url = 1;
-   */
-  url: string;
-
-  /**
-   * @generated from field: string user = 2;
-   */
-  user: string;
-
-  /**
-   * @generated from field: optional string password = 3;
-   */
-  password?: string | undefined;
-};
-
-/**
- * Describes the message braiins.bmc.web.PoolConfig.
- * Use `create(PoolConfigSchema)` to create a new message.
- */
-export const PoolConfigSchema: GenMessage<PoolConfig> = /*@__PURE__*/
-  messageDesc(file_web_initial_setup, 0);
+  fileDesc("Chd3ZWIvaW5pdGlhbF9zZXR1cC5wcm90bxIPYnJhaWlucy5ibWMud2ViIpQDCg9TZXR0aW5nc1JlcXVlc3QSMAoLdGltZV9mb3JtYXQYASABKA4yGy5icmFpaW5zLmJtYy53ZWIuVGltZUZvcm1hdBITCgt0aW1lem9uZV9pZBgCIAEoCRIwCgtkYXRlX2Zvcm1hdBgDIAEoDjIbLmJyYWlpbnMuYm1jLndlYi5EYXRlRm9ybWF0EjQKDW51bWJlcl9mb3JtYXQYBCABKA4yHS5icmFpaW5zLmJtYy53ZWIuTnVtYmVyRm9ybWF0EhUKCHBhc3N3b3JkGAUgASgJSACIAQESOgoQdGVtcGVyYXR1cmVfdW5pdBgHIAEoDjIgLmJyYWlpbnMuYm1jLndlYi5UZW1wZXJhdHVyZVVuaXQSMAoLdW5pdF9zeXN0ZW0YCCABKA4yGy5icmFpaW5zLmJtYy53ZWIuVW5pdFN5c3RlbUILCglfcGFzc3dvcmRKBAgGEAdKBAgJEApKBAgKEAtKBAgLEAxSD2RhdGFfY29sbGVjdGlvblIHbmV0d29ya1IEcG9vbFIIaG9zdG5hbWUiowMKFFNldHRpbmdzRGF0YVJlc3BvbnNlEjAKC3RpbWVfZm9ybWF0GAEgASgOMhsuYnJhaWlucy5ibWMud2ViLlRpbWVGb3JtYXQSLAoJdGltZXpvbmVzGAIgAygLMhkuYnJhaWlucy5ibWMud2ViLlRpbWV6b25lEhMKC3RpbWV6b25lX2lkGAMgASgJEjAKC2RhdGVfZm9ybWF0GAQgASgOMhsuYnJhaWlucy5ibWMud2ViLkRhdGVGb3JtYXQSNAoNbnVtYmVyX2Zvcm1hdBgFIAEoDjIdLmJyYWlpbnMuYm1jLndlYi5OdW1iZXJGb3JtYXQSOgoQdGVtcGVyYXR1cmVfdW5pdBgHIAEoDjIgLmJyYWlpbnMuYm1jLndlYi5UZW1wZXJhdHVyZVVuaXQSMAoLdW5pdF9zeXN0ZW0YCCABKA4yGy5icmFpaW5zLmJtYy53ZWIuVW5pdFN5c3RlbUoECAYQB0oECAkQCkoECAoQC0oECAsQDFIPZGF0YV9jb2xsZWN0aW9uUgRwb29sUghob3N0bmFtZVIHbmV0d29yazLDAwoTSW5pdGlhbFNldHVwU2VydmljZRJCCgdTZXRXaWZpEh8uYnJhaWlucy5ibWMud2ViLlNldFdpZmlSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EjoKCFNraXBXaWZpEhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5EkUKCFNjYW5XaWZpEhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5GiEuYnJhaWlucy5ibWMud2ViLlNjYW5XaWZpUmVzcG9uc2USUAoPR2V0U2V0dGluZ3NEYXRhEhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5GiUuYnJhaWlucy5ibWMud2ViLlNldHRpbmdzRGF0YVJlc3BvbnNlEkcKC1NldHVwRGV2aWNlEiAuYnJhaWlucy5ibWMud2ViLlNldHRpbmdzUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRJKCgtTZXRMYW5ndWFnZRIjLmJyYWlpbnMuYm1jLndlYi5TZXRMYW5ndWFnZVJlcXVlc3QaFi5nb29nbGUucHJvdG9idWYuRW1wdHliBnByb3RvMw", [file_google_protobuf_empty, file_google_protobuf_wrappers, file_web_configuration, file_web_network, file_web_shared]);
 
 /**
  * @generated from message braiins.bmc.web.SettingsRequest
@@ -106,21 +79,6 @@ export type SettingsRequest = Message<"braiins.bmc.web.SettingsRequest"> & {
    * @generated from field: braiins.bmc.web.UnitSystem unit_system = 8;
    */
   unitSystem: UnitSystem;
-
-  /**
-   * @generated from field: braiins.bmc.web.NetworkConfig network = 9;
-   */
-  network?: NetworkConfig | undefined;
-
-  /**
-   * @generated from field: braiins.bmc.web.PoolConfig pool = 10;
-   */
-  pool?: PoolConfig | undefined;
-
-  /**
-   * @generated from field: optional string hostname = 11;
-   */
-  hostname?: string | undefined;
 };
 
 /**
@@ -128,7 +86,7 @@ export type SettingsRequest = Message<"braiins.bmc.web.SettingsRequest"> & {
  * Use `create(SettingsRequestSchema)` to create a new message.
  */
 export const SettingsRequestSchema: GenMessage<SettingsRequest> = /*@__PURE__*/
-  messageDesc(file_web_initial_setup, 1);
+  messageDesc(file_web_initial_setup, 0);
 
 /**
  * @generated from message braiins.bmc.web.SettingsDataResponse
@@ -168,21 +126,6 @@ export type SettingsDataResponse = Message<"braiins.bmc.web.SettingsDataResponse
    * @generated from field: braiins.bmc.web.UnitSystem unit_system = 8;
    */
   unitSystem: UnitSystem;
-
-  /**
-   * @generated from field: braiins.bmc.web.PoolConfig pool = 9;
-   */
-  pool?: PoolConfig | undefined;
-
-  /**
-   * @generated from field: optional string hostname = 10;
-   */
-  hostname?: string | undefined;
-
-  /**
-   * @generated from field: braiins.bmc.web.NetworkConfig network = 11;
-   */
-  network?: NetworkConfig | undefined;
 };
 
 /**
@@ -190,7 +133,7 @@ export type SettingsDataResponse = Message<"braiins.bmc.web.SettingsDataResponse
  * Use `create(SettingsDataResponseSchema)` to create a new message.
  */
 export const SettingsDataResponseSchema: GenMessage<SettingsDataResponse> = /*@__PURE__*/
-  messageDesc(file_web_initial_setup, 2);
+  messageDesc(file_web_initial_setup, 1);
 
 /**
  * @generated from service braiins.bmc.web.InitialSetupService

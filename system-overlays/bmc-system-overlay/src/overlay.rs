@@ -332,15 +332,10 @@ pub enum RestartDeclined {
 
 /// Decoded `deck_platform_v1` capability set: what the hardware platform
 /// supports. Plain bools so overlays never touch the raw protocol bitfield.
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "independent per-board facts, one per wire capability bit"
-)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct PlatformCaps {
     pub wifi: bool,
     pub ethernet: bool,
-    pub mining: bool,
     /// A plugged-in cable takes the setup access point down.
     pub cable_parks_setup_ap: bool,
 }
@@ -1509,7 +1504,7 @@ pub trait SystemOverlay {
     /// changes for the compositor's lifetime. Default: no-op.
     fn on_platform_capabilities(&mut self, _caps: PlatformCaps) {}
 
-    /// The product's display name ("Braiins Deck", "Braiins Mini Miner"),
+    /// The product's display name, such as "Braiins Deck",
     /// for copy that addresses the user by it.
     /// Delivered once, right after the capabilities and before the first `tick`
     /// that follows the bind; a v1 compositor never sends it.
@@ -2178,17 +2173,16 @@ mod tests {
         }
     }
 
-    const MINER_CAPS: PlatformCaps = PlatformCaps {
+    const DECK_CAPS: PlatformCaps = PlatformCaps {
         wifi: true,
-        ethernet: true,
-        mining: true,
-        cable_parks_setup_ap: true,
+        ethernet: false,
+        cable_parks_setup_ap: false,
     };
 
-    fn miner_events() -> PlatformEvents {
+    fn deck_events() -> PlatformEvents {
         PlatformEvents {
-            caps: Some(MINER_CAPS),
-            product_name: Some("Braiins Mini Miner".to_owned()),
+            caps: Some(DECK_CAPS),
+            product_name: Some("Braiins Deck".to_owned()),
             system_version: Some("26.12.0".to_owned()),
             packages_version: Some("2026.09.18-39e9db98-26.10".to_owned()),
         }
@@ -2200,9 +2194,9 @@ mod tests {
             enabled: true,
             ..RecordingPlatformOverlay::default()
         };
-        deliver_platform_events(&mut overlay, miner_events());
-        assert_eq!(overlay.caps, Some(MINER_CAPS));
-        assert_eq!(overlay.product_name.as_deref(), Some("Braiins Mini Miner"));
+        deliver_platform_events(&mut overlay, deck_events());
+        assert_eq!(overlay.caps, Some(DECK_CAPS));
+        assert_eq!(overlay.product_name.as_deref(), Some("Braiins Deck"));
         assert_eq!(overlay.system_version.as_deref(), Some("26.12.0"));
         assert_eq!(
             overlay.packages_version.as_deref(),
@@ -2213,7 +2207,7 @@ mod tests {
     #[test]
     fn platform_events_skip_an_opted_out_overlay() {
         let mut overlay = RecordingPlatformOverlay::default();
-        deliver_platform_events(&mut overlay, miner_events());
+        deliver_platform_events(&mut overlay, deck_events());
         assert_eq!(overlay.caps, None);
         assert_eq!(overlay.product_name, None);
     }

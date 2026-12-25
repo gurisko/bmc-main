@@ -103,7 +103,7 @@ class View extends Component<Props, State> {
 
     #gotoWelcome = (): void => this.setState({ stage: Stage.welcome });
 
-    // WiFi-less devices (e.g. an ethernet-only miner) go straight to the
+    // WiFi-less devices go straight to the
     // done screen — the rest of the setup happens over the wired link.
     // The scan starts only here: on an ethernet-connected device the welcome
     // screen must not trigger (and surface errors from) a WiFi scan.
@@ -178,13 +178,7 @@ class View extends Component<Props, State> {
         let content: ReactNode = null;
         switch (stage) {
             case Stage.welcome:
-                content = (
-                    <Welcome
-                        productName={capabilities.productName}
-                        miner={capabilities.miningSupported}
-                        onNext={this.#gotoWifiOrDone}
-                    />
-                );
+                content = <Welcome productName={capabilities.productName} onNext={this.#gotoWifiOrDone} />;
                 break;
 
             case Stage.wifi:
@@ -199,13 +193,12 @@ class View extends Component<Props, State> {
                         // Skipping WiFi is only offered when the device has a
                         // wired uplink to fall back on.
                         onSkip={capabilities.ethernetSupported ? this.#wifiSkip : undefined}
-                        miner={capabilities.miningSupported}
                     />
                 );
                 break;
 
             case Stage.done:
-                content = <DoneScene miner={capabilities.miningSupported} />;
+                content = <DoneScene />;
                 break;
         }
 

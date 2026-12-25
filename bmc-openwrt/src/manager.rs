@@ -319,14 +319,6 @@ impl BmcManager for Manager {
             .await
             .map_err(|e| Error::UbootEnv(e.to_string()))
     }
-
-    async fn control_service(&self, service: &str, actions: &[&str]) -> anyhow::Result<()> {
-        let init_script = format!("/etc/init.d/{service}");
-        for action in actions {
-            call_command(init_script.as_str(), &[*action]).await?;
-        }
-        Ok(())
-    }
 }
 
 /// The network manager for `product`: a wired board configures the ethernet

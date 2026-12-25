@@ -30,7 +30,7 @@ use std::path::{Path, PathBuf};
 use bmc_netsim::blueprint::Blueprint;
 
 /// Blueprints ship in two places: the simulator's own,
-/// and one per widget that drives its scenarios from a fleet.
+/// and one per widget that simulates its backend.
 fn blueprint_paths(repo: &Path) -> Vec<PathBuf> {
     let mut paths: Vec<PathBuf> = fs::read_dir(repo.join("bmc-netsim/blueprints"))
         .expect("BUG: the simulator ships a blueprints directory")
@@ -61,8 +61,8 @@ fn every_committed_blueprint_parses() {
 
     let paths = blueprint_paths(repo);
     assert!(
-        paths.len() >= 4,
-        "expected the shipped blueprints and at least one widget's, found {paths:?}"
+        paths.len() >= 2,
+        "expected the shipped blueprint and at least one widget's, found {paths:?}"
     );
 
     for path in paths {

@@ -74,11 +74,9 @@ impl OnDeviceFinish {
 impl DeviceInfoOverlay {
     /// What the settings step at `ip` offers with `dialog` on it.
     /// Only a first setup has a settings step to finish here,
-    /// a miner takes its pool on the settings page,
     /// and the button sits under the address.
     pub(super) fn setup_skip(&self, ip: Option<Ipv4Addr>, dialog: SkipDialog) -> SetupSkip {
         if self.on_device.offer == FinishSetupOffer::NotOffered
-            || self.miner
             || self.mode != Mode::SetupPending
             || ip.is_none()
         {

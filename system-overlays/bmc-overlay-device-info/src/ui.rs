@@ -1730,7 +1730,7 @@ fn turning_ap_off_tree(intl: &Intl, tier: Tier, flow_kind: FlowKind, ethernet: I
         FlowKind::FirstBoot => format_message!(
             intl,
             default_message: "Your device is being set up...",
-            description: "Device-info title while a miner leaves its setup network for the chosen one",
+            description: "Device-info title while a device gives up its setup network and continues over its Ethernet cable",
         ),
         FlowKind::WifiReconfiguration => format_message!(
             intl,
@@ -1923,18 +1923,12 @@ pub fn build_device_info_tree(
     tier: Tier,
     panel: (u32, u32),
     device_name: &str,
-    miner: bool,
     flow_kind: FlowKind,
     switch: Option<Switch<'_>>,
     pressed: Option<&str>,
     ripple: Option<(&str, RippleSample)>,
 ) -> Option<Node> {
-    // The screens picture the device itself; a miner is not a desktop clock.
-    let device_icon = if miner {
-        icons.miner
-    } else {
-        icons.desktop_clock
-    };
+    let device_icon = icons.desktop_clock;
     let switch = switch.filter(|_| offers_language_switch(view));
     let tree = match view {
         DeviceInfoView::SetupStart { ap, uplinks } => setup_start_tree(
@@ -2047,7 +2041,6 @@ pub fn render_device_info(
     view: &DeviceInfoView,
     intl: &Intl,
     device_name: &str,
-    miner: bool,
     flow_kind: FlowKind,
     language_switch: LanguageSwitch,
     frame: OverlayFrame,
@@ -2098,7 +2091,6 @@ pub fn render_device_info(
             tier,
             size,
             device_name,
-            miner,
             flow_kind,
             switch,
             pressed,
@@ -2481,7 +2473,6 @@ mod tests {
         };
         DeviceInfoIcons {
             wifi: id(),
-            miner: id(),
             ethernet: id(),
             ethernet_error: id(),
             wifi_connect: id(),
@@ -2520,7 +2511,6 @@ mod tests {
             tier_for(DECK_PANEL),
             DECK_PANEL,
             DEVICE_NAME,
-            false,
             flow_kind,
             None,
             None,
@@ -2549,7 +2539,6 @@ mod tests {
                 tier_for(DECK_PANEL),
                 DECK_PANEL,
                 DEVICE_NAME,
-                false,
                 FlowKind::FirstBoot,
                 None,
                 None,
@@ -2831,7 +2820,7 @@ mod tests {
             "the setup code opens the wizard, not the SSID"
         );
 
-        // Skip-WiFi switchover on a miner: a neutral progress screen.
+        // Skip-WiFi switchover over the cable: a neutral progress screen.
         let tree = build_device_info_tree(
             &english(),
             &DeviceInfoView::TurningApOff,
@@ -2839,7 +2828,6 @@ mod tests {
             tier_for(DECK_PANEL),
             DECK_PANEL,
             DEVICE_NAME,
-            true,
             FlowKind::FirstBoot,
             None,
             None,
@@ -2850,7 +2838,7 @@ mod tests {
             texts(&tree)
                 .iter()
                 .any(|line| line.contains("being set up")),
-            "miner skip shows the switchover text"
+            "a skip to the cable shows the switchover text"
         );
 
         // Wired-uplink setup (empty SSID): the wizard address alone,
@@ -2999,7 +2987,6 @@ mod tests {
                 tier,
                 DECK_PANEL,
                 DEVICE_NAME,
-                false,
                 FlowKind::FirstBoot,
                 None,
                 None,
@@ -3025,7 +3012,6 @@ mod tests {
                 tier_for(DECK_PANEL),
                 DECK_PANEL,
                 DEVICE_NAME,
-                false,
                 FlowKind::FirstBoot,
                 None,
                 None,
@@ -3102,7 +3088,6 @@ mod tests {
             view,
             &english(),
             DEVICE_NAME,
-            false,
             FlowKind::FirstBoot,
             LanguageSwitch::Hidden,
             OverlayFrame::unlayered(frame),
@@ -3181,23 +3166,20 @@ mod tests {
             .filter(|view| **view != DeviceInfoView::Done)
         {
             for (tier, panel) in [(TIER_WIDE, DECK_PANEL), (TIER_COMPACT, COMPACT_PANEL)] {
-                for miner in [false, true] {
-                    let tree = build_device_info_tree(
-                        &english(),
-                        view,
-                        &distinct_icons(),
-                        tier,
-                        panel,
-                        DEVICE_NAME,
-                        miner,
-                        FlowKind::FirstBoot,
-                        None,
-                        None,
-                        None,
-                    )
-                    .expect("BUG: every view but Done builds a tree");
-                    assert!(tree_static_key(&tree).is_ok(), "{view:?} miner={miner}");
-                }
+                let tree = build_device_info_tree(
+                    &english(),
+                    view,
+                    &distinct_icons(),
+                    tier,
+                    panel,
+                    DEVICE_NAME,
+                    FlowKind::FirstBoot,
+                    None,
+                    None,
+                    None,
+                )
+                .expect("BUG: every view but Done builds a tree");
+                assert!(tree_static_key(&tree).is_ok(), "{view:?}");
             }
         }
     }

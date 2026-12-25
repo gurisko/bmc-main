@@ -45,8 +45,8 @@ function expectErrors<T>(errors: null | T): T {
 
 describe('toFormErrors', () => {
     test('a top-level violation lands on the form field it names', () => {
-        const { fields } = expectErrors(toFormErrors(badRequest([['hostname', 'Too long!']]), FALLBACK));
-        expect(fields).toEqual({ hostname: ['Too long!'] });
+        const { fields } = expectErrors(toFormErrors(badRequest([['password', 'Too long!']]), FALLBACK));
+        expect(fields).toEqual({ password1: ['Too long!'] });
     });
 
     test('a snake_case wire name maps onto the form field', () => {
@@ -56,34 +56,9 @@ describe('toFormErrors', () => {
         expect(fields).toEqual({ timezone: ['invalid timezone variant'] });
     });
 
-    test('nested pool and network violations are flattened onto their fields', () => {
-        const { fields } = expectErrors(
-            toFormErrors(
-                badRequest([
-                    ['pool.url', 'Invalid URL!'],
-                    ['network.protocol', 'Protocol must be specified!'],
-                    ['network.static.address', 'Missing value!'],
-                ]),
-                FALLBACK,
-            ),
-        );
-        expect(fields).toEqual({
-            poolUrl: ['Invalid URL!'],
-            protocol: ['Protocol must be specified!'],
-            staticAddress: ['Missing value!'],
-        });
-    });
-
-    test('an indexed DNS server violation lands on the DNS field', () => {
-        const { fields } = expectErrors(
-            toFormErrors(badRequest([['network.static.dns_servers[1]', "'x' is not a valid IPv4!"]]), FALLBACK),
-        );
-        expect(fields).toEqual({ staticDns: ["'x' is not a valid IPv4!"] });
-    });
-
     test('a violation naming no form field goes global with the status message', () => {
         const { global, fields } = expectErrors(
-            toFormErrors(badRequest([['pool.password', 'Missing value!']]), FALLBACK),
+            toFormErrors(badRequest([['nested.field', 'Missing value!']]), FALLBACK),
         );
         expect(fields).toEqual({});
         expect(global).toEqual(['Bad request', 'Missing value!']);

@@ -84,18 +84,17 @@ fn capabilities_mirror_the_profile() {
 }
 
 #[test]
-fn connectivity_and_mining_capabilities_per_product() {
+fn connectivity_capabilities_per_product() {
     let cases = [
-        (Product::Bmc100, true, false, false),
-        (Product::Bmm100, false, true, true),
-        (Product::Bmm101, true, true, true),
-        (Product::Bfm100, true, true, true),
+        (Product::Bmc100, true, false),
+        (Product::Bmm100, false, true),
+        (Product::Bmm101, true, true),
+        (Product::Bfm100, true, true),
     ];
-    for (product, wifi, ethernet, mining) in cases {
+    for (product, wifi, ethernet) in cases {
         let caps = HardwareProfile::for_product(product).capabilities();
         assert_eq!(caps.wifi_supported, wifi, "{product:?}: wifi");
         assert_eq!(caps.ethernet_supported, ethernet, "{product:?}: ethernet");
-        assert_eq!(caps.mining_supported, mining, "{product:?}: mining");
     }
 }
 

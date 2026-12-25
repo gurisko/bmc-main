@@ -32,7 +32,6 @@ describe('parseSystem', () => {
                 combinedScenesSupported: true,
                 wifiSupported: true,
                 ethernetSupported: false,
-                miningSupported: false,
                 soundSupported: true,
                 ledSupported: true,
                 alarmSupported: true,

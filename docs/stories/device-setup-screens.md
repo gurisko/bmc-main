@@ -102,7 +102,6 @@ Deck, or the BMC application on a Mini Miner, whose screen is smaller and which 
 - The Deck changes none of its settings. The time zone, formats and units stay as that Deck came, and no password is
   set. Automatic upgrades are turned on, as after the settings page.
 - If finishing fails, the dialog says so and Continue tries again. The Deck stays at the address meanwhile.
-- A Mini Miner does not offer it: its pool is set on the settings page.
 
 ### Move the device to a different Wi-Fi network
 
@@ -185,7 +184,6 @@ Deck, or the BMC application on a Mini Miner, whose screen is smaller and which 
   condition holds.
 - The QR codes encode a plain web address, or the setup network to join, so any camera app reads them. No companion app
   is involved.
-- Joining Wi-Fi and finishing with its default settings on the screen are the Deck's alone. The Mini Miner's screens are
-  guidance only, and the rest of its setup runs in a browser.
+- Joining Wi-Fi on the screen is the Deck's alone. The Mini Miner's Wi-Fi setup runs in a browser.
 - A firing alarm, the upgrade screens and the settings tray all draw above these screens. Their timing keeps running
   underneath, so a screen covered for its whole window is missed rather than postponed.

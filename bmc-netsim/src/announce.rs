@@ -166,8 +166,12 @@ mod tests {
 
     #[test]
     fn maps_punctuation_and_trims_hyphen_edges() {
-        assert_eq!(dns_label("bmm-01"), "bmm-01", "already valid, unchanged");
-        assert_eq!(dns_label(".bmm."), "bmm", "edge punctuation trimmed");
+        assert_eq!(
+            dns_label("device-01"),
+            "device-01",
+            "already valid, unchanged"
+        );
+        assert_eq!(dns_label(".dev."), "dev", "edge punctuation trimmed");
         assert_eq!(dns_label("-x-"), "x", "hyphen edges trimmed");
         assert_eq!(dns_label("a.b_c"), "a-b-c", "inner punctuation kept as -");
         assert_eq!(dns_label("..."), "device", "all-punctuation falls back");

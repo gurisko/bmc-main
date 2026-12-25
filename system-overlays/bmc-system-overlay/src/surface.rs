@@ -1790,7 +1790,6 @@ fn platform_caps(caps: PlatformCapability) -> crate::overlay::PlatformCaps {
     crate::overlay::PlatformCaps {
         wifi: caps.contains(PlatformCapability::Wifi),
         ethernet: caps.contains(PlatformCapability::Ethernet),
-        mining: caps.contains(PlatformCapability::Mining),
         cable_parks_setup_ap: caps.contains(PlatformCapability::CableParksSetupAp),
     }
 }
@@ -2679,7 +2678,6 @@ mod tests {
             [
                 platform_caps(PlatformCapability::Wifi),
                 platform_caps(PlatformCapability::Ethernet),
-                platform_caps(PlatformCapability::Mining),
                 platform_caps(PlatformCapability::CableParksSetupAp),
             ],
             [
@@ -2689,10 +2687,6 @@ mod tests {
                 },
                 PlatformCaps {
                     ethernet: true,
-                    ..PlatformCaps::default()
-                },
-                PlatformCaps {
-                    mining: true,
                     ..PlatformCaps::default()
                 },
                 PlatformCaps {

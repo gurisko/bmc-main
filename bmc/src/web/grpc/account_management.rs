@@ -1018,7 +1018,7 @@ mod tests {
             .expect("BUG: the path field name is identifier-shaped");
         let account = Account::new(
             credential::BuiltinType::LocalFileToken.id().to_owned(),
-            "Local BOS API".to_owned(),
+            "Service token".to_owned(),
             IndexMap::from([(key, "/var/run/secret-path".to_owned())]),
         );
         let proto = map_account_to_proto(account, Vec::new());
@@ -1482,7 +1482,7 @@ mod tests {
     async fn a_token_file_change_reaches_the_widget_bound_to_it() {
         let tmp = tempfile::tempdir().expect("BUG: tempdir");
         let token_dir = tempfile::tempdir().expect("BUG: tempdir");
-        let token_file = token_dir.path().join("boser-session");
+        let token_file = token_dir.path().join("session.token");
         let account_id = AccountId::from_str("file-acct").expect("BUG: non-empty id");
         let mut widget = widget_binding(&[]);
         widget.credential_bindings.insert(
@@ -1499,7 +1499,7 @@ mod tests {
             Account {
                 id: account_id,
                 type_id: credential::BuiltinType::LocalFileToken.id().to_owned(),
-                name: "Local BOS API".to_owned(),
+                name: "Service token".to_owned(),
                 field_values: values(&[(credential::FILE_TOKEN_PATH_FIELD, token_path)]),
                 allow_hosts: Vec::new(),
                 created_at: chrono::Utc::now(),

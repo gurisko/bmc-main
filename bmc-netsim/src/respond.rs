@@ -149,56 +149,11 @@ mod tests {
     use axum::http::{Request, StatusCode};
     use tower::ServiceExt as _;
 
-    use crate::blueprint::Instance;
     use crate::cache::Cache;
-    use crate::sampler::backfill;
 
-    /// Drive a real GET through the axeos router and assert the response shape.
-    /// Structural only — values come from seeded noise, so exact numbers vary.
-    async fn get(instance: &Instance, path: &str) -> (StatusCode, serde_json::Value) {
-        let resource = instance.resource("axeos-01", 0);
-        let series = resource
-            .sampler
-            .as_ref()
-            .map(|s| {
-                s.series
-                    .iter()
-                    .map(|x| (x.name.clone(), x.capacity))
-                    .collect()
-            })
-            .unwrap_or_default();
-        let cache = Arc::new(Cache::new::<Vec<_>>(series));
-        if let Some(sampler) = resource.sampler.as_ref() {
-            backfill(&cache, sampler, 0x51ACE);
-        }
-        let router = super::build_router(resource.endpoints, 0x51ACE, Instant::now(), &cache)
-            .expect("router builds");
-        let request = Request::get(path)
-            .body(AxumBody::empty())
-            .expect("request builds");
-        let response = router.oneshot(request).await.expect("router responds");
-        let status = response.status();
-        let bytes = to_bytes(response.into_body(), usize::MAX)
-            .await
-            .expect("body reads");
-        (
-            status,
-            serde_json::from_slice(&bytes).expect("body is json"),
-        )
-    }
-
-    fn axeos() -> Instance {
-        Instance::Axeos {
-            label: None,
-            params: crate::devices::axeos::Params::default(),
-            count: 1,
-            port: None,
-        }
-    }
-
-    /// Bind the axeos resource on `port`, as `serve` does before announcing.
-    async fn bind_axeos(port: u16) -> anyhow::Result<super::Bound> {
-        let resource = axeos().resource("axeos-01", port);
+    /// Bind the weather resource on `port`, as `serve` does before announcing.
+    async fn bind_weather(port: u16) -> anyhow::Result<super::Bound> {
+        let resource = crate::devices::weather::Params::default().resource("weather-01", port);
         super::bind(
             port,
             resource.endpoints,
@@ -221,7 +176,7 @@ mod tests {
             .expect("BUG: bound socket has an address")
             .port();
 
-        let err = bind_axeos(taken)
+        let err = bind_weather(taken)
             .await
             .expect_err("BUG: binding a taken port must fail");
         assert!(
@@ -232,24 +187,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_free_port_binds_before_anything_is_announced() {
-        assert!(bind_axeos(0).await.is_ok(), "port 0 takes any free port");
-    }
-
-    #[tokio::test]
-    async fn statistics_endpoint_serves_the_accumulated_matrix() {
-        let (status, body) = get(&axeos(), "/api/system/statistics").await;
-        assert_eq!(status, StatusCode::OK);
-        assert_eq!(
-            body["labels"],
-            serde_json::json!(["hashrate", "power", "asicTemp", "timestamp"]),
-        );
-        let rows = body["statistics"].as_array().expect("statistics array");
-        assert_eq!(rows.len(), 300, "full 10-minute window");
-        assert!(
-            rows.iter()
-                .all(|r| r.as_array().is_some_and(|c| c.len() == 4))
-        );
-        assert!(body["currentTimestamp"].is_number());
+        assert!(bind_weather(0).await.is_ok(), "port 0 takes any free port");
     }
 
     #[tokio::test]
@@ -287,11 +225,30 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn info_endpoint_renders_the_live_leaves() {
-        let (status, body) = get(&axeos(), "/api/system/info").await;
-        assert_eq!(status, StatusCode::OK);
-        assert!(body["hashRate"].is_number(), "rendered $value leaf");
-        assert!(body["expectedHashrate"].is_number(), "nominal present");
-        assert_eq!(body["ASICModel"], "BM1370");
+    async fn a_render_endpoint_fills_its_value_leaves_per_request() {
+        let endpoint = crate::blueprint::EndpointSpec {
+            method: "GET".to_owned(),
+            path: "/info".to_owned(),
+            response: crate::blueprint::ResponseSpec::render(serde_json::json!({
+                "name": "fixed text",
+                "power": { "$value": { "kind": "fixed", "value": 65.0 } },
+            })),
+        };
+        let cache = Arc::new(Cache::new::<Vec<_>>(Vec::new()));
+        let router =
+            super::build_router(vec![endpoint], 0, Instant::now(), &cache).expect("router builds");
+        let request = Request::get("/info")
+            .body(AxumBody::empty())
+            .expect("request builds");
+        let response = router.oneshot(request).await.expect("router responds");
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = to_bytes(response.into_body(), usize::MAX)
+            .await
+            .expect("body reads");
+        let body: serde_json::Value = serde_json::from_slice(&bytes).expect("body is json");
+        assert_eq!(
+            body,
+            serde_json::json!({ "name": "fixed text", "power": 65.0 })
+        );
     }
 }
