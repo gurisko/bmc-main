@@ -94,7 +94,7 @@ mod tests {
         let sampler = Sampler {
             period_s: 2.0,
             series: vec![SeriesSpec {
-                name: "hashrate".to_owned(),
+                name: "temperature".to_owned(),
                 value: Value::Drift {
                     center: 100.0,
                     amp: 2.0,
@@ -104,11 +104,11 @@ mod tests {
                 capacity: 4,
             }],
         };
-        let cache = Cache::new([("hashrate".to_owned(), 4)]);
+        let cache = Cache::new([("temperature".to_owned(), 4)]);
         backfill(&cache, &sampler, 0xABCD);
         // Ring filled to capacity, oldest first, spaced by period, ending at t=0.
         let times: Vec<f64> = cache
-            .rows(&["hashrate"])
+            .rows(&["temperature"])
             .iter()
             .map(|row| row.t_s)
             .collect();

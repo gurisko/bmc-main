@@ -337,7 +337,6 @@ pub struct HardwareCapabilities {
     pub alarm_supported: bool,
     pub wifi_supported: bool,
     pub ethernet_supported: bool,
-    pub mining_supported: bool,
     pub product_name: &'static str,
 }
 
@@ -596,12 +595,11 @@ impl HardwareProfile {
 
     #[must_use]
     pub fn capabilities(&self) -> HardwareCapabilities {
-        let (sound_supported, wifi_supported, ethernet_supported, mining_supported) =
-            match self.product {
-                Product::Bmc100 => (true, true, false, false),
-                Product::Bmm100 => (false, false, true, true),
-                Product::Bmm101 | Product::Bfm100 => (false, true, true, true),
-            };
+        let (sound_supported, wifi_supported, ethernet_supported) = match self.product {
+            Product::Bmc100 => (true, true, false),
+            Product::Bmm100 => (false, false, true),
+            Product::Bmm101 | Product::Bfm100 => (false, true, true),
+        };
         let led_supported = self.led_strip.is_some();
         HardwareCapabilities {
             display: DisplayInfo {
@@ -616,7 +614,6 @@ impl HardwareProfile {
             alarm_supported: sound_supported,
             wifi_supported,
             ethernet_supported,
-            mining_supported,
             product_name: self.product.display_name(),
         }
     }

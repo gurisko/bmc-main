@@ -43,7 +43,7 @@ use bmc_overlay_device_info::{
     TextEntry, TextFrame, Typing, Uplinks, WifiTap, render_device_info, render_text_entry,
 };
 use bmc_overlay_install_confirm::{Prompt, build_prompt_tree};
-use bmc_overlay_offline::{Connectivity, OfflineView, Status, decide, render_offline};
+use bmc_overlay_offline::{Connectivity, OfflineView, decide, render_offline};
 use bmc_overlay_settings_tray::ui::settings::clock::HourFormat;
 use bmc_overlay_settings_tray::ui::{
     Action, BRIGHTNESS_UP_KEY, Hold, Phase, Status as TrayStatus, TrayLayout,
@@ -245,7 +245,6 @@ fn device_info_cell(
                 &view,
                 &intl,
                 board.name,
-                board.miner,
                 flow_kind,
                 // As on the device: a set-up device
                 // redoing its Wi-Fi offers no switch.
@@ -794,26 +793,19 @@ fn settings_tray_cell(
     })
 }
 
-/// The corner status: the offline chip,
-/// or the mining-status pickaxe where the platform mines.
-/// Both are translucent and always sit over a widget on the device,
+/// The corner status: the offline chip.
+/// It is translucent and always sits over a widget on the device,
 /// so the backdrop stands in for one by default.
 #[scene(default)]
 fn offline(ctx: &mut SceneCtx, ui: &mut Ui) {
     let flat = ctx.toggle("Flat backdrop", true).get();
-    let offline = ctx.toggle("Offline", false).get();
-    let mining = ctx.radio("Mining", &["Tuning", "Ok", "Low"], 0).get();
-    let status = match mining {
-        0 => Status::Tuning,
-        1 => Status::Ok,
-        _ => Status::Low,
-    };
+    let offline = ctx.toggle("Offline", true).get();
     let connectivity = if offline {
         Connectivity::Offline
     } else {
         Connectivity::Online
     };
-    let view = decide(connectivity, Some(status));
+    let view = decide(connectivity);
 
     ui.heading("Corner status");
     ui.label("the overlay's own 160×48 surface");
@@ -862,7 +854,6 @@ fn device_info_stage(
 struct Board {
     size: (u32, u32),
     name: &'static str,
-    miner: bool,
     uplinks: Uplinks,
 }
 
@@ -875,7 +866,6 @@ fn board(product: Product) -> Board {
             profile.display.logical_height,
         ),
         name: product.display_name(),
-        miner: caps.mining_supported,
         uplinks: Uplinks {
             wifi: caps.wifi_supported,
             ethernet: caps.ethernet_supported,
@@ -1049,11 +1039,7 @@ fn device_info_screens(ctx: &mut SceneCtx, ui: &mut Ui, product: Product) {
         DeviceInfoView::SetupConnectInfo {
             ip: Some(ip),
             link: link(),
-            skip: if board.miner {
-                SetupSkip::Unavailable
-            } else {
-                SetupSkip::Offered
-            },
+            skip: SetupSkip::Offered,
         },
         &DI_SETUP_CONNECT_INFO,
     );
@@ -1069,46 +1055,44 @@ fn device_info_screens(ctx: &mut SceneCtx, ui: &mut Ui, product: Product) {
             &DI_SETUP_CONNECT_INFO_PENDING,
         );
     }
-    if !board.miner {
-        stage(
-            "SkipSetup",
-            "the settings step's Continue with defaults, its dialog asking first",
-            DeviceInfoView::SetupConnectInfo {
-                ip: Some(ip),
-                link: link(),
-                skip: SetupSkip::Asking,
-            },
-            &DI_SKIP_SETUP,
-        );
-        stage(
-            "SkipSetup (finishing)",
-            "confirmed; the setup-completed screen follows",
-            DeviceInfoView::SetupConnectInfo {
-                ip: Some(ip),
-                link: link(),
-                skip: SetupSkip::Finishing,
-            },
-            &DI_SKIP_SETUP_FINISHING,
-        );
-        stage(
-            "SkipSetup (failed)",
-            "the device did not finish; the dialog asks to try again",
-            DeviceInfoView::SetupConnectInfo {
-                ip: Some(ip),
-                link: link(),
-                skip: SetupSkip::Failed,
-            },
-            &DI_SKIP_SETUP_FAILED,
-        );
-        stage(
-            "SkipSetup (ready)",
-            "finished on the device; the way to the tray",
-            DeviceInfoView::SetupCompleted {
-                finish: SetupFinish::OnDevice,
-            },
-            &DI_SKIP_SETUP_READY,
-        );
-    }
+    stage(
+        "SkipSetup",
+        "the settings step's Continue with defaults, its dialog asking first",
+        DeviceInfoView::SetupConnectInfo {
+            ip: Some(ip),
+            link: link(),
+            skip: SetupSkip::Asking,
+        },
+        &DI_SKIP_SETUP,
+    );
+    stage(
+        "SkipSetup (finishing)",
+        "confirmed; the setup-completed screen follows",
+        DeviceInfoView::SetupConnectInfo {
+            ip: Some(ip),
+            link: link(),
+            skip: SetupSkip::Finishing,
+        },
+        &DI_SKIP_SETUP_FINISHING,
+    );
+    stage(
+        "SkipSetup (failed)",
+        "the device did not finish; the dialog asks to try again",
+        DeviceInfoView::SetupConnectInfo {
+            ip: Some(ip),
+            link: link(),
+            skip: SetupSkip::Failed,
+        },
+        &DI_SKIP_SETUP_FAILED,
+    );
+    stage(
+        "SkipSetup (ready)",
+        "finished on the device; the way to the tray",
+        DeviceInfoView::SetupCompleted {
+            finish: SetupFinish::OnDevice,
+        },
+        &DI_SKIP_SETUP_READY,
+    );
     stage(
         "SetupCompleted",
         "wizard finished",

@@ -1024,10 +1024,6 @@ dependencies = [
  "bmc-intl",
  "bmc-render",
  "bmc-system-overlay",
- "serde",
- "serde_json",
- "tracing",
- "ureq",
 ]
 
 [[package]]
@@ -1062,7 +1058,6 @@ dependencies = [
 name = "bmc-platform"
 version = "0.1.0"
 dependencies = [
- "bmc-net-types",
  "index-bmc",
  "packed_struct",
  "serde",

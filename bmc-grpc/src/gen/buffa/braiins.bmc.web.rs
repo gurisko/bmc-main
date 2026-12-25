@@ -10947,140 +10947,6 @@ impl ::buffa::Message for WifiSavedNetworksResponse {
     }
 }
 #[derive(Clone, PartialEq, Default)]
-pub struct PoolConfig {
-    /// Field 1: `url`
-    pub url: ::buffa::alloc::string::String,
-    /// Field 2: `user`
-    pub user: ::buffa::alloc::string::String,
-    /// Field 3: `password`
-    pub password: ::core::option::Option<::buffa::alloc::string::String>,
-}
-impl ::core::fmt::Debug for PoolConfig {
-    fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
-        f.debug_struct("PoolConfig")
-            .field("url", &self.url)
-            .field("user", &self.user)
-            .field("password", &self.password)
-            .finish()
-    }
-}
-impl PoolConfig {
-    /// Protobuf type URL for this message, for use with `Any::pack` and
-    /// `Any::unpack_if`.
-    ///
-    /// Format: `type.googleapis.com/<fully.qualified.TypeName>`
-    pub const TYPE_URL: &'static str = "type.googleapis.com/braiins.bmc.web.PoolConfig";
-}
-impl PoolConfig {
-    #[must_use = "with_* setters return `self` by value; assign or chain the result"]
-    #[inline]
-    ///Sets [`Self::password`] to `Some(value)`, consuming and returning `self`.
-    pub fn with_password(
-        mut self,
-        value: impl Into<::buffa::alloc::string::String>,
-    ) -> Self {
-        self.password = Some(value.into());
-        self
-    }
-}
-::buffa::impl_default_instance!(PoolConfig);
-impl ::buffa::MessageName for PoolConfig {
-    const PACKAGE: &'static str = "braiins.bmc.web";
-    const NAME: &'static str = "PoolConfig";
-    const FULL_NAME: &'static str = "braiins.bmc.web.PoolConfig";
-    const TYPE_URL: &'static str = "type.googleapis.com/braiins.bmc.web.PoolConfig";
-}
-impl ::buffa::Message for PoolConfig {
-    /// Returns the total encoded size in bytes.
-    ///
-    /// Accumulates in `u64` (which cannot overflow for in-memory
-    /// data) and saturates to `u32` at return, so a message whose
-    /// encoded size exceeds the 2 GiB protobuf limit yields a value
-    /// above [`::buffa::MAX_MESSAGE_BYTES`] that the encode entry
-    /// points reject, never a silently wrapped size.
-    #[allow(clippy::let_and_return)]
-    fn compute_size(&self, _cache: &mut ::buffa::SizeCache) -> u32 {
-        #[allow(unused_imports)]
-        use ::buffa::Enumeration as _;
-        let mut size = 0u64;
-        if !self.url.is_empty() {
-            size += 1u64 + ::buffa::types::string_encoded_len(&self.url) as u64;
-        }
-        if !self.user.is_empty() {
-            size += 1u64 + ::buffa::types::string_encoded_len(&self.user) as u64;
-        }
-        if let Some(ref v) = self.password {
-            size += 1u64 + ::buffa::types::string_encoded_len(v) as u64;
-        }
-        ::buffa::saturate_size(size)
-    }
-    fn write_to(
-        &self,
-        _cache: &mut ::buffa::SizeCache,
-        buf: &mut impl ::buffa::EncodeSink,
-    ) {
-        #[allow(unused_imports)]
-        use ::buffa::Enumeration as _;
-        if !self.url.is_empty() {
-            ::buffa::types::put_string_field(1u32, &self.url, buf);
-        }
-        if !self.user.is_empty() {
-            ::buffa::types::put_string_field(2u32, &self.user, buf);
-        }
-        if let Some(ref v) = self.password {
-            ::buffa::types::put_string_field(3u32, v, buf);
-        }
-    }
-    fn merge_field(
-        &mut self,
-        tag: ::buffa::encoding::Tag,
-        buf: &mut impl ::buffa::bytes::Buf,
-        ctx: ::buffa::DecodeContext<'_>,
-    ) -> ::core::result::Result<(), ::buffa::DecodeError> {
-        #[allow(unused_imports)]
-        use ::buffa::bytes::Buf as _;
-        #[allow(unused_imports)]
-        use ::buffa::Enumeration as _;
-        match tag.field_number() {
-            1u32 => {
-                ::buffa::encoding::check_wire_type(
-                    tag,
-                    ::buffa::encoding::WireType::LengthDelimited,
-                )?;
-                ::buffa::types::merge_string(&mut self.url, buf)?;
-            }
-            2u32 => {
-                ::buffa::encoding::check_wire_type(
-                    tag,
-                    ::buffa::encoding::WireType::LengthDelimited,
-                )?;
-                ::buffa::types::merge_string(&mut self.user, buf)?;
-            }
-            3u32 => {
-                ::buffa::encoding::check_wire_type(
-                    tag,
-                    ::buffa::encoding::WireType::LengthDelimited,
-                )?;
-                ::buffa::types::merge_string(
-                    self
-                        .password
-                        .get_or_insert_with(::buffa::alloc::string::String::new),
-                    buf,
-                )?;
-            }
-            _ => {
-                ::buffa::encoding::skip_field_depth(tag, buf, ctx.depth())?;
-            }
-        }
-        ::core::result::Result::Ok(())
-    }
-    fn clear(&mut self) {
-        self.url.clear();
-        self.user.clear();
-        self.password = ::core::option::Option::None;
-    }
-}
-#[derive(Clone, PartialEq, Default)]
 pub struct SettingsRequest {
     /// Field 1: `time_format`
     pub time_format: ::buffa::EnumValue<TimeFormat>,
@@ -11096,12 +10962,6 @@ pub struct SettingsRequest {
     pub temperature_unit: ::buffa::EnumValue<TemperatureUnit>,
     /// Field 8: `unit_system`
     pub unit_system: ::buffa::EnumValue<UnitSystem>,
-    /// Field 9: `network`
-    pub network: ::buffa::MessageField<NetworkConfig, ::buffa::Inline<NetworkConfig>>,
-    /// Field 10: `pool`
-    pub pool: ::buffa::MessageField<PoolConfig, ::buffa::Inline<PoolConfig>>,
-    /// Field 11: `hostname`
-    pub hostname: ::core::option::Option<::buffa::alloc::string::String>,
 }
 impl ::core::fmt::Debug for SettingsRequest {
     fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
@@ -11113,9 +10973,6 @@ impl ::core::fmt::Debug for SettingsRequest {
             .field("password", &self.password)
             .field("temperature_unit", &self.temperature_unit)
             .field("unit_system", &self.unit_system)
-            .field("network", &self.network)
-            .field("pool", &self.pool)
-            .field("hostname", &self.hostname)
             .finish()
     }
 }
@@ -11137,16 +10994,6 @@ impl SettingsRequest {
         self.password = Some(value.into());
         self
     }
-    #[must_use = "with_* setters return `self` by value; assign or chain the result"]
-    #[inline]
-    ///Sets [`Self::hostname`] to `Some(value)`, consuming and returning `self`.
-    pub fn with_hostname(
-        mut self,
-        value: impl Into<::buffa::alloc::string::String>,
-    ) -> Self {
-        self.hostname = Some(value.into());
-        self
-    }
 }
 ::buffa::impl_default_instance!(SettingsRequest);
 impl ::buffa::MessageName for SettingsRequest {
@@ -11164,7 +11011,7 @@ impl ::buffa::Message for SettingsRequest {
     /// above [`::buffa::MAX_MESSAGE_BYTES`] that the encode entry
     /// points reject, never a silently wrapped size.
     #[allow(clippy::let_and_return)]
-    fn compute_size(&self, __cache: &mut ::buffa::SizeCache) -> u32 {
+    fn compute_size(&self, _cache: &mut ::buffa::SizeCache) -> u32 {
         #[allow(unused_imports)]
         use ::buffa::Enumeration as _;
         let mut size = 0u64;
@@ -11204,30 +11051,11 @@ impl ::buffa::Message for SettingsRequest {
                 size += 1u64 + ::buffa::types::int32_encoded_len(val) as u64;
             }
         }
-        if self.network.is_set() {
-            let __slot = __cache.reserve();
-            let inner_size = self.network.compute_size(__cache);
-            __cache.set(__slot, inner_size);
-            size
-                += 1u64 + ::buffa::encoding::varint_len(inner_size as u64) as u64
-                    + inner_size as u64;
-        }
-        if self.pool.is_set() {
-            let __slot = __cache.reserve();
-            let inner_size = self.pool.compute_size(__cache);
-            __cache.set(__slot, inner_size);
-            size
-                += 1u64 + ::buffa::encoding::varint_len(inner_size as u64) as u64
-                    + inner_size as u64;
-        }
-        if let Some(ref v) = self.hostname {
-            size += 1u64 + ::buffa::types::string_encoded_len(v) as u64;
-        }
         ::buffa::saturate_size(size)
     }
     fn write_to(
         &self,
-        __cache: &mut ::buffa::SizeCache,
+        _cache: &mut ::buffa::SizeCache,
         buf: &mut impl ::buffa::EncodeSink,
     ) {
         #[allow(unused_imports)]
@@ -11267,25 +11095,6 @@ impl ::buffa::Message for SettingsRequest {
             if val != 0 {
                 ::buffa::types::put_int32_field(8u32, val, buf);
             }
-        }
-        if self.network.is_set() {
-            ::buffa::types::put_len_delimited_header(
-                9u32,
-                u64::from(__cache.consume_next()),
-                buf,
-            );
-            self.network.write_to(__cache, buf);
-        }
-        if self.pool.is_set() {
-            ::buffa::types::put_len_delimited_header(
-                10u32,
-                u64::from(__cache.consume_next()),
-                buf,
-            );
-            self.pool.write_to(__cache, buf);
-        }
-        if let Some(ref v) = self.hostname {
-            ::buffa::types::put_string_field(11u32, v, buf);
         }
     }
     fn merge_field(
@@ -11363,40 +11172,6 @@ impl ::buffa::Message for SettingsRequest {
                     ::buffa::types::decode_int32(buf)?,
                 );
             }
-            9u32 => {
-                ::buffa::encoding::check_wire_type(
-                    tag,
-                    ::buffa::encoding::WireType::LengthDelimited,
-                )?;
-                ::buffa::Message::merge_length_delimited(
-                    self.network.get_or_insert_default(),
-                    buf,
-                    ctx,
-                )?;
-            }
-            10u32 => {
-                ::buffa::encoding::check_wire_type(
-                    tag,
-                    ::buffa::encoding::WireType::LengthDelimited,
-                )?;
-                ::buffa::Message::merge_length_delimited(
-                    self.pool.get_or_insert_default(),
-                    buf,
-                    ctx,
-                )?;
-            }
-            11u32 => {
-                ::buffa::encoding::check_wire_type(
-                    tag,
-                    ::buffa::encoding::WireType::LengthDelimited,
-                )?;
-                ::buffa::types::merge_string(
-                    self
-                        .hostname
-                        .get_or_insert_with(::buffa::alloc::string::String::new),
-                    buf,
-                )?;
-            }
             _ => {
                 ::buffa::encoding::skip_field_depth(tag, buf, ctx.depth())?;
             }
@@ -11411,9 +11186,6 @@ impl ::buffa::Message for SettingsRequest {
         self.password = ::core::option::Option::None;
         self.temperature_unit = ::buffa::EnumValue::from(0);
         self.unit_system = ::buffa::EnumValue::from(0);
-        self.network = ::buffa::MessageField::none();
-        self.pool = ::buffa::MessageField::none();
-        self.hostname = ::core::option::Option::None;
     }
 }
 #[derive(Clone, PartialEq, Default)]
@@ -11432,12 +11204,6 @@ pub struct SettingsDataResponse {
     pub temperature_unit: ::buffa::EnumValue<TemperatureUnit>,
     /// Field 8: `unit_system`
     pub unit_system: ::buffa::EnumValue<UnitSystem>,
-    /// Field 9: `pool`
-    pub pool: ::buffa::MessageField<PoolConfig, ::buffa::Inline<PoolConfig>>,
-    /// Field 10: `hostname`
-    pub hostname: ::core::option::Option<::buffa::alloc::string::String>,
-    /// Field 11: `network`
-    pub network: ::buffa::MessageField<NetworkConfig, ::buffa::Inline<NetworkConfig>>,
 }
 impl ::core::fmt::Debug for SettingsDataResponse {
     fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
@@ -11449,9 +11215,6 @@ impl ::core::fmt::Debug for SettingsDataResponse {
             .field("number_format", &self.number_format)
             .field("temperature_unit", &self.temperature_unit)
             .field("unit_system", &self.unit_system)
-            .field("pool", &self.pool)
-            .field("hostname", &self.hostname)
-            .field("network", &self.network)
             .finish()
     }
 }
@@ -11461,18 +11224,6 @@ impl SettingsDataResponse {
     ///
     /// Format: `type.googleapis.com/<fully.qualified.TypeName>`
     pub const TYPE_URL: &'static str = "type.googleapis.com/braiins.bmc.web.SettingsDataResponse";
-}
-impl SettingsDataResponse {
-    #[must_use = "with_* setters return `self` by value; assign or chain the result"]
-    #[inline]
-    ///Sets [`Self::hostname`] to `Some(value)`, consuming and returning `self`.
-    pub fn with_hostname(
-        mut self,
-        value: impl Into<::buffa::alloc::string::String>,
-    ) -> Self {
-        self.hostname = Some(value.into());
-        self
-    }
 }
 ::buffa::impl_default_instance!(SettingsDataResponse);
 impl ::buffa::MessageName for SettingsDataResponse {
@@ -11535,25 +11286,6 @@ impl ::buffa::Message for SettingsDataResponse {
                 size += 1u64 + ::buffa::types::int32_encoded_len(val) as u64;
             }
         }
-        if self.pool.is_set() {
-            let __slot = __cache.reserve();
-            let inner_size = self.pool.compute_size(__cache);
-            __cache.set(__slot, inner_size);
-            size
-                += 1u64 + ::buffa::encoding::varint_len(inner_size as u64) as u64
-                    + inner_size as u64;
-        }
-        if let Some(ref v) = self.hostname {
-            size += 1u64 + ::buffa::types::string_encoded_len(v) as u64;
-        }
-        if self.network.is_set() {
-            let __slot = __cache.reserve();
-            let inner_size = self.network.compute_size(__cache);
-            __cache.set(__slot, inner_size);
-            size
-                += 1u64 + ::buffa::encoding::varint_len(inner_size as u64) as u64
-                    + inner_size as u64;
-        }
         ::buffa::saturate_size(size)
     }
     fn write_to(
@@ -11603,25 +11335,6 @@ impl ::buffa::Message for SettingsDataResponse {
             if val != 0 {
                 ::buffa::types::put_int32_field(8u32, val, buf);
             }
-        }
-        if self.pool.is_set() {
-            ::buffa::types::put_len_delimited_header(
-                9u32,
-                u64::from(__cache.consume_next()),
-                buf,
-            );
-            self.pool.write_to(__cache, buf);
-        }
-        if let Some(ref v) = self.hostname {
-            ::buffa::types::put_string_field(10u32, v, buf);
-        }
-        if self.network.is_set() {
-            ::buffa::types::put_len_delimited_header(
-                11u32,
-                u64::from(__cache.consume_next()),
-                buf,
-            );
-            self.network.write_to(__cache, buf);
         }
     }
     fn merge_field(
@@ -11699,40 +11412,6 @@ impl ::buffa::Message for SettingsDataResponse {
                     ::buffa::types::decode_int32(buf)?,
                 );
             }
-            9u32 => {
-                ::buffa::encoding::check_wire_type(
-                    tag,
-                    ::buffa::encoding::WireType::LengthDelimited,
-                )?;
-                ::buffa::Message::merge_length_delimited(
-                    self.pool.get_or_insert_default(),
-                    buf,
-                    ctx,
-                )?;
-            }
-            10u32 => {
-                ::buffa::encoding::check_wire_type(
-                    tag,
-                    ::buffa::encoding::WireType::LengthDelimited,
-                )?;
-                ::buffa::types::merge_string(
-                    self
-                        .hostname
-                        .get_or_insert_with(::buffa::alloc::string::String::new),
-                    buf,
-                )?;
-            }
-            11u32 => {
-                ::buffa::encoding::check_wire_type(
-                    tag,
-                    ::buffa::encoding::WireType::LengthDelimited,
-                )?;
-                ::buffa::Message::merge_length_delimited(
-                    self.network.get_or_insert_default(),
-                    buf,
-                    ctx,
-                )?;
-            }
             _ => {
                 ::buffa::encoding::skip_field_depth(tag, buf, ctx.depth())?;
             }
@@ -11747,9 +11426,6 @@ impl ::buffa::Message for SettingsDataResponse {
         self.number_format = ::buffa::EnumValue::from(0);
         self.temperature_unit = ::buffa::EnumValue::from(0);
         self.unit_system = ::buffa::EnumValue::from(0);
-        self.pool = ::buffa::MessageField::none();
-        self.hostname = ::core::option::Option::None;
-        self.network = ::buffa::MessageField::none();
     }
 }
 #[allow(non_camel_case_types)]
@@ -40630,263 +40306,6 @@ pub mod __buffa {
             type ViewHandle = WifiSavedNetworksResponseOwnedView;
         }
         #[derive(Clone, Debug, Default)]
-        pub struct PoolConfigView<'a> {
-            /// Field 1: `url`
-            pub url: &'a str,
-            /// Field 2: `user`
-            pub user: &'a str,
-            /// Field 3: `password`
-            pub password: ::core::option::Option<&'a str>,
-        }
-        impl<'a> ::buffa::MessageView<'a> for PoolConfigView<'a> {
-            type Owned = super::super::PoolConfig;
-            fn decode_view(
-                buf: &'a [u8],
-            ) -> ::core::result::Result<Self, ::buffa::DecodeError> {
-                let __limit = ::core::cell::Cell::new(
-                    ::buffa::DEFAULT_UNKNOWN_FIELD_LIMIT,
-                );
-                let __elem = ::core::cell::Cell::new(
-                    ::buffa::DEFAULT_ELEMENT_MEMORY_LIMIT,
-                );
-                <Self as ::buffa::MessageView>::decode_view_ctx(
-                    buf,
-                    ::buffa::DecodeContext::new(::buffa::RECURSION_LIMIT, &__limit)
-                        .with_element_memory(&__elem),
-                )
-            }
-            fn decode_view_with_ctx(
-                buf: &'a [u8],
-                ctx: ::buffa::DecodeContext<'_>,
-            ) -> ::core::result::Result<Self, ::buffa::DecodeError> {
-                <Self as ::buffa::MessageView>::decode_view_ctx(buf, ctx)
-            }
-            #[inline]
-            fn merge_view_field(
-                &mut self,
-                tag: ::buffa::encoding::Tag,
-                cur: &'a [u8],
-                _before_tag: &'a [u8],
-                ctx: ::buffa::DecodeContext<'_>,
-            ) -> ::core::result::Result<&'a [u8], ::buffa::DecodeError> {
-                let _ = ctx;
-                #[allow(unused_variables)]
-                let view = self;
-                let mut cur = cur;
-                match tag.field_number() {
-                    1u32 => {
-                        ::buffa::encoding::check_wire_type(
-                            tag,
-                            ::buffa::encoding::WireType::LengthDelimited,
-                        )?;
-                        view.url = ::buffa::types::borrow_str(&mut cur)?;
-                    }
-                    2u32 => {
-                        ::buffa::encoding::check_wire_type(
-                            tag,
-                            ::buffa::encoding::WireType::LengthDelimited,
-                        )?;
-                        view.user = ::buffa::types::borrow_str(&mut cur)?;
-                    }
-                    3u32 => {
-                        ::buffa::encoding::check_wire_type(
-                            tag,
-                            ::buffa::encoding::WireType::LengthDelimited,
-                        )?;
-                        view.password = Some(::buffa::types::borrow_str(&mut cur)?);
-                    }
-                    _ => {
-                        ::buffa::encoding::skip_field_depth(tag, &mut cur, ctx.depth())?;
-                    }
-                }
-                ::core::result::Result::Ok(cur)
-            }
-            fn to_owned_message(
-                &self,
-            ) -> ::core::result::Result<super::super::PoolConfig, ::buffa::DecodeError> {
-                self.to_owned_from_source(None)
-            }
-            #[allow(clippy::useless_conversion, clippy::needless_update)]
-            fn to_owned_from_source(
-                &self,
-                __buffa_src: ::core::option::Option<&::buffa::bytes::Bytes>,
-            ) -> ::core::result::Result<super::super::PoolConfig, ::buffa::DecodeError> {
-                #[allow(unused_imports)]
-                use ::buffa::alloc::string::ToString as _;
-                let _ = __buffa_src;
-                ::core::result::Result::Ok(super::super::PoolConfig {
-                    url: self.url.to_string(),
-                    user: self.user.to_string(),
-                    password: self.password.map(|s| s.to_string()),
-                    ..::core::default::Default::default()
-                })
-            }
-        }
-        impl<'a> ::buffa::ViewEncode<'a> for PoolConfigView<'a> {
-            #[allow(clippy::needless_borrow, clippy::let_and_return)]
-            fn compute_size(&self, _cache: &mut ::buffa::SizeCache) -> u32 {
-                #[allow(unused_imports)]
-                use ::buffa::Enumeration as _;
-                let mut size = 0u64;
-                if !self.url.is_empty() {
-                    size += 1u64 + ::buffa::types::string_encoded_len(&self.url) as u64;
-                }
-                if !self.user.is_empty() {
-                    size += 1u64 + ::buffa::types::string_encoded_len(&self.user) as u64;
-                }
-                if let Some(ref v) = self.password {
-                    size += 1u64 + ::buffa::types::string_encoded_len(v) as u64;
-                }
-                ::buffa::saturate_size(size)
-            }
-            #[allow(clippy::needless_borrow)]
-            fn write_to(
-                &self,
-                _cache: &mut ::buffa::SizeCache,
-                buf: &mut impl ::buffa::EncodeSink,
-            ) {
-                #[allow(unused_imports)]
-                use ::buffa::Enumeration as _;
-                if !self.url.is_empty() {
-                    ::buffa::types::put_string_field(1u32, &self.url, buf);
-                }
-                if !self.user.is_empty() {
-                    ::buffa::types::put_string_field(2u32, &self.user, buf);
-                }
-                if let Some(ref v) = self.password {
-                    ::buffa::types::put_string_field(3u32, v, buf);
-                }
-            }
-        }
-        impl<'a> ::buffa::MessageName for PoolConfigView<'a> {
-            const PACKAGE: &'static str = "braiins.bmc.web";
-            const NAME: &'static str = "PoolConfig";
-            const FULL_NAME: &'static str = "braiins.bmc.web.PoolConfig";
-            const TYPE_URL: &'static str = "type.googleapis.com/braiins.bmc.web.PoolConfig";
-        }
-        ::buffa::impl_default_view_instance!(PoolConfigView);
-        ::buffa::impl_view_reborrow!(PoolConfigView);
-        /** Self-contained, `'static` owned view of a `PoolConfig` message.
-
- Wraps [`::buffa::OwnedView`]`<`[`PoolConfigView`]`<'static>>`: the decoded view and the [`::buffa::bytes::Bytes`] buffer it borrows from travel together, so the handle is `'static` and `Send + Sync` — suitable for async handlers, spawned tasks, and anywhere a `'static` bound is required.
-
- Field accessors return borrows tied to `&self`. Use [`Self::view`] to get the full [`PoolConfigView`] when you need struct patterns, iteration helpers, or to pass the view to lifetime-parameterised code.*/
-        #[derive(Clone, Debug)]
-        pub struct PoolConfigOwnedView(::buffa::OwnedView<PoolConfigView<'static>>);
-        impl PoolConfigOwnedView {
-            /// Decode an owned view from a [`::buffa::bytes::Bytes`] buffer.
-            ///
-            /// The view borrows directly from the buffer's data; the buffer is
-            /// retained inside the returned handle.
-            ///
-            /// # Errors
-            ///
-            /// Returns [`::buffa::DecodeError`] if the buffer contains invalid
-            /// protobuf data.
-            pub fn decode(
-                bytes: ::buffa::bytes::Bytes,
-            ) -> ::core::result::Result<Self, ::buffa::DecodeError> {
-                ::core::result::Result::Ok(
-                    PoolConfigOwnedView(::buffa::OwnedView::decode(bytes)?),
-                )
-            }
-            /// Decode with custom [`::buffa::DecodeOptions`] (recursion limit,
-            /// max message size).
-            ///
-            /// # Errors
-            ///
-            /// Returns [`::buffa::DecodeError`] if the buffer is invalid or
-            /// exceeds the configured limits.
-            pub fn decode_with_options(
-                bytes: ::buffa::bytes::Bytes,
-                opts: &::buffa::DecodeOptions,
-            ) -> ::core::result::Result<Self, ::buffa::DecodeError> {
-                ::core::result::Result::Ok(
-                    PoolConfigOwnedView(
-                        ::buffa::OwnedView::decode_with_options(bytes, opts)?,
-                    ),
-                )
-            }
-            /// Build from an owned message via an encode → decode round-trip.
-            ///
-            /// # Errors
-            ///
-            /// Returns [`::buffa::DecodeError::MessageTooLarge`] if the
-            /// message's encoded size exceeds the 2 GiB protobuf limit, or
-            /// another [`::buffa::DecodeError`] if the re-encoded bytes are
-            /// somehow invalid (should not happen for well-formed messages).
-            pub fn from_owned(
-                msg: &super::super::PoolConfig,
-            ) -> ::core::result::Result<Self, ::buffa::DecodeError> {
-                ::core::result::Result::Ok(
-                    PoolConfigOwnedView(::buffa::OwnedView::from_owned(msg)?),
-                )
-            }
-            /// Borrow the full [`PoolConfigView`] with its lifetime tied to `&self`.
-            #[must_use]
-            pub fn view(&self) -> &PoolConfigView<'_> {
-                self.0.reborrow()
-            }
-            /// Convert to the owned message type.
-            ///
-            /// Infallible: this type's constructors wire-decode their
-            /// buffer, and a view produced by wire decoding always
-            /// converts. Delegates to [`::buffa::OwnedView::to_owned_message`],
-            /// whose contract also governs handles converted from a raw
-            /// [`::buffa::OwnedView`].
-            #[must_use]
-            pub fn to_owned_message(&self) -> super::super::PoolConfig {
-                self.0.to_owned_message()
-            }
-            /// The underlying bytes buffer.
-            #[must_use]
-            pub fn bytes(&self) -> &::buffa::bytes::Bytes {
-                self.0.bytes()
-            }
-            /// Consume the handle, returning the underlying bytes buffer.
-            #[must_use]
-            pub fn into_bytes(self) -> ::buffa::bytes::Bytes {
-                self.0.into_bytes()
-            }
-            /// Field 1: `url`
-            #[must_use]
-            pub fn url(&self) -> &'_ str {
-                self.0.reborrow().url
-            }
-            /// Field 2: `user`
-            #[must_use]
-            pub fn user(&self) -> &'_ str {
-                self.0.reborrow().user
-            }
-            /// Field 3: `password`
-            #[must_use]
-            pub fn password(&self) -> ::core::option::Option<&'_ str> {
-                self.0.reborrow().password
-            }
-        }
-        impl ::core::convert::From<::buffa::OwnedView<PoolConfigView<'static>>>
-        for PoolConfigOwnedView {
-            fn from(inner: ::buffa::OwnedView<PoolConfigView<'static>>) -> Self {
-                PoolConfigOwnedView(inner)
-            }
-        }
-        impl ::core::convert::From<PoolConfigOwnedView>
-        for ::buffa::OwnedView<PoolConfigView<'static>> {
-            fn from(wrapper: PoolConfigOwnedView) -> Self {
-                wrapper.0
-            }
-        }
-        impl ::core::convert::AsRef<::buffa::OwnedView<PoolConfigView<'static>>>
-        for PoolConfigOwnedView {
-            fn as_ref(&self) -> &::buffa::OwnedView<PoolConfigView<'static>> {
-                &self.0
-            }
-        }
-        impl ::buffa::HasMessageView for super::super::PoolConfig {
-            type View<'a> = PoolConfigView<'a>;
-            type ViewHandle = PoolConfigOwnedView;
-        }
-        #[derive(Clone, Debug, Default)]
         pub struct SettingsRequestView<'a> {
             /// Field 1: `time_format`
             pub time_format: ::buffa::EnumValue<super::super::TimeFormat>,
@@ -40902,16 +40321,6 @@ pub mod __buffa {
             pub temperature_unit: ::buffa::EnumValue<super::super::TemperatureUnit>,
             /// Field 8: `unit_system`
             pub unit_system: ::buffa::EnumValue<super::super::UnitSystem>,
-            /// Field 9: `network`
-            pub network: ::buffa::MessageFieldView<
-                super::super::__buffa::view::NetworkConfigView<'a>,
-            >,
-            /// Field 10: `pool`
-            pub pool: ::buffa::MessageFieldView<
-                super::super::__buffa::view::PoolConfigView<'a>,
-            >,
-            /// Field 11: `hostname`
-            pub hostname: ::core::option::Option<&'a str>,
         }
         impl<'a> ::buffa::MessageView<'a> for SettingsRequestView<'a> {
             type Owned = super::super::SettingsRequest;
@@ -41008,63 +40417,6 @@ pub mod __buffa {
                             ::buffa::types::decode_int32(&mut cur)?,
                         );
                     }
-                    9u32 => {
-                        ::buffa::encoding::check_wire_type(
-                            tag,
-                            ::buffa::encoding::WireType::LengthDelimited,
-                        )?;
-                        let __sub_ctx = ctx.descend()?;
-                        let sub = ::buffa::types::borrow_bytes(&mut cur)?;
-                        match view.network.as_mut() {
-                            Some(existing) => {
-                                ::buffa::MessageView::merge_into_view(
-                                    existing,
-                                    sub,
-                                    __sub_ctx,
-                                )?
-                            }
-                            None => {
-                                view.network = ::buffa::MessageFieldView::set(
-                                    <super::super::__buffa::view::NetworkConfigView as ::buffa::MessageView>::decode_view_ctx(
-                                        sub,
-                                        __sub_ctx,
-                                    )?,
-                                );
-                            }
-                        }
-                    }
-                    10u32 => {
-                        ::buffa::encoding::check_wire_type(
-                            tag,
-                            ::buffa::encoding::WireType::LengthDelimited,
-                        )?;
-                        let __sub_ctx = ctx.descend()?;
-                        let sub = ::buffa::types::borrow_bytes(&mut cur)?;
-                        match view.pool.as_mut() {
-                            Some(existing) => {
-                                ::buffa::MessageView::merge_into_view(
-                                    existing,
-                                    sub,
-                                    __sub_ctx,
-                                )?
-                            }
-                            None => {
-                                view.pool = ::buffa::MessageFieldView::set(
-                                    <super::super::__buffa::view::PoolConfigView as ::buffa::MessageView>::decode_view_ctx(
-                                        sub,
-                                        __sub_ctx,
-                                    )?,
-                                );
-                            }
-                        }
-                    }
-                    11u32 => {
-                        ::buffa::encoding::check_wire_type(
-                            tag,
-                            ::buffa::encoding::WireType::LengthDelimited,
-                        )?;
-                        view.hostname = Some(::buffa::types::borrow_str(&mut cur)?);
-                    }
                     _ => {
                         ::buffa::encoding::skip_field_depth(tag, &mut cur, ctx.depth())?;
                     }
@@ -41098,32 +40450,13 @@ pub mod __buffa {
                     password: self.password.map(|s| s.to_string()),
                     temperature_unit: self.temperature_unit,
                     unit_system: self.unit_system,
-                    network: match self.network.as_option() {
-                        Some(v) => {
-                            ::buffa::MessageField::<
-                                super::super::NetworkConfig,
-                                ::buffa::Inline<super::super::NetworkConfig>,
-                            >::some(v.to_owned_from_source(__buffa_src)?)
-                        }
-                        None => ::buffa::MessageField::none(),
-                    },
-                    pool: match self.pool.as_option() {
-                        Some(v) => {
-                            ::buffa::MessageField::<
-                                super::super::PoolConfig,
-                                ::buffa::Inline<super::super::PoolConfig>,
-                            >::some(v.to_owned_from_source(__buffa_src)?)
-                        }
-                        None => ::buffa::MessageField::none(),
-                    },
-                    hostname: self.hostname.map(|s| s.to_string()),
                     ..::core::default::Default::default()
                 })
             }
         }
         impl<'a> ::buffa::ViewEncode<'a> for SettingsRequestView<'a> {
             #[allow(clippy::needless_borrow, clippy::let_and_return)]
-            fn compute_size(&self, __cache: &mut ::buffa::SizeCache) -> u32 {
+            fn compute_size(&self, _cache: &mut ::buffa::SizeCache) -> u32 {
                 #[allow(unused_imports)]
                 use ::buffa::Enumeration as _;
                 let mut size = 0u64;
@@ -41166,31 +40499,12 @@ pub mod __buffa {
                         size += 1u64 + ::buffa::types::int32_encoded_len(val) as u64;
                     }
                 }
-                if self.network.is_set() {
-                    let __slot = __cache.reserve();
-                    let inner_size = self.network.compute_size(__cache);
-                    __cache.set(__slot, inner_size);
-                    size
-                        += 1u64 + ::buffa::encoding::varint_len(inner_size as u64) as u64
-                            + inner_size as u64;
-                }
-                if self.pool.is_set() {
-                    let __slot = __cache.reserve();
-                    let inner_size = self.pool.compute_size(__cache);
-                    __cache.set(__slot, inner_size);
-                    size
-                        += 1u64 + ::buffa::encoding::varint_len(inner_size as u64) as u64
-                            + inner_size as u64;
-                }
-                if let Some(ref v) = self.hostname {
-                    size += 1u64 + ::buffa::types::string_encoded_len(v) as u64;
-                }
                 ::buffa::saturate_size(size)
             }
             #[allow(clippy::needless_borrow)]
             fn write_to(
                 &self,
-                __cache: &mut ::buffa::SizeCache,
+                _cache: &mut ::buffa::SizeCache,
                 buf: &mut impl ::buffa::EncodeSink,
             ) {
                 #[allow(unused_imports)]
@@ -41230,25 +40544,6 @@ pub mod __buffa {
                     if val != 0 {
                         ::buffa::types::put_int32_field(8u32, val, buf);
                     }
-                }
-                if self.network.is_set() {
-                    ::buffa::types::put_len_delimited_header(
-                        9u32,
-                        u64::from(__cache.consume_next()),
-                        buf,
-                    );
-                    self.network.write_to(__cache, buf);
-                }
-                if self.pool.is_set() {
-                    ::buffa::types::put_len_delimited_header(
-                        10u32,
-                        u64::from(__cache.consume_next()),
-                        buf,
-                    );
-                    self.pool.write_to(__cache, buf);
-                }
-                if let Some(ref v) = self.hostname {
-                    ::buffa::types::put_string_field(11u32, v, buf);
                 }
             }
         }
@@ -41383,29 +40678,6 @@ pub mod __buffa {
             pub fn unit_system(&self) -> ::buffa::EnumValue<super::super::UnitSystem> {
                 self.0.reborrow().unit_system
             }
-            /// Field 9: `network`
-            #[must_use]
-            pub fn network(
-                &self,
-            ) -> &::buffa::MessageFieldView<
-                super::super::__buffa::view::NetworkConfigView<'_>,
-            > {
-                &self.0.reborrow().network
-            }
-            /// Field 10: `pool`
-            #[must_use]
-            pub fn pool(
-                &self,
-            ) -> &::buffa::MessageFieldView<
-                super::super::__buffa::view::PoolConfigView<'_>,
-            > {
-                &self.0.reborrow().pool
-            }
-            /// Field 11: `hostname`
-            #[must_use]
-            pub fn hostname(&self) -> ::core::option::Option<&'_ str> {
-                self.0.reborrow().hostname
-            }
         }
         impl ::core::convert::From<::buffa::OwnedView<SettingsRequestView<'static>>>
         for SettingsRequestOwnedView {
@@ -41448,16 +40720,6 @@ pub mod __buffa {
             pub temperature_unit: ::buffa::EnumValue<super::super::TemperatureUnit>,
             /// Field 8: `unit_system`
             pub unit_system: ::buffa::EnumValue<super::super::UnitSystem>,
-            /// Field 9: `pool`
-            pub pool: ::buffa::MessageFieldView<
-                super::super::__buffa::view::PoolConfigView<'a>,
-            >,
-            /// Field 10: `hostname`
-            pub hostname: ::core::option::Option<&'a str>,
-            /// Field 11: `network`
-            pub network: ::buffa::MessageFieldView<
-                super::super::__buffa::view::NetworkConfigView<'a>,
-            >,
         }
         impl<'a> ::buffa::MessageView<'a> for SettingsDataResponseView<'a> {
             type Owned = super::super::SettingsDataResponse;
@@ -41547,63 +40809,6 @@ pub mod __buffa {
                             ::buffa::types::decode_int32(&mut cur)?,
                         );
                     }
-                    9u32 => {
-                        ::buffa::encoding::check_wire_type(
-                            tag,
-                            ::buffa::encoding::WireType::LengthDelimited,
-                        )?;
-                        let __sub_ctx = ctx.descend()?;
-                        let sub = ::buffa::types::borrow_bytes(&mut cur)?;
-                        match view.pool.as_mut() {
-                            Some(existing) => {
-                                ::buffa::MessageView::merge_into_view(
-                                    existing,
-                                    sub,
-                                    __sub_ctx,
-                                )?
-                            }
-                            None => {
-                                view.pool = ::buffa::MessageFieldView::set(
-                                    <super::super::__buffa::view::PoolConfigView as ::buffa::MessageView>::decode_view_ctx(
-                                        sub,
-                                        __sub_ctx,
-                                    )?,
-                                );
-                            }
-                        }
-                    }
-                    10u32 => {
-                        ::buffa::encoding::check_wire_type(
-                            tag,
-                            ::buffa::encoding::WireType::LengthDelimited,
-                        )?;
-                        view.hostname = Some(::buffa::types::borrow_str(&mut cur)?);
-                    }
-                    11u32 => {
-                        ::buffa::encoding::check_wire_type(
-                            tag,
-                            ::buffa::encoding::WireType::LengthDelimited,
-                        )?;
-                        let __sub_ctx = ctx.descend()?;
-                        let sub = ::buffa::types::borrow_bytes(&mut cur)?;
-                        match view.network.as_mut() {
-                            Some(existing) => {
-                                ::buffa::MessageView::merge_into_view(
-                                    existing,
-                                    sub,
-                                    __sub_ctx,
-                                )?
-                            }
-                            None => {
-                                view.network = ::buffa::MessageFieldView::set(
-                                    <super::super::__buffa::view::NetworkConfigView as ::buffa::MessageView>::decode_view_ctx(
-                                        sub,
-                                        __sub_ctx,
-                                    )?,
-                                );
-                            }
-                        }
-                    }
                     2u32 => {
                         ::buffa::encoding::check_wire_type(
                             tag,
@@ -41661,25 +40866,6 @@ pub mod __buffa {
                     number_format: self.number_format,
                     temperature_unit: self.temperature_unit,
                     unit_system: self.unit_system,
-                    pool: match self.pool.as_option() {
-                        Some(v) => {
-                            ::buffa::MessageField::<
-                                super::super::PoolConfig,
-                                ::buffa::Inline<super::super::PoolConfig>,
-                            >::some(v.to_owned_from_source(__buffa_src)?)
-                        }
-                        None => ::buffa::MessageField::none(),
-                    },
-                    hostname: self.hostname.map(|s| s.to_string()),
-                    network: match self.network.as_option() {
-                        Some(v) => {
-                            ::buffa::MessageField::<
-                                super::super::NetworkConfig,
-                                ::buffa::Inline<super::super::NetworkConfig>,
-                            >::some(v.to_owned_from_source(__buffa_src)?)
-                        }
-                        None => ::buffa::MessageField::none(),
-                    },
                     ..::core::default::Default::default()
                 })
             }
@@ -41734,25 +40920,6 @@ pub mod __buffa {
                         size += 1u64 + ::buffa::types::int32_encoded_len(val) as u64;
                     }
                 }
-                if self.pool.is_set() {
-                    let __slot = __cache.reserve();
-                    let inner_size = self.pool.compute_size(__cache);
-                    __cache.set(__slot, inner_size);
-                    size
-                        += 1u64 + ::buffa::encoding::varint_len(inner_size as u64) as u64
-                            + inner_size as u64;
-                }
-                if let Some(ref v) = self.hostname {
-                    size += 1u64 + ::buffa::types::string_encoded_len(v) as u64;
-                }
-                if self.network.is_set() {
-                    let __slot = __cache.reserve();
-                    let inner_size = self.network.compute_size(__cache);
-                    __cache.set(__slot, inner_size);
-                    size
-                        += 1u64 + ::buffa::encoding::varint_len(inner_size as u64) as u64
-                            + inner_size as u64;
-                }
                 ::buffa::saturate_size(size)
             }
             #[allow(clippy::needless_borrow)]
@@ -41803,25 +40970,6 @@ pub mod __buffa {
                     if val != 0 {
                         ::buffa::types::put_int32_field(8u32, val, buf);
                     }
-                }
-                if self.pool.is_set() {
-                    ::buffa::types::put_len_delimited_header(
-                        9u32,
-                        u64::from(__cache.consume_next()),
-                        buf,
-                    );
-                    self.pool.write_to(__cache, buf);
-                }
-                if let Some(ref v) = self.hostname {
-                    ::buffa::types::put_string_field(10u32, v, buf);
-                }
-                if self.network.is_set() {
-                    ::buffa::types::put_len_delimited_header(
-                        11u32,
-                        u64::from(__cache.consume_next()),
-                        buf,
-                    );
-                    self.network.write_to(__cache, buf);
                 }
             }
         }
@@ -41960,29 +41108,6 @@ pub mod __buffa {
             #[must_use]
             pub fn unit_system(&self) -> ::buffa::EnumValue<super::super::UnitSystem> {
                 self.0.reborrow().unit_system
-            }
-            /// Field 9: `pool`
-            #[must_use]
-            pub fn pool(
-                &self,
-            ) -> &::buffa::MessageFieldView<
-                super::super::__buffa::view::PoolConfigView<'_>,
-            > {
-                &self.0.reborrow().pool
-            }
-            /// Field 10: `hostname`
-            #[must_use]
-            pub fn hostname(&self) -> ::core::option::Option<&'_ str> {
-                self.0.reborrow().hostname
-            }
-            /// Field 11: `network`
-            #[must_use]
-            pub fn network(
-                &self,
-            ) -> &::buffa::MessageFieldView<
-                super::super::__buffa::view::NetworkConfigView<'_>,
-            > {
-                &self.0.reborrow().network
             }
         }
         impl ::core::convert::From<::buffa::OwnedView<SettingsDataResponseView<'static>>>
@@ -58889,10 +58014,6 @@ pub use self::__buffa::view::WifiStatusResponseOwnedView;
 pub use self::__buffa::view::WifiSavedNetworksResponseView;
 #[doc(inline)]
 pub use self::__buffa::view::WifiSavedNetworksResponseOwnedView;
-#[doc(inline)]
-pub use self::__buffa::view::PoolConfigView;
-#[doc(inline)]
-pub use self::__buffa::view::PoolConfigOwnedView;
 #[doc(inline)]
 pub use self::__buffa::view::SettingsRequestView;
 #[doc(inline)]

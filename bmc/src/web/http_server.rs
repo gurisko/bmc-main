@@ -937,7 +937,6 @@ mod tests {
                             "alarm_supported": true,
                             "wifi_supported": true,
                             "ethernet_supported": false,
-                            "mining_supported": false,
                             "product_name": "Braiins Deck",
                         }}),
                         "browser clients rely on the platform JSON field names and values"

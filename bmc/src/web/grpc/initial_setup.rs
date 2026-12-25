@@ -25,74 +25,53 @@ use super::language::save_language;
 use super::system::into_grpc_timezone;
 use crate::config::ConfigHandle;
 use crate::i18n::{I18nMarker, Languages};
-use crate::initial_setup::{DeviceSetupError, WifiSetupError};
-use crate::web::grpc::network::{
-    into_network_config, parse_network_config, scan_wifi_response, try_into_wifi_network_config,
-};
+use crate::initial_setup::DeviceSetupError;
+use crate::web::grpc::network::{scan_wifi_response, try_into_wifi_network_config};
 use crate::web::grpc::shared::{
     StatusExt as _, ToStatus, bad_request, internal_error, missing_value, require_state,
     try_from_number_style, violation,
 };
-use crate::wifi_setup::SetupJoin;
 use crate::{
     BmcManager,
-    initial_setup::{DeviceSetupConfig, InitialSetup, MinerSetupParams, PoolEntry, SkipWifiError},
-    manager::{BmcState, WifiNetworkConfig},
+    initial_setup::{DeviceSetupConfig, InitialSetup, SkipWifiError},
+    manager::BmcState,
 };
 use bmc_grpc::google::rpc::bad_request::FieldViolation;
 use bmc_grpc::web::{
-    DateFormat, InitialSetupService as GrpcInitialSetupService, PoolConfig, ScanWifiResponse,
+    DateFormat, InitialSetupService as GrpcInitialSetupService, ScanWifiResponse,
     SetLanguageRequest, SetWifiRequest, SettingsDataResponse, SettingsRequest, TemperatureUnit,
     TimeFormat, UnitSystem,
 };
 use bmc_intl::{Intl, format_message};
-use bmc_net_types::network::HostnameError;
 use bmc_platform::HardwareProfile;
-use buffa::EnumValue;
-use buffa_types::google::protobuf::Empty;
-use connectrpc::{ConnectError, RequestContext, Response, ServiceRequest, ServiceResult};
-
-const SOLO_POOL_URL: &str = "stratum+tcp://solo.stratum.braiins.com:3333";
 use bmc_shared_time::time::{DateLayout, TimeSystem, Timezone};
 use bmc_shared_utils::temperature::TemperatureUnit as ConfigTemperatureUnit;
 use bmc_shared_utils::unit_system::UnitSystem as ConfigUnitSystem;
 use bmc_upgrade::firmware::FirmwareIndex;
+use buffa::EnumValue;
+use buffa_types::google::protobuf::Empty;
+use connectrpc::{ConnectError, RequestContext, Response, ServiceRequest, ServiceResult};
 use std::{str::FromStr, sync::Arc};
 use tokio::sync::RwLock;
-use tracing::{error, info, warn};
+use tracing::warn;
 
-#[derive(Clone)]
-pub(crate) struct InitialSetupService<T>
-where
-    T: BmcManager,
-{
+pub(crate) struct InitialSetupService<T: BmcManager, F: FirmwareIndex> {
     manager: Arc<T>,
-    product_setup: Arc<dyn ProductSetup>,
+    initial_setup: InitialSetup<T, F>,
     config_handle: Arc<RwLock<ConfigHandle>>,
     i18n: I18nMarker,
 }
 
-impl<T> InitialSetupService<T>
-where
-    T: BmcManager,
-{
-    pub(crate) fn new<F: FirmwareIndex>(
+impl<T: BmcManager, F: FirmwareIndex> InitialSetupService<T, F> {
+    pub(crate) fn new(
         manager: Arc<T>,
         initial_setup: InitialSetup<T, F>,
         i18n: I18nMarker,
     ) -> Self {
-        let mining_supported = HardwareProfile::for_product(manager.platform().product())
-            .capabilities()
-            .mining_supported;
         let config_handle = initial_setup.config_handle();
-        let product_setup: Arc<dyn ProductSetup> = if mining_supported {
-            Arc::new(MinerSetup::new(initial_setup))
-        } else {
-            Arc::new(DisplaySetup::new(initial_setup))
-        };
         Self {
             manager,
-            product_setup,
+            initial_setup,
             config_handle,
             i18n,
         }
@@ -149,10 +128,7 @@ where
     }
 }
 
-impl<T> GrpcInitialSetupService for InitialSetupService<T>
-where
-    T: BmcManager,
-{
+impl<T: BmcManager, F: FirmwareIndex> GrpcInitialSetupService for InitialSetupService<T, F> {
     async fn set_wifi(
         &self,
         ctx: RequestContext,
@@ -176,8 +152,8 @@ where
             ));
         };
 
-        self.product_setup
-            .connect_wifi(config, setup)
+        self.initial_setup
+            .connect_to_wifi(config, setup)
             .or_status(&intl)?;
         Response::ok(Empty::default())
     }
@@ -189,7 +165,17 @@ where
     ) -> ServiceResult<Empty> {
         let intl = intl(&ctx);
         self.require_wifi_setup(&intl).await?;
-        self.product_setup.skip_wifi(&intl).await?;
+        let wired = HardwareProfile::for_product(self.manager.platform().product())
+            .capabilities()
+            .ethernet_supported;
+        if !wired {
+            return Err(ConnectError::failed_precondition(format_message!(
+                intl,
+                default_message: "Wi-Fi setup is required on this device.",
+                description: "Error when skipping the setup's Wi-Fi step on a device that cannot work without Wi-Fi",
+            )));
+        }
+        self.initial_setup.skip_wifi().await.or_status(&intl)?;
         Response::ok(Empty::default())
     }
 
@@ -211,7 +197,7 @@ where
     ) -> ServiceResult<SettingsDataResponse> {
         let intl = intl(&ctx);
         self.require_device_settings_step(&intl).await?;
-        if self.product_setup.in_progress() {
+        if self.initial_setup.in_progress() {
             return Err(ConnectError::unavailable(format_message!(
                 intl,
                 default_message: "The device is still applying the settings from the setup.",
@@ -226,23 +212,6 @@ where
             .await
             .localization_config()
             .formats(self.i18n.languages());
-        let hostname = self.manager.network_manager().hostname().await;
-        let network = self
-            .manager
-            .network_manager()
-            .network_config()
-            .await
-            .as_ref()
-            .map(into_network_config);
-
-        let mining_supported = HardwareProfile::for_product(self.manager.platform().product())
-            .capabilities()
-            .mining_supported;
-        let pool = mining_supported.then(|| PoolConfig {
-            url: SOLO_POOL_URL.to_owned(),
-            user: String::new(),
-            password: None,
-        });
 
         Response::ok(SettingsDataResponse {
             timezones,
@@ -252,9 +221,6 @@ where
             number_format: map_number_style_to_proto(number_format).into(),
             temperature_unit: TemperatureUnit::Celsius.into(),
             unit_system: UnitSystem::Metric.into(),
-            pool: pool.into(),
-            hostname,
-            network: network.into(),
         })
     }
 
@@ -266,9 +232,12 @@ where
         let intl = intl(&ctx);
         self.require_device_settings_step(&intl).await?;
 
-        self.product_setup
-            .setup_device(&intl, request.to_owned_message(), self.i18n.languages())
-            .await?;
+        let config = parse_device_setup(&intl, request.to_owned_message(), self.i18n.languages())
+            .map_err(|violations| bad_request(&intl, violations))?;
+        self.initial_setup
+            .setup_device(config)
+            .await
+            .or_status(&intl)?;
 
         Response::ok(Empty::default())
     }
@@ -282,186 +251,6 @@ where
         self.require_setup(&intl).await?;
         save_language(&intl, &self.config_handle, request.language).await?;
         Response::ok(Empty::default())
-    }
-}
-
-/// Per-product initial-setup process. The wire format is shared; each product
-/// implements the steps it actually runs.
-#[async_trait::async_trait]
-pub(crate) trait ProductSetup: Send + Sync {
-    fn connect_wifi(
-        &self,
-        config: WifiNetworkConfig,
-        setup: SetupJoin,
-    ) -> Result<(), WifiSetupError>;
-    async fn skip_wifi(&self, intl: &Intl) -> Result<(), ConnectError>;
-    async fn setup_device(
-        &self,
-        intl: &Intl,
-        request: SettingsRequest,
-        languages: Languages,
-    ) -> Result<(), ConnectError>;
-    fn in_progress(&self) -> bool;
-}
-
-/// Display device (Deck)
-pub(crate) struct DisplaySetup<T: BmcManager, F: FirmwareIndex> {
-    inner: InitialSetup<T, F>,
-}
-
-impl<T: BmcManager, F: FirmwareIndex> DisplaySetup<T, F> {
-    fn new(inner: InitialSetup<T, F>) -> Self {
-        Self { inner }
-    }
-}
-
-#[async_trait::async_trait]
-impl<T: BmcManager, F: FirmwareIndex> ProductSetup for DisplaySetup<T, F> {
-    fn connect_wifi(
-        &self,
-        config: WifiNetworkConfig,
-        setup: SetupJoin,
-    ) -> Result<(), WifiSetupError> {
-        self.inner.connect_to_wifi(config, setup)
-    }
-
-    async fn skip_wifi(&self, intl: &Intl) -> Result<(), ConnectError> {
-        Err(ConnectError::failed_precondition(format_message!(
-            intl,
-            default_message: "Wi-Fi setup is required on this device.",
-            description: "Error when skipping the setup's Wi-Fi step on a device that cannot work without Wi-Fi",
-        )))
-    }
-
-    fn in_progress(&self) -> bool {
-        self.inner.in_progress()
-    }
-
-    async fn setup_device(
-        &self,
-        intl: &Intl,
-        request: SettingsRequest,
-        languages: Languages,
-    ) -> Result<(), ConnectError> {
-        let config =
-            parse_device_setup(intl, request, languages).map_err(|v| bad_request(intl, v))?;
-        self.inner.setup_device(config).await.or_status(intl)
-    }
-}
-
-pub(crate) struct MinerSetup<T: BmcManager, F: FirmwareIndex> {
-    inner: InitialSetup<T, F>,
-}
-
-impl<T: BmcManager, F: FirmwareIndex> MinerSetup<T, F> {
-    fn new(inner: InitialSetup<T, F>) -> Self {
-        Self { inner }
-    }
-}
-
-#[async_trait::async_trait]
-impl<T: BmcManager, F: FirmwareIndex> ProductSetup for MinerSetup<T, F> {
-    fn connect_wifi(
-        &self,
-        config: WifiNetworkConfig,
-        setup: SetupJoin,
-    ) -> Result<(), WifiSetupError> {
-        self.inner.connect_to_wifi(config, setup)
-    }
-
-    async fn skip_wifi(&self, intl: &Intl) -> Result<(), ConnectError> {
-        self.inner.skip_wifi().await.or_status(intl)
-    }
-
-    fn in_progress(&self) -> bool {
-        self.inner.in_progress()
-    }
-
-    async fn setup_device(
-        &self,
-        intl: &Intl,
-        request: SettingsRequest,
-        languages: Languages,
-    ) -> Result<(), ConnectError> {
-        // NOTE: every field is checked before anything is written, so a rejected
-        // request leaves the device untouched and names each offending field.
-        let pool = request.pool.clone().into_option();
-        let hostname = request.hostname.clone();
-        let mut field_violations = miner_form_violations(intl, pool.as_ref(), hostname.as_deref());
-
-        let network = match request.network.as_option() {
-            None => None,
-            Some(config) => {
-                match parse_network_config(intl, config, "network.protocol", "network.static.") {
-                    Ok(config) => Some(config),
-                    Err(violations) => {
-                        field_violations.extend(violations);
-                        None
-                    }
-                }
-            }
-        };
-
-        let device = match parse_device_setup(intl, request, languages) {
-            Ok(device) => Some(device),
-            Err(violations) => {
-                field_violations.extend(violations);
-                None
-            }
-        };
-
-        if !field_violations.is_empty() {
-            return Err(bad_request(intl, field_violations));
-        }
-        let pool = pool.expect("BUG: a missing pool is reported as a field violation");
-        let device = device.expect("BUG: an invalid device setup is reported as field violations");
-
-        let params = MinerSetupParams {
-            device,
-            network,
-            hostname,
-            pool: PoolEntry {
-                url: pool.url,
-                user: pool.user,
-                password: pool.password,
-            },
-        };
-
-        self.inner.setup_miner(params).await.or_status(intl)
-    }
-}
-
-fn hostname_refusal(intl: &Intl, error: &HostnameError) -> String {
-    let count = |max: usize| u64::try_from(max).expect("BUG: a usize limit fits u64");
-    match error {
-        HostnameError::Empty => missing_value(intl),
-        HostnameError::Character { .. } => format_message!(
-            intl,
-            default_message: "Use only letters, digits and hyphens, separated by dots",
-            description: "Error under the device's hostname field",
-        ),
-        HostnameError::TooLong { max } => format_message!(
-            intl,
-            default_message: "{max, plural, one {Use at most {max} character} other {Use at most {max} characters}}",
-            description: "Error under the device's hostname field when the name is too long, max is always 253",
-            values: { max: count(*max) },
-        ),
-        HostnameError::EmptyLabel { .. } => format_message!(
-            intl,
-            default_message: "Don't start or end the name with a dot, or put two dots together",
-            description: "Error under the device's hostname field when a dot leads, ends or doubles in the name",
-        ),
-        HostnameError::LabelTooLong { max, .. } => format_message!(
-            intl,
-            default_message: "{max, plural, one {Use at most {max} character between dots} other {Use at most {max} characters between dots}}",
-            description: "Error under the device's hostname field when a part between dots is too long, max is always 63",
-            values: { max: count(*max) },
-        ),
-        HostnameError::HyphenAtLabelEdge { .. } => format_message!(
-            intl,
-            default_message: "Don't start or end the name, or a part between dots, with a hyphen",
-            description: "Error under the device's hostname field when a part between dots starts or ends with a hyphen",
-        ),
     }
 }
 
@@ -485,77 +274,20 @@ impl ToStatus for SkipWifiError {
 impl ToStatus for DeviceSetupError {
     fn to_status(&self, intl: &Intl) -> ConnectError {
         match self {
-            DeviceSetupError::InProgress => info!("Initial setup refused: {self}"),
-            // Logged where it failed, before the device reboots.
-            DeviceSetupError::StartServices(_) => {}
-            DeviceSetupError::NetworkNotReady => warn!("Initial setup failed: {self}"),
-            DeviceSetupError::NoOutcome => error!("Initial setup failed: {self}"),
             DeviceSetupError::SetTimezone(cause)
             | DeviceSetupError::SetPassword(cause)
             | DeviceSetupError::SyncConfigData(cause)
             | DeviceSetupError::UpdateDeviceState(cause)
-            | DeviceSetupError::EnableAutoUpgrade(cause)
-            | DeviceSetupError::ApplyNetwork(cause)
-            | DeviceSetupError::WritePoolConfig(cause) => {
+            | DeviceSetupError::EnableAutoUpgrade(cause) => {
                 warn!(error = %format_args!("{cause:#}"), "Initial setup failed: {self}");
             }
         }
-        match self {
-            DeviceSetupError::InProgress => ConnectError::failed_precondition(format_message!(
-                intl,
-                default_message: "The device is still applying the settings from the setup.",
-                description: "Error when the setup's final form is sent again while the device is still applying it",
-            )),
-            DeviceSetupError::SetTimezone(..)
-            | DeviceSetupError::SetPassword(..)
-            | DeviceSetupError::SyncConfigData(..)
-            | DeviceSetupError::UpdateDeviceState(..)
-            | DeviceSetupError::EnableAutoUpgrade(..)
-            | DeviceSetupError::ApplyNetwork(..)
-            | DeviceSetupError::NetworkNotReady
-            | DeviceSetupError::NoOutcome
-            | DeviceSetupError::WritePoolConfig(..)
-            | DeviceSetupError::StartServices(..) => ConnectError::internal(format_message!(
-                intl,
-                default_message: "Failed to save the device settings!",
-                description: "Error when the device could not apply the settings from the setup's final form",
-            )),
-        }
+        ConnectError::internal(format_message!(
+            intl,
+            default_message: "Failed to save the device settings!",
+            description: "Error when the device could not apply the settings from the setup's final form",
+        ))
     }
-}
-
-fn miner_form_violations(
-    intl: &Intl,
-    pool: Option<&PoolConfig>,
-    hostname: Option<&str>,
-) -> Vec<FieldViolation> {
-    let mut field_violations = vec![];
-
-    match pool {
-        None => field_violations.push(violation("pool", missing_value(intl))),
-        Some(pool) => {
-            if url::Url::parse(&pool.url).is_err() {
-                let description = format_message!(
-                    intl,
-                    default_message: "Invalid URL!",
-                    description: "Error under the mining pool's address field",
-                );
-                field_violations.push(violation("pool.url", description));
-            }
-            if pool.user.trim().is_empty() {
-                field_violations.push(violation("pool.user", missing_value(intl)));
-            }
-        }
-    }
-
-    if let Some(hostname) = hostname
-        && let Err(err) = bmc_net::validate_hostname(hostname)
-    {
-        warn!("Refused the hostname: {err}");
-        field_violations.push(violation("hostname", hostname_refusal(intl, &err)));
-    }
-
-    field_violations
 }
 
 fn parse_device_setup(
@@ -708,11 +440,9 @@ mod tests {
         StubFirmwareIndex, StubManager, StubPackageBackend, StubWidgetLifecycle,
     };
     use crate::web::grpc::tests::{
-        assert_worded, no_session, reasons, status_text, the_reason, violation_fields, wire_request,
+        assert_worded, no_session, reasons, status_text, violation_fields, wire_request,
     };
-    use bmc_grpc::web::{
-        NetworkConfig, NetworkConfigStatic, NumberFormat, network_config::Protocol,
-    };
+    use bmc_grpc::web::NumberFormat;
     use bmc_intl::Language;
     use bmc_net::mock::MockNetworkManager;
     use bmc_platform::BosPlatform;
@@ -728,46 +458,12 @@ mod tests {
 
     #[test]
     fn every_refused_setup_field_is_worded() {
-        let bad_url = PoolConfig {
-            url: "1".to_owned(),
-            user: "1".to_owned(),
-            ..PoolConfig::default()
-        };
         assert_worded(|intl| {
-            let mut refusals = vec![
-                the_reason(miner_form_violations(intl, None, None)),
-                the_reason(miner_form_violations(intl, Some(&bad_url), None)),
-            ];
-            let [_pool, hostname] = reasons(miner_form_violations(intl, None, Some("-")));
-            refusals.push(hostname);
-            refusals.extend(reasons::<6>(
+            reasons::<6>(
                 parse_device_setup(intl, SettingsRequest::default(), Languages::Offered)
                     .expect_err("BUG: an empty form leaves every field unchosen"),
-            ));
-            let hostname = String::new;
-            refusals.extend(
-                [
-                    HostnameError::Character {
-                        hostname: hostname(),
-                    },
-                    HostnameError::TooLong { max: 1 },
-                    HostnameError::TooLong { max: 2 },
-                    HostnameError::EmptyLabel {
-                        hostname: hostname(),
-                    },
-                    HostnameError::LabelTooLong {
-                        hostname: hostname(),
-                        max: 1,
-                    },
-                    HostnameError::LabelTooLong {
-                        hostname: hostname(),
-                        max: 2,
-                    },
-                ]
-                .iter()
-                .map(|error| hostname_refusal(intl, error)),
-            );
-            refusals
+            )
+            .to_vec()
         });
     }
 
@@ -778,7 +474,6 @@ mod tests {
                 status_text(&SkipWifiError::NoEthernet.to_status(intl)),
                 status_text(&SkipWifiError::InProgress.to_status(intl)),
                 status_text(&DeviceSetupError::SetPassword(anyhow::anyhow!("1")).to_status(intl)),
-                status_text(&DeviceSetupError::InProgress.to_status(intl)),
             ]
         });
     }
@@ -888,28 +583,6 @@ mod tests {
     }
 
     #[test]
-    fn a_wrong_address_quotes_what_was_typed() {
-        let config = NetworkConfig {
-            protocol: Some(Protocol::Static(NetworkConfigStatic {
-                address: "not-an-address".to_owned(),
-                netmask: "255.255.255.0".to_owned(),
-                gateway: "192.168.1.1".to_owned(),
-                dns_servers: vec![],
-            })),
-        };
-
-        let violations = parse_network_config(&english(), &config, "protocol", "")
-            .expect_err("BUG: the address does not parse");
-
-        assert_eq!(violations.len(), 1);
-        assert_eq!(violations[0].field, "address");
-        assert_eq!(
-            violations[0].description,
-            "not-an-address is not a valid IPv4."
-        );
-    }
-
-    #[test]
     fn a_refused_form_says_so_above_its_fields() {
         let error = bad_request(
             &english(),
@@ -923,43 +596,12 @@ mod tests {
         assert_eq!(violation_fields(&error), ["ssid"]);
     }
 
-    #[test]
-    fn a_refused_hostname_names_the_rule_it_breaks() {
-        let refusal = |hostname: &str| {
-            let error =
-                bmc_net::validate_hostname(hostname).expect_err("BUG: the hostname breaks a rule");
-            hostname_refusal(&english(), &error)
-        };
-
-        let characters = "Use only letters, digits and hyphens, separated by dots";
-        let dots = "Don't start or end the name with a dot, or put two dots together";
-
-        assert_eq!(refusal(""), "Missing value!");
-        assert_eq!(refusal("host name"), characters);
-        assert_eq!(refusal(&"设备".repeat(85)), characters);
-        assert_eq!(
-            refusal(&format!("{}ab", "abc.".repeat(63))),
-            "Use at most 253 characters"
-        );
-        for hostname in ["miner..lan", ".miner", "miner."] {
-            assert_eq!(refusal(hostname), dots, "{hostname:?}");
-        }
-        assert_eq!(
-            refusal(&"a".repeat(64)),
-            "Use at most 63 characters between dots"
-        );
-        assert_eq!(
-            refusal("-miner"),
-            "Don't start or end the name, or a part between dots, with a hyphen"
-        );
-    }
-
     #[tokio::test]
     async fn while_a_setup_applies_the_settings_the_page_is_told_to_ask_again() {
-        let miner = Miner::at_the_settings_step(Arc::new(AtomicBool::new(true))).await;
+        let deck = Deck::at_the_settings_step(Arc::new(AtomicBool::new(true))).await;
 
         wire_request!(request, Empty::default());
-        let error = miner
+        let error = deck
             .service
             .get_settings_data(no_session(), request)
             .await
@@ -972,26 +614,58 @@ mod tests {
         );
     }
 
-    /// A miner at the settings step whose setup flag is the one the test passes in.
-    struct Miner {
-        service: InitialSetupService<StubManager>,
+    #[tokio::test]
+    async fn a_deck_cannot_skip_the_wifi_step() {
+        let deck = Deck::at_the_wifi_step().await;
+
+        wire_request!(request, Empty::default());
+        let error = deck
+            .service
+            .skip_wifi(no_session(), request)
+            .await
+            .expect_err("a Deck has no cable to continue setting up over");
+
+        assert_eq!(error.code, ErrorCode::FailedPrecondition);
+        assert_eq!(
+            error.message.as_deref(),
+            Some("Wi-Fi setup is required on this device."),
+            "refused for having no cable, not for being at the wrong step"
+        );
+    }
+
+    /// A Deck at a setup step, with the setup flag the test passes in.
+    struct Deck {
+        service: InitialSetupService<StubManager, StubFirmwareIndex>,
         _dir: tempfile::TempDir,
         _timezone: watch::Sender<Timezone>,
     }
 
-    impl Miner {
+    impl Deck {
         async fn at_the_settings_step(in_progress: Arc<AtomicBool>) -> Self {
+            Self::with_network(
+                MockNetworkManager::with_provisioning(false, true),
+                in_progress,
+            )
+            .await
+        }
+
+        async fn at_the_wifi_step() -> Self {
+            Self::with_network(
+                MockNetworkManager::with_provisioning(true, true),
+                Arc::new(AtomicBool::new(false)),
+            )
+            .await
+        }
+
+        async fn with_network(network: MockNetworkManager, in_progress: Arc<AtomicBool>) -> Self {
             let dir = tempfile::tempdir().expect("BUG: test tempdir creation must succeed");
-            let platform = BosPlatform::Bmm1;
+            let platform = BosPlatform::Bmc1;
             let (config, _accounts) = ConfigHandle::init(
                 dir.path().join("config.json"),
                 crate::config::ConfigDefaults::for_tests(platform.product()),
             )
             .await;
-            let manager = Arc::new(
-                StubManager::with_network(MockNetworkManager::with_provisioning(false, true))
-                    .on(platform),
-            );
+            let manager = Arc::new(StubManager::with_network(network).on(platform));
             let (timezone, timezone_receiver) = watch::channel(Timezone::default());
             let upgrades = SystemUpgradeService::new(
                 StubFirmwareIndex,

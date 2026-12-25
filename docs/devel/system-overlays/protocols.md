@@ -116,8 +116,7 @@ Requests:
 
 - `destroy` — Destructor.
 - `finish_setup` — Since v3. Finish the setup with the settings the device has. Success is the `device_setup_success`
-  step of `setup_progress`; a refusal or a failure is `finish_setup_failed`. bmc refuses it outside the settings step
-  and on a miner, which takes its pool on the settings page.
+  step of `setup_progress`; a refusal or a failure is `finish_setup_failed`. bmc refuses it outside the settings step.
 
 Events:
 
@@ -302,16 +301,16 @@ left, not a fresh full interval.
 
 ## `deck_platform_v1`
 
-New for the mining-status pickaxe, and generic on purpose: it carries the subset of the hardware platform's capability
-set that system overlays consume, since version 2 the product's display name, since version 3 the display's size and
-shape, since version 4 whether a plugged-in cable takes the setup AP down, and since version 5 the system and packages
-versions. The capabilities come from `bmc_platform::HardwareCapabilities`, which bmc also serves to browsers as
-`window.SYSTEM.capabilities`, so an overlay can gate a function on what the board supports without reading the product
-name itself; the name is for copy that addresses the user ("Your Braiins Deck is connected!"), and no client branches on
-it. A capability needed by an overlay goes here first, unless it comes with a protocol of its own, whose global is then
-offered only where the board has it, as `deck_wifi_setup_v1` and `deck_alarm_management_v1` are (see the "Geometry
-versus capability" rule in [`README.md`](README.md)); `deck_settings_v1`'s own `capabilities` bitfield predates it and
-stays where it is because its bits describe controls the tray offers, not the board.
+Generic on purpose: it carries the subset of the hardware platform's capability set that system overlays consume, since
+version 2 the product's display name, since version 3 the display's size and shape, since version 4 whether a plugged-in
+cable takes the setup AP down, and since version 5 the system and packages versions. The capabilities come from
+`bmc_platform::HardwareCapabilities`, which bmc also serves to browsers as `window.SYSTEM.capabilities`, so an overlay
+can gate a function on what the board supports without reading the product name itself; the name is for copy that
+addresses the user ("Your Braiins Deck is connected!"), and no client branches on it. A capability needed by an overlay
+goes here first, unless it comes with a protocol of its own, whose global is then offered only where the board has it,
+as `deck_wifi_setup_v1` and `deck_alarm_management_v1` are (see the "Geometry versus capability" rule in
+[`README.md`](README.md)); `deck_settings_v1`'s own `capabilities` bitfield predates it and stays where it is because
+its bits describe controls the tray offers, not the board.
 
 ### `deck_platform_v1` (version 5)
 
@@ -323,9 +322,8 @@ Events:
 
 - `capabilities(capabilities: uint (enum bitfield))` — Emitted exactly once per resource, as the first event on bind;
   static for the compositor's lifetime.
-- `product_name(name: string)` — Since v2. The product's marketing name ("Braiins Deck", "Braiins Mini Miner"). Emitted
-  exactly once per resource, right after `capabilities`; static for the compositor's lifetime. A label for copy, never a
-  gate.
+- `product_name(name: string)` — Since v2. The product's marketing name, such as "Braiins Deck". Emitted exactly once
+  per resource, right after `capabilities`; static for the compositor's lifetime. A label for copy, never a gate.
 - `display_info(width: uint, height: uint, shape: uint (enum))` — Since v3. The panel's logical size and shape
   (`rectangular = 0`, `round = 1`). Emitted exactly once per resource, right after `product_name`; static for the
   compositor's lifetime.
@@ -336,10 +334,10 @@ Events:
   application's own. Sent right after `system_version`, and again whenever a package upgrade installs another. Left out
   on a device that cannot tell its version.
 
-The `capability` bitfield is `wifi = 1`, `ethernet = 2`, `mining = 4` (the board mines, and a BOS API answers on the
-local host), `boser_managed = 8` (retired, never set), and since v4 `cable_parks_setup_ap = 16` (a plugged-in cable
-takes the setup AP down, the same fact bmc picks its setup AP owner from), which a resource bound below v4 never sees. A
-client decodes unknown bits with `from_bits_truncate`, so a newer compositor adding a bit does not cost the known ones.
+The `capability` bitfield is `wifi = 1`, `ethernet = 2`, `mining = 4` (retired, never set), `boser_managed = 8`
+(retired, never set), and since v4 `cable_parks_setup_ap = 16` (a plugged-in cable takes the setup AP down, the same
+fact bmc picks its setup AP owner from), which a resource bound below v4 never sees. A client decodes unknown bits with
+`from_bits_truncate`, so a newer compositor adding a bit does not cost the known ones.
 
 **Responsibility split.** The compositor derives the bitfield and the name from the `HardwareProfile` it was started
 with (`platform.rs`, `caps_wire` and `Product::display_name`), so there is no second per-product table to keep in step.
@@ -348,10 +346,10 @@ and after each package upgrade, so the compositor keeps its bound resources to t
 side the framework delivers the set through `SystemOverlay::on_platform_capabilities` and the name through
 `SystemOverlay::on_platform_product_name`, both before any other protocol's events and before the first `tick`, gated on
 `uses_platform`, the same way the tray receives `SettingsCaps`. The device-info overlay is the consumer of the name: it
-addresses the user by it and picks its wording and artwork from the `wifi`, `ethernet` and `mining` bits. The settings
-tray reads `cable_parks_setup_ap` to decide whether a cable hides its setup view. The framework binds the protocol for
-every overlay and keeps `display_info` for itself: it becomes the `shape` of the `OverlayViewport` passed to `render`,
-round only for a surface that covers the whole panel.
+addresses the user by it and picks its wording from the `wifi` and `ethernet` bits. The settings tray reads
+`cable_parks_setup_ap` to decide whether a cable hides its setup view. The framework binds the protocol for every
+overlay and keeps `display_info` for itself: it becomes the `shape` of the `OverlayViewport` passed to `render`, round
+only for a surface that covers the whole panel.
 
 Anything else the board can tell an overlay about itself goes here as a version bump, not as a protocol of its own.
 

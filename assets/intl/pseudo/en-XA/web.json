@@ -106,10 +106,6 @@
     "source": "WEP Shared",
     "translation": "[ẆḖƤ Şħȧȧřḗḗḓ]"
   },
-  "0QLzxohl4D": {
-    "source": "Protocol",
-    "translation": "[Ƥřǿǿŧǿǿƈǿǿŀ]"
-  },
   "0VQ/N07D8f": {
     "source": "Invalid state, cannot move widget without combined scene!",
     "translation": "[Īƞṽȧȧŀīḓ şŧȧȧŧḗḗ, ƈȧȧƞƞǿǿŧ ḿǿǿṽḗḗ ẇīḓɠḗḗŧ ẇīŧħǿǿŭŭŧ ƈǿǿḿƀīƞḗḗḓ şƈḗḗƞḗḗ!]"
@@ -176,10 +172,6 @@
   "1OK0Tyma4D": {
     "source": "Downloading firmware",
     "translation": "[Ḓǿǿẇƞŀǿǿȧȧḓīƞɠ ƒīřḿẇȧȧřḗḗ]"
-  },
-  "1UlEAXGW0C": {
-    "source": "Netmask",
-    "translation": "[Ƞḗḗŧḿȧȧşķ]"
   },
   "1WwMZP3Z2/": {
     "source": "Select a Wi-Fi Network…",
@@ -585,10 +577,6 @@
     "source": "Forever",
     "translation": "[Ƒǿǿřḗḗṽḗḗř]"
   },
-  "BOXNKj1bEj": {
-    "source": "Mining Pool",
-    "translation": "[Ḿīƞīƞɠ Ƥǿǿǿǿŀ]"
-  },
   "BPnT3TVya+": {
     "source": "Small",
     "translation": "[Şḿȧȧŀŀ]"
@@ -609,10 +597,6 @@
     "source": "Play the sound",
     "translation": "[Ƥŀȧȧẏ ŧħḗḗ şǿǿŭŭƞḓ]",
     "description": "Screen-reader name of the button previewing an alarm sound"
-  },
-  "BnoW5VAdUi": {
-    "source": "DNS Servers",
-    "translation": "[ḒȠŞ Şḗḗřṽḗḗřş]"
   },
   "Bpaoa6Zflc": {
     "source": "Failed to delete alarm!",
@@ -718,10 +702,6 @@
   "Ev6SEFBkdw": {
     "source": "New Password",
     "translation": "[Ƞḗḗẇ Ƥȧȧşşẇǿǿřḓ]"
-  },
-  "EwRIOmjuqR": {
-    "source": "User",
-    "translation": "[Ŭşḗḗř]"
   },
   "F/Yedquj8Z": {
     "source": "To remove your password, please enter your current password.",
@@ -882,10 +862,6 @@
     "source": "Select a File",
     "translation": "[Şḗḗŀḗḗƈŧ ȧȧ Ƒīŀḗḗ]"
   },
-  "IqBkBltijz": {
-    "source": "DHCP",
-    "translation": "[ḒĦƇƤ]"
-  },
   "IqlxFbmoO5": {
     "source": "Reset to Factory Defaults",
     "translation": "[Řḗḗşḗḗŧ ŧǿǿ Ƒȧȧƈŧǿǿřẏ Ḓḗḗƒȧȧŭŭŀŧş]"
@@ -924,10 +900,6 @@
   "Jbgu7fFUrf": {
     "source": "Upgrade info not available!",
     "translation": "[Ŭƥɠřȧȧḓḗḗ īƞƒǿǿ ƞǿǿŧ ȧȧṽȧȧīŀȧȧƀŀḗḗ!]"
-  },
-  "JkSSY7O18o": {
-    "source": "Configure your mining pool and network to get your miner online.",
-    "translation": "[Ƈǿǿƞƒīɠŭŭřḗḗ ẏǿǿŭŭř ḿīƞīƞɠ ƥǿǿǿǿŀ ȧȧƞḓ ƞḗḗŧẇǿǿřķ ŧǿǿ ɠḗḗŧ ẏǿǿŭŭř ḿīƞḗḗř ǿǿƞŀīƞḗḗ.]"
   },
   "JpuxyvnBVd": {
     "source": "{label} (required)",
@@ -1510,10 +1482,6 @@
     "source": "Full Screen",
     "translation": "[Ƒŭŭŀŀ Şƈřḗḗḗḗƞ]"
   },
-  "bWjdfaXOzU": {
-    "source": "URL",
-    "translation": "[ŬŘĿ]"
-  },
   "bbcNCXdzeQ": {
     "source": "Upgrading the system",
     "translation": "[Ŭƥɠřȧȧḓīƞɠ ŧħḗḗ şẏşŧḗḗḿ]"
@@ -1645,10 +1613,6 @@
     "source": "Display widget has been successfully added.",
     "translation": "[Ḓīşƥŀȧȧẏ ẇīḓɠḗḗŧ ħȧȧş ƀḗḗḗḗƞ şŭŭƈƈḗḗşşƒŭŭŀŀẏ ȧȧḓḓḗḗḓ.]"
   },
-  "fCu/+nE6Za": {
-    "source": "Static",
-    "translation": "[Şŧȧȧŧīƈ]"
-  },
   "fEgeY9SDtN": {
     "source": "Next month",
     "translation": "[Ƞḗḗẋŧ ḿǿǿƞŧħ]",
@@ -1673,10 +1637,6 @@
   "fNH+GNUv5F": {
     "source": "Display Widget Added",
     "translation": "[Ḓīşƥŀȧȧẏ Ẇīḓɠḗḗŧ Ȧḓḓḗḗḓ]"
-  },
-  "fPyUaCQJug": {
-    "source": "The DHCP or static address configuration applies to the ethernet port.",
-    "translation": "[Ŧħḗḗ ḒĦƇƤ ǿǿř şŧȧȧŧīƈ ȧȧḓḓřḗḗşş ƈǿǿƞƒīɠŭŭřȧȧŧīǿǿƞ ȧȧƥƥŀīḗḗş ŧǿǿ ŧħḗḗ ḗḗŧħḗḗřƞḗḗŧ ƥǿǿřŧ.]"
   },
   "fV5Xr4T7bz": {
     "source": "Configure essential settings like time, network, and access to prepare your clock for use.",
@@ -2050,10 +2010,6 @@
     "source": "Medium",
     "translation": "[Ḿḗḗḓīŭŭḿ]"
   },
-  "ow4ny+CfIN": {
-    "source": "Ethernet Network",
-    "translation": "[Ḗŧħḗḗřƞḗḗŧ Ƞḗḗŧẇǿǿřķ]"
-  },
   "p5raJU0put": {
     "source": "Remove {widget}",
     "translation": "[Řḗḗḿǿǿṽḗḗ {widget}]",
@@ -2071,10 +2027,6 @@
     "source": "Preparing the picture…",
     "translation": "[Ƥřḗḗƥȧȧřīƞɠ ŧħḗḗ ƥīƈŧŭŭřḗḗ…]",
     "description": "Status of a widget picture setting while a picked picture is read and resized"
-  },
-  "pMcQckggwt": {
-    "source": "Gateway",
-    "translation": "[Ɠȧȧŧḗḗẇȧȧẏ]"
   },
   "pXjKUB8Zer": {
     "source": "Unknown error!",
@@ -2303,10 +2255,6 @@
   "u2EPPJoCNT": {
     "source": "Deleting {name} will unbind it from <b>{count, plural, one {{count} widget} other {{count} widgets}}</b>, which will stop using it.",
     "translation": "[Ḓḗḗŀḗḗŧīƞɠ {name} ẇīŀŀ ŭŭƞƀīƞḓ īŧ ƒřǿǿḿ <b>{count, plural, one {{count} ẇīḓɠḗḗŧ} other {{count} ẇīḓɠḗḗŧş}}</b>, ẇħīƈħ ẇīŀŀ şŧǿǿƥ ŭŭşīƞɠ īŧ.]"
-  },
-  "uJV0wUU6rg": {
-    "source": "IP Address",
-    "translation": "[ĪƤ Ȧḓḓřḗḗşş]"
   },
   "uPDgthpqmr": {
     "source": "Hostname",

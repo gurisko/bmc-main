@@ -307,7 +307,6 @@ egui_sgr = "0.3"
 egui_virtual_list = "0.10"
 embedded-hal = { version = "1.0.0" }
 etagere = "0.3"
-fake = "4"
 strsim = "0.11.1"
 # femtovg 0.20.4 passes GL_R8 as the Gray8 sub-upload format
 # on GLES3 and desktop GL; the gallery's desktop context needs GL_RED instead.

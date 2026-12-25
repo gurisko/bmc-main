@@ -404,11 +404,6 @@
     "translation": "请选择加密类型",
     "description": "Error under the Wi-Fi encryption field when nothing is chosen"
   },
-  "7nw60JTpaS": {
-    "source": "Don't start or end the name, or a part between dots, with a hyphen",
-    "translation": "名称及点号之间的各部分不能以连字符开头或结尾",
-    "description": "Error under the device's hostname field when a part between dots starts or ends with a hyphen"
-  },
   "7on05V2ELv": {
     "source": "Widget package rejected: manifest.json declares binary \"{declared}\", expected \"{expected}\".",
     "translation": "小组件软件包被拒绝：manifest.json 声明的二进制文件为“{declared}”，应为“{expected}”。",
@@ -899,11 +894,6 @@
     "translation": "使用默认设置继续？",
     "description": "Device-info setup, the title of the dialog that asks before finishing the setup on the device itself, keeping the settings it already has, instead of in a web browser"
   },
-  "KHno+BRDQE": {
-    "source": "Use only letters, digits and hyphens, separated by dots",
-    "translation": "只能使用字母、数字和连字符，并以点分隔",
-    "description": "Error under the device's hostname field"
-  },
   "KQQlEuBM8b": {
     "source": "Saving took too long",
     "translation": "保存超时",
@@ -1124,11 +1114,6 @@
     "translation": "无法将设置应用到小组件！",
     "description": "Error when a running widget did not take its changed settings"
   },
-  "Rh2wsuyizL": {
-    "source": "Invalid URL!",
-    "translation": "网址无效！",
-    "description": "Error under the mining pool's address field"
-  },
   "Rn6ggDTH9e": {
     "source": "Failed to save the number format!",
     "translation": "保存数字格式失败！",
@@ -1309,11 +1294,6 @@
     "translation": "重新配置 Wi-Fi",
     "description": "Device-info eyebrow above the setup screens while a device redoes its Wi-Fi"
   },
-  "V22hQ3Q9AS": {
-    "source": "The device is still applying the settings from the setup.",
-    "translation": "设备仍在应用设置流程中的设置。",
-    "description": "Error when the setup's final form is sent again while the device is still applying it"
-  },
   "VH1ha1g3d5": {
     "source": "This device does not support that transition effect.",
     "translation": "此设备不支持该过渡效果。",
@@ -1343,11 +1323,6 @@
     "source": "Cancel",
     "translation": "取消",
     "description": "Install and widget removal confirmation screens, the button that refuses to install or remove the widget; keep it short"
-  },
-  "WHbVPT51W7": {
-    "source": "Your device is being set up...",
-    "translation": "正在设置您的设备…",
-    "description": "Device-info title while a miner leaves its setup network for the chosen one"
   },
   "WL8AgmmVmt": {
     "source": "Cannot check for upgrade: the firmware index is unusable for this system version.",
@@ -2054,11 +2029,6 @@
     "translation": "完成",
     "description": "Device-info Wi-Fi setup, the on-screen keyboard's confirm key: keep what was typed and return to the form of a network typed in by hand; keep it short"
   },
-  "lZ4x6W8GoK": {
-    "source": "Don't start or end the name with a dot, or put two dots together",
-    "translation": "名称不能以点号开头或结尾，也不能连续使用两个点号",
-    "description": "Error under the device's hostname field when a dot leads, ends or doubles in the name"
-  },
   "lZCBeZ34LK": {
     "source": "Couldn't connect to {network}",
     "translation": "无法连接到 {network}",
@@ -2234,11 +2204,6 @@
     "translation": "场景 {number}",
     "description": "Scene editor, the title of an existing scene: its place in the scene list, counted from 1; number is a whole number"
   },
-  "p4zzj4kSpT": {
-    "source": "{max, plural, one {Use at most {max} character between dots} other {Use at most {max} characters between dots}}",
-    "translation": "{max, plural, other {点号之间的每一部分最多 {max} 个字符}}",
-    "description": "Error under the device's hostname field when a part between dots is too long, max is always 63"
-  },
   "pNBxerckHU": {
     "source": "Verifying packages",
     "translation": "正在校验软件包",
@@ -2253,11 +2218,6 @@
     "source": "The alarm name must be at most {max} bytes long.",
     "translation": "闹钟名称不能超过 {max} 字节。",
     "description": "Error under an alarm's name field when it is too long; max is a whole number"
-  },
-  "pTWfbjgRRY": {
-    "source": "{max, plural, one {Use at most {max} character} other {Use at most {max} characters}}",
-    "translation": "{max, plural, other {最多使用 {max} 个字符}}",
-    "description": "Error under the device's hostname field when the name is too long, max is always 253"
   },
   "pU1cDG8ooQ": {
     "source": "{limit, plural, one {Widget package rejected: \"{path}\" is nested deeper than {limit} directory.} other {Widget package rejected: \"{path}\" is nested deeper than {limit} directories.}}",
@@ -2438,6 +2398,11 @@
     "source": "Back",
     "translation": "返回",
     "description": "Device-info setup, the dialog's button that closes it and stays on the settings step's address and QR code"
+  },
+  "tcm6DL9Aa8": {
+    "source": "Your device is being set up...",
+    "translation": "正在设置您的设备…",
+    "description": "Device-info title while a device gives up its setup network and continues over its Ethernet cable"
   },
   "tjc63KHV4L": {
     "source": "Add",

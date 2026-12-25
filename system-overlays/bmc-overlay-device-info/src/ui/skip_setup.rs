@@ -36,8 +36,7 @@ use super::{Tier, content};
 /// and how far the dialog that asks first has got.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SetupSkip {
-    /// Outside the first setup, on a miner, which needs its pool from the browser,
-    /// before the settings step has its address,
+    /// Outside the first setup, before the settings step has its address,
     /// or with a compositor too old to take the request.
     Unavailable,
     Offered,

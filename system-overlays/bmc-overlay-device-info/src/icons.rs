@@ -35,8 +35,6 @@ const WIFI_ERROR: Svg = include_svg!("assets/wifi_error.svg");
 const SUCCESS: Svg = include_svg!("assets/success.svg");
 const REFRESH: Svg = include_svg!("assets/refresh.svg");
 const DESKTOP_CLOCK: Svg = include_svg!("assets/desktop_clock.svg");
-/// Miner device outline (BMM101), shown where the Deck screens show the clock.
-const MINER: Svg = include_svg!("assets/miner.svg");
 /// The cable itself, for the screens that wait on one instead of picturing the board.
 /// Resolves to the repo-root `assets/`, shared with the settings tray.
 const ETHERNET: Svg = include_svg!("assets/icons/ethernet.svg");
@@ -88,7 +86,6 @@ pub struct DeviceInfoIcons {
     pub success: Icon,
     pub refresh: Icon,
     pub desktop_clock: Icon,
-    pub miner: Icon,
     pub ethernet: Icon,
     pub ethernet_error: Icon,
     pub error: Icon,
@@ -129,7 +126,6 @@ pub fn register_icons(renderer: &mut dyn Renderer) -> DeviceInfoIcons {
         success: reg(&SUCCESS),
         refresh: reg(&REFRESH),
         desktop_clock: reg(&DESKTOP_CLOCK),
-        miner: reg(&MINER),
         // Its art fills its 24 px box, while screens
         // draw a picture at its authored size.
         ethernet: Icon {

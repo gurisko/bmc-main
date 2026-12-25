@@ -45,7 +45,6 @@ export interface Capabilities {
     combinedScenesSupported: boolean;
     wifiSupported: boolean;
     ethernetSupported: boolean;
-    miningSupported: boolean;
     soundSupported: boolean;
     ledSupported: boolean;
     alarmSupported: boolean;
@@ -88,7 +87,6 @@ function parseCapabilities(caps: unknown): Capabilities {
         combinedScenesSupported: caps.slot_grid != null,
         wifiSupported: bool(caps, 'wifi_supported'),
         ethernetSupported: bool(caps, 'ethernet_supported'),
-        miningSupported: bool(caps, 'mining_supported'),
         soundSupported: bool(caps, 'sound_supported'),
         ledSupported: bool(caps, 'led_supported'),
         alarmSupported: bool(caps, 'alarm_supported'),

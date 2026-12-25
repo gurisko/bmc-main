@@ -18,38 +18,18 @@
 // under any terms, and such a grant shall be considered distinct from
 // the grant above.
 
-//! Bottom-right corner status. Two indicators share the one surface:
-//!
-//! - the "OFFLINE" chip, mapped while the device has no routable IPv4;
-//! - the mining-status pickaxe, violet while the miner tunes and red while it
-//!   underperforms, is stopped, or cannot be reached. A miner that is simply
-//!   mining draws nothing.
-//!   It exists only where the compositor reports the `mining` platform capability.
-//!
-//! The chip wins the corner: while the device is offline the pickaxe is not
-//! drawn, and it comes back in its current state once connectivity returns.
-
-mod bos;
-mod mining;
-mod poller;
+//! Bottom-right corner status: the "OFFLINE" chip, mapped while the device
+//! has no routable IPv4.
 
 use std::time::{Duration, Instant};
 
 use bmc_intl::{Intl, Message, format_lazy, message_descriptor};
-use bmc_render::include_svg;
 use bmc_render::renderer::Renderer;
-use bmc_render::ui::{
-    Color, FontFamily, FontWeight, RED_60, Svg, SvgId, TextAlign, TextStyle, VIOLET_60,
-    VerticalAlign,
-};
+use bmc_render::ui::{Color, FontFamily, FontWeight, TextAlign, TextStyle, VerticalAlign};
 use bmc_system_overlay::{
-    FrameKind, LayerConfig, OverlayViewport, PlatformCaps, RenderOutcome, SnapshotVersion,
-    SystemOverlay, TickOutcome, VersionedSnapshot, register_icon,
+    FrameKind, LayerConfig, OverlayViewport, RenderOutcome, SnapshotVersion, SystemOverlay,
+    TickOutcome, VersionedSnapshot,
 };
-
-use crate::bos::BosClient;
-pub use crate::mining::Status;
-use crate::poller::{Poller, StatusVersion};
 
 /// Surface size in logical pixels. The visible indicator is a content-tight box
 /// drawn at the surface's bottom-right corner; the remainder stays transparent.
@@ -73,32 +53,18 @@ const TEXT_RGBA: (u8, u8, u8, u8) = (249, 83, 85, 255);
 /// Snapshot re-read (wake) cadence.
 const POLL: Duration = Duration::from_secs(2);
 
-/// Height of the card both indicators draw on: one label line inside its padding.
+/// Height of the chip: one label line inside its padding.
 #[expect(
     clippy::cast_precision_loss,
     reason = "indicator dimensions fit comfortably in f32 mantissa"
 )]
 const CARD_H: f32 = FONT_PX as f32 * LINE_HEIGHT + PAD_Y * 2.0;
 
-/// The pickaxe icon, drawn at the 20 px its own viewBox is cut for.
-const PICKAXE: Svg = include_svg!("assets/mining.svg");
-const PICKAXE_PX: f32 = 20.0;
-const _: () = assert!(PICKAXE_PX <= CARD_H, "the pickaxe must fit the card");
-
-/// Injected connectivity and mining sources for testing.
+/// Injected connectivity source for testing.
 trait Env {
     /// Latest snapshot and its version when the content changed since `seen`
     /// (`None` = nothing seen yet); `None` otherwise.
     fn snapshot_if_changed(&self, seen: Option<SnapshotVersion>) -> Option<VersionedSnapshot>;
-
-    /// Begin polling the BOS API. Called once, when the platform says it mines.
-    fn start_mining_polls(&mut self);
-
-    /// The mining status to show and its version when it changed since `seen`.
-    fn mining_status_if_changed(
-        &self,
-        seen: Option<StatusVersion>,
-    ) -> Option<(StatusVersion, Status)>;
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -109,27 +75,11 @@ struct ChipRect {
     h: f32,
 }
 
-#[derive(Default)]
-struct OsEnv {
-    poller: Option<Poller>,
-}
+struct OsEnv;
 
 impl Env for OsEnv {
     fn snapshot_if_changed(&self, seen: Option<SnapshotVersion>) -> Option<VersionedSnapshot> {
         bmc_system_overlay::snapshot_if_changed(seen)
-    }
-
-    fn start_mining_polls(&mut self) {
-        if self.poller.is_none() {
-            self.poller = Some(Poller::spawn(BosClient::from_env()));
-        }
-    }
-
-    fn mining_status_if_changed(
-        &self,
-        seen: Option<StatusVersion>,
-    ) -> Option<(StatusVersion, Status)> {
-        self.poller.as_ref()?.status_if_changed(seen)
     }
 }
 
@@ -142,26 +92,7 @@ pub enum Connectivity {
     Offline,
 }
 
-/// The pickaxe's colour, one per status that draws it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Tint {
-    /// Violet: the tuner is working and at least one board hashes.
-    Tuning,
-    /// Red: underperforming, stopped, or unreachable past the retry budget.
-    Low,
-}
-
-impl Tint {
-    #[must_use]
-    pub fn color(self) -> Color {
-        match self {
-            Self::Tuning => VIOLET_60,
-            Self::Low => RED_60,
-        }
-    }
-}
-
-/// What the corner shows. The two indicators never share it.
+/// What the corner shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum OfflineView {
     /// Nothing to draw, which leaves the surface unmapped.
@@ -169,8 +100,6 @@ pub enum OfflineView {
     Hidden,
     /// The offline chip.
     Offline,
-    /// The pickaxe, in the colour its status earns.
-    Mining(Tint),
 }
 
 impl OfflineView {
@@ -180,16 +109,11 @@ impl OfflineView {
     }
 }
 
-/// Pure: the view for a connectivity state and the mining status to show
-/// (`None` while there is none yet). The chip takes the corner outright;
-/// the pickaxe draws only for the two statuses that have a colour.
 #[must_use]
-pub fn decide(connectivity: Connectivity, mining: Option<Status>) -> OfflineView {
-    match (connectivity, mining) {
-        (Connectivity::Offline, _) => OfflineView::Offline,
-        (_, None | Some(Status::Ok)) => OfflineView::Hidden,
-        (_, Some(Status::Tuning)) => OfflineView::Mining(Tint::Tuning),
-        (_, Some(Status::Low)) => OfflineView::Mining(Tint::Low),
+pub fn decide(connectivity: Connectivity) -> OfflineView {
+    match connectivity {
+        Connectivity::Offline => OfflineView::Offline,
+        Connectivity::Unknown | Connectivity::Online => OfflineView::Hidden,
     }
 }
 
@@ -218,30 +142,14 @@ fn offline_text_style() -> TextStyle {
     clippy::cast_precision_loss,
     reason = "indicator dimensions fit comfortably in f32 mantissa"
 )]
-fn card_rect(size: (u32, u32), card_w: f32) -> ChipRect {
+fn chip_rect(size: (u32, u32), label_width: f32) -> ChipRect {
+    let card_w = label_width + PAD_X * 2.0;
     ChipRect {
         x: size.0 as f32 - card_w,
         y: size.1 as f32 - CARD_H,
         w: card_w,
         h: CARD_H,
     }
-}
-
-fn chip_rect(size: (u32, u32), label_width: f32) -> ChipRect {
-    card_rect(size, label_width + PAD_X * 2.0)
-}
-
-/// The pickaxe's card is square: the chip's height on both axes.
-fn pickaxe_card_rect(size: (u32, u32)) -> ChipRect {
-    card_rect(size, CARD_H)
-}
-
-/// Top-left corner of the pickaxe, centred on its card.
-fn pickaxe_origin(card: ChipRect) -> (f32, f32) {
-    (
-        card.x + (card.w - PICKAXE_PX) / 2.0,
-        card.y + (card.h - PICKAXE_PX) / 2.0,
-    )
 }
 
 fn fill_card(r: &mut dyn Renderer, card: ChipRect) {
@@ -262,10 +170,6 @@ pub struct OfflineOverlay {
     connectivity: Connectivity,
     /// Version of the snapshot `connectivity` was derived from (`None` = none yet).
     snapshot_version: Option<SnapshotVersion>,
-    /// Last published mining status (`None` = none yet).
-    mining: Option<Status>,
-    /// Version of the status in `mining` (`None` = none yet).
-    status_version: Option<StatusVersion>,
     env: Box<dyn Env>,
 }
 
@@ -273,7 +177,6 @@ impl std::fmt::Debug for OfflineOverlay {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("OfflineOverlay")
             .field("view", &self.view)
-            .field("mining", &self.mining)
             .finish_non_exhaustive()
     }
 }
@@ -284,9 +187,7 @@ impl Default for OfflineOverlay {
             view: OfflineView::default(),
             connectivity: Connectivity::Unknown,
             snapshot_version: None,
-            mining: None,
-            status_version: None,
-            env: Box::new(OsEnv::default()),
+            env: Box::new(OsEnv),
         }
     }
 }
@@ -303,55 +204,16 @@ fn render_chip(r: &mut dyn Renderer, size: (u32, u32), intl: &Intl) {
     r.draw_canvas_text(&label, card.x + card.w / 2.0, card.y + card.h / 2.0, &style);
 }
 
-fn register_pickaxe(r: &mut dyn Renderer) -> Option<SvgId> {
-    register_icon(PICKAXE.name, || {
-        r.register_svg(PICKAXE.name, PICKAXE.source.data())
-    })
-}
-
-fn render_pickaxe(r: &mut dyn Renderer, size: (u32, u32), tint: Tint) {
-    let Some(icon) = register_pickaxe(r) else {
-        return;
-    };
-    let card = pickaxe_card_rect(size);
-    fill_card(r, card);
-    let (x, y) = pickaxe_origin(card);
-    r.draw_svg(x, y, PICKAXE_PX, PICKAXE_PX, tint.color(), icon, true, &[]);
-}
-
 pub fn render_offline(r: &mut dyn Renderer, size: (u32, u32), view: OfflineView, intl: &Intl) {
     match view {
         OfflineView::Hidden => {}
         OfflineView::Offline => render_chip(r, size, intl),
-        OfflineView::Mining(tint) => render_pickaxe(r, size, tint),
     }
 }
 
 impl SystemOverlay for OfflineOverlay {
-    fn init(&mut self) {
-        // A compositor without `deck_platform_v1` never answers, and this
-        // line with no capabilities line after it is how that reads in a log.
-        tracing::debug!("waiting for the platform capabilities that gate the pickaxe");
-    }
-
     fn layer_config(&self) -> LayerConfig {
         LayerConfig::bottom_right("bmc-overlay-offline", SIZE)
-    }
-
-    fn uses_platform(&self) -> bool {
-        true
-    }
-
-    fn on_platform_capabilities(&mut self, caps: PlatformCaps) {
-        if caps.mining {
-            self.env.start_mining_polls();
-        } else {
-            tracing::info!("platform does not mine; the corner shows the offline chip only");
-        }
-    }
-
-    fn prewarm(&mut self, renderer: &mut dyn Renderer, _viewport: OverlayViewport, _intl: &Intl) {
-        register_pickaxe(renderer);
     }
 
     fn tick(&mut self, now: Instant) -> TickOutcome {
@@ -365,11 +227,7 @@ impl SystemOverlay for OfflineOverlay {
                 Connectivity::Offline
             };
         }
-        if let Some((version, status)) = self.env.mining_status_if_changed(self.status_version) {
-            self.status_version = Some(version);
-            self.mining = Some(status);
-        }
-        let view = decide(self.connectivity, self.mining);
+        let view = decide(self.connectivity);
         let wants_render = wants_render(self.view, view);
         self.view = view;
         TickOutcome {
@@ -393,9 +251,6 @@ impl SystemOverlay for OfflineOverlay {
 
 #[cfg(test)]
 mod tests {
-    use std::cell::{Cell, RefCell};
-    use std::collections::VecDeque;
-
     use bmc_render::renderer::test_support::ShapingRecorder;
     use bmc_system_overlay::{Language, Snapshot};
 
@@ -403,21 +258,6 @@ mod tests {
 
     struct StaticEnv {
         snapshot: Option<Snapshot>,
-        polling: Cell<bool>,
-        /// Statuses handed out one per read, in order, each as a new version.
-        statuses: RefCell<VecDeque<Status>>,
-        next_version: Cell<StatusVersion>,
-    }
-
-    impl StaticEnv {
-        fn new(snapshot: Option<Snapshot>, statuses: Vec<Status>) -> Self {
-            Self {
-                snapshot,
-                polling: Cell::new(false),
-                statuses: RefCell::new(statuses.into()),
-                next_version: Cell::new(StatusVersion::FIRST),
-            }
-        }
     }
 
     impl Env for StaticEnv {
@@ -431,23 +271,6 @@ mod tests {
                 version: SnapshotVersion::FIRST,
                 snapshot,
             })
-        }
-
-        fn start_mining_polls(&mut self) {
-            self.polling.set(true);
-        }
-
-        fn mining_status_if_changed(
-            &self,
-            _seen: Option<StatusVersion>,
-        ) -> Option<(StatusVersion, Status)> {
-            if !self.polling.get() {
-                return None;
-            }
-            let status = self.statuses.borrow_mut().pop_front()?;
-            let version = self.next_version.get();
-            self.next_version.set(version.next());
-            Some((version, status))
         }
     }
 
@@ -471,79 +294,29 @@ mod tests {
         }
     }
 
-    const MINER: PlatformCaps = PlatformCaps {
-        wifi: true,
-        ethernet: true,
-        mining: true,
-        cable_parks_setup_ap: true,
-    };
-
-    fn overlay_with(snapshot: Option<Snapshot>, statuses: Vec<Status>) -> OfflineOverlay {
+    fn overlay_with(snapshot: Option<Snapshot>) -> OfflineOverlay {
         OfflineOverlay {
-            env: Box::new(StaticEnv::new(snapshot, statuses)),
+            env: Box::new(StaticEnv { snapshot }),
             ..OfflineOverlay::default()
         }
     }
 
     #[test]
-    fn offline_shows_the_chip_and_never_the_pickaxe() {
-        for mining in [
-            None,
-            Some(Status::Tuning),
-            Some(Status::Ok),
-            Some(Status::Low),
-        ] {
-            assert_eq!(
-                decide(Connectivity::Offline, mining),
-                OfflineView::Offline,
-                "{mining:?}"
-            );
-        }
-    }
-
-    #[test]
-    fn online_shows_a_pickaxe_for_tuning_and_low_only() {
+    fn only_offline_shows_the_chip() {
+        assert_eq!(decide(Connectivity::Offline), OfflineView::Offline);
+        assert_eq!(decide(Connectivity::Online), OfflineView::Hidden);
         assert_eq!(
-            decide(Connectivity::Online, Some(Status::Tuning)),
-            OfflineView::Mining(Tint::Tuning)
-        );
-        assert_eq!(
-            decide(Connectivity::Online, Some(Status::Low)),
-            OfflineView::Mining(Tint::Low)
-        );
-        assert_eq!(
-            decide(Connectivity::Online, Some(Status::Ok)),
-            OfflineView::Hidden
-        );
-        assert_eq!(decide(Connectivity::Online, None), OfflineView::Hidden);
-    }
-
-    #[test]
-    fn unknown_connectivity_hides_the_chip_but_not_the_pickaxe() {
-        // Boot never flashes the chip;
-        // a mining answer already in does not wait for the first probe.
-        assert_eq!(decide(Connectivity::Unknown, None), OfflineView::Hidden);
-        assert_eq!(
-            decide(Connectivity::Unknown, Some(Status::Low)),
-            OfflineView::Mining(Tint::Low)
+            decide(Connectivity::Unknown),
+            OfflineView::Hidden,
+            "boot never flashes the chip"
         );
     }
 
     #[test]
     fn a_frame_is_wanted_only_for_a_visible_change() {
-        let violet = decide(Connectivity::Online, Some(Status::Tuning));
-        let red = decide(Connectivity::Online, Some(Status::Low));
-        assert!(wants_render(OfflineView::Hidden, violet));
-        assert!(wants_render(violet, red));
-        assert!(wants_render(red, OfflineView::Offline));
-        assert!(!wants_render(violet, violet));
-        assert!(!wants_render(violet, OfflineView::Hidden));
-    }
-
-    #[test]
-    fn tints_are_the_palette_violet_and_red() {
-        assert_eq!(Tint::Tuning.color(), VIOLET_60);
-        assert_eq!(Tint::Low.color(), RED_60);
+        assert!(wants_render(OfflineView::Hidden, OfflineView::Offline));
+        assert!(!wants_render(OfflineView::Offline, OfflineView::Offline));
+        assert!(!wants_render(OfflineView::Offline, OfflineView::Hidden));
     }
 
     #[test]
@@ -584,28 +357,12 @@ mod tests {
     }
 
     #[test]
-    fn the_pickaxe_card_is_a_square_of_the_chip_height_in_the_corner() {
-        let card = pickaxe_card_rect(SIZE);
-        assert_close(card.x, 128.0);
-        assert_close(card.y, 16.0);
-        assert_close(card.w, 32.0);
-        assert_close(card.h, 32.0);
-    }
-
-    #[test]
-    fn the_pickaxe_is_centred_on_its_card() {
-        let (x, y) = pickaxe_origin(pickaxe_card_rect(SIZE));
-        assert_close(x, 134.0);
-        assert_close(y, 22.0);
-    }
-
-    #[test]
     fn the_chip_speaks_the_language_it_was_handed() {
         let profile = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../assets/intl/profile-languages");
         let translations = bmc_intl::Translations::load(&[profile]).0;
         let drawn_in = |language| {
-            let mut overlay = overlay_with(Some(offline()), Vec::new());
+            let mut overlay = overlay_with(Some(offline()));
             let _ = overlay.tick(Instant::now());
             let mut recorder = ShapingRecorder::new(160.0, 48.0);
             let _ = overlay.render(
@@ -632,11 +389,20 @@ mod tests {
     #[test]
     fn view_reflects_current_visibility_after_tick() {
         let start = Instant::now();
-        let mut overlay = overlay_with(Some(offline()), Vec::new());
+        let mut overlay = overlay_with(Some(offline()));
 
         let _ = overlay.tick(start);
 
         assert_eq!(overlay.view, OfflineView::Offline);
+    }
+
+    #[test]
+    fn an_online_device_leaves_the_corner_unmapped() {
+        let mut overlay = overlay_with(Some(online()));
+
+        let tick = overlay.tick(Instant::now());
+
+        assert!(!tick.visible);
     }
 
     // The versioned read returns nothing while the snapshot is unchanged, so
@@ -645,7 +411,7 @@ mod tests {
     #[test]
     fn chip_stays_mapped_across_unchanged_polls() {
         let start = Instant::now();
-        let mut overlay = overlay_with(Some(offline()), Vec::new());
+        let mut overlay = overlay_with(Some(offline()));
 
         let _ = overlay.tick(start);
         let second = overlay.tick(start + POLL);
@@ -657,81 +423,12 @@ mod tests {
     #[test]
     fn tick_stays_hidden_until_first_snapshot() {
         let start = Instant::now();
-        let mut overlay = overlay_with(None, Vec::new());
+        let mut overlay = overlay_with(None);
 
         let tick = overlay.tick(start);
 
         assert!(!tick.visible);
         assert!(!tick.wants_render);
         assert_eq!(tick.next_wake, Some(start + POLL));
-    }
-
-    #[test]
-    fn a_platform_without_mining_never_polls() {
-        let start = Instant::now();
-        let mut overlay = overlay_with(Some(online()), vec![Status::Tuning]);
-        overlay.on_platform_capabilities(PlatformCaps::default());
-
-        let tick = overlay.tick(start);
-
-        assert!(
-            !tick.visible,
-            "the status must not have been read: {overlay:?}"
-        );
-    }
-
-    #[test]
-    fn a_tuning_miner_maps_a_violet_pickaxe_once_online() {
-        let start = Instant::now();
-        let mut overlay = overlay_with(Some(online()), vec![Status::Tuning]);
-        overlay.on_platform_capabilities(MINER);
-
-        let tick = overlay.tick(start);
-
-        assert!(tick.visible);
-        assert!(tick.wants_render);
-        assert_eq!(overlay.view, OfflineView::Mining(Tint::Tuning));
-    }
-
-    #[test]
-    fn a_healthy_miner_unmaps_the_pickaxe() {
-        let start = Instant::now();
-        let mut overlay = overlay_with(Some(online()), vec![Status::Tuning, Status::Ok]);
-        overlay.on_platform_capabilities(MINER);
-
-        let _ = overlay.tick(start);
-        let settled = overlay.tick(start + POLL);
-
-        assert!(!settled.visible);
-        assert_eq!(overlay.view, OfflineView::Hidden);
-    }
-
-    #[test]
-    fn an_unreachable_miner_maps_a_red_pickaxe() {
-        let start = Instant::now();
-        let mut overlay = overlay_with(Some(online()), vec![Status::Low]);
-        overlay.on_platform_capabilities(MINER);
-
-        let tick = overlay.tick(start);
-
-        assert!(tick.visible);
-        assert_eq!(overlay.view, OfflineView::Mining(Tint::Low));
-    }
-
-    #[test]
-    fn the_chip_covers_the_pickaxe_while_offline() {
-        let start = Instant::now();
-        let mut overlay = overlay_with(Some(offline()), vec![Status::Tuning]);
-        overlay.on_platform_capabilities(MINER);
-
-        let tick = overlay.tick(start);
-
-        assert!(tick.visible);
-        assert_eq!(overlay.view, OfflineView::Offline);
-        assert_eq!(
-            overlay.mining,
-            Some(Status::Tuning),
-            "the status is still read, so the pickaxe returns with connectivity"
-        );
     }
 }

@@ -101,22 +101,22 @@ mod tests {
 
     #[test]
     fn distinct_keys_decorrelate() {
-        let hashrate = mix(42, "hashrate");
+        let temperature = mix(42, "temperature");
         let power = mix(42, "power");
-        let gap = (noise01(hashrate, 3.0) - noise01(power, 3.0)).abs();
+        let gap = (noise01(temperature, 3.0) - noise01(power, 3.0)).abs();
         assert!(gap > f64::EPSILON, "distinct keys should decorrelate");
     }
 
     #[test]
     fn stable01_is_constant_per_seed_and_decorrelates() {
-        let one = stable01(mix(0, "bos-01"));
+        let one = stable01(mix(0, "device-01"));
         assert!((0.0..1.0).contains(&one), "{one} out of [0, 1)");
         assert!(
-            (stable01(mix(0, "bos-01")) - one).abs() < f64::EPSILON,
+            (stable01(mix(0, "device-01")) - one).abs() < f64::EPSILON,
             "same seed is stable",
         );
         assert!(
-            (stable01(mix(0, "bos-02")) - one).abs() > f64::EPSILON,
+            (stable01(mix(0, "device-02")) - one).abs() > f64::EPSILON,
             "distinct seeds decorrelate",
         );
     }

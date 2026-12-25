@@ -58,7 +58,6 @@ export const Bmm101: Story = {
             deckCapabilities({
                 combinedScenesSupported: false,
                 ethernetSupported: true,
-                miningSupported: true,
                 soundSupported: false,
                 ledSupported: false,
                 alarmSupported: false,

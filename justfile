@@ -8,7 +8,7 @@ mod gallery 'bmc-gallery/justfile'
 mod intl 'bmc-intl/tools/justfile'
 # Widget manifest schema generation and drift checks.
 mod manifest 'bmc-widget-manifest/justfile'
-# Simulated miner network for widget development.
+# Simulated device APIs for widget development.
 mod netsim 'bmc-netsim/justfile'
 # Development VM: lifecycle, logs, and guest harness.
 mod virt 'bmc-virt/justfile'

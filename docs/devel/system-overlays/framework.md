@@ -71,11 +71,11 @@ Optional:
 - `uses_platform() -> bool` — Whether to receive the four `deck_platform_v1` hooks below. The framework binds the
   protocol either way, for the viewport's shape.
   - `on_platform_capabilities(caps)` — The hardware platform's capability set, delivered once before the first `tick`
-    after the bind. An overlay gates a function on it (the corner status starts polling the miner only where `mining` is
-    set).
-  - `on_platform_product_name(name)` — The product's display name ("Braiins Deck", "Braiins Mini Miner"), delivered once
-    right after the capabilities; a v1 compositor never sends it. Copy addresses the user by it; behaviour is gated on
-    the capabilities, never on this string.
+    after the bind. An overlay gates a function on it (the device-info screens word a connection by the `wifi` and
+    `ethernet` bits).
+  - `on_platform_product_name(name)` — The product's display name, such as "Braiins Deck", delivered once right after
+    the capabilities; a v1 compositor never sends it. Copy addresses the user by it; behaviour is gated on the
+    capabilities, never on this string.
   - `on_platform_system_version(version)` — The system version the web app shows, delivered once after the product name;
     a compositor below v5, or a device that cannot tell its version, never sends it.
   - `on_platform_packages_version(version)` — The packages version the web app shows, delivered like the system version

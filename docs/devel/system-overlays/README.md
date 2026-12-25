@@ -33,7 +33,7 @@ the tray's controls as `caps` over `deck_settings_v1`, and any other board capab
 capability that comes with a protocol of its own is that protocol's global: the compositor offers `deck_wifi_setup_v1`,
 `deck_alarm_management_v1` and `deck_scene_management_v1` only on a board that has the function, the last where the
 display has a slot grid. `deck_platform_v1`'s bitfield carries the subset of `bmc_platform::HardwareCapabilities`
-consumed by system overlays; the corner status gates its mining poller on the `mining` bit and never reads the product.
+consumed by system overlays.
 
 ### Where the numbers come from
 
@@ -86,8 +86,7 @@ The overlay crates are grouped under the top-level `system-overlays/` folder, mi
 - `system-overlays/bmc-system-overlay` — the framework crate (the `SystemOverlay` trait, the layer-surface client, the
   render target, the hosted and standalone entrypoints).
 - `system-overlays/bmc-overlay-device-info` — full-screen boot, setup and connect-info screens.
-- `system-overlays/bmc-overlay-offline` — the bottom-right corner: the offline indicator and, where the platform mines,
-  the mining-status pickaxe.
+- `system-overlays/bmc-overlay-offline` — the bottom-right corner: the offline indicator.
 - `system-overlays/bmc-overlay-settings-tray` — swipe-from-top quick-settings panel.
 - `system-overlays/bmc-overlay-alarm` — full-screen firing-alarm screen (Stop / Snooze).
 - `system-overlays/bmc-overlay-install-confirm` — full-screen prompt that allows or refuses a widget install or removal
@@ -123,7 +122,7 @@ compositor IPC:
 
 - **Device info** (`bmc-overlay-device-info`): `Bottom`, full-screen, full input. IPC: `deck_device_info_v1`,
   `deck_platform_v1`, `deck_wifi_setup_v1`.
-- **Offline** (`bmc-overlay-offline`): `Background`, bottom-right, no input. IPC: `deck_platform_v1`.
+- **Offline** (`bmc-overlay-offline`): `Background`, bottom-right, no input. IPC: none of its own.
 - **Settings tray** (`bmc-overlay-settings-tray`): `Overlay`, full-screen, full input, `Top` edge. IPC:
   `deck_settings_v1`, `deck_alarm_management_v1`, `deck_platform_v1`.
 - **Alarm** (`bmc-overlay-alarm`): `Top`, full-screen, full input. IPC: `deck_alarm_v1`.

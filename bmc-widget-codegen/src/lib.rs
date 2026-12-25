@@ -1415,11 +1415,11 @@ mod tests {
     fn a_local_file_token_slot_exposes_token_and_never_path() {
         let manifest = manifest_with(
             serde_json::json!({}),
-            serde_json::json!({ "bos_local": { "type": "local-file-token", "label": "Local BOS token" } }),
+            serde_json::json!({ "service": { "type": "local-file-token", "label": "Service token" } }),
         );
         let src = generate(&manifest, "test://").expect("BUG: credentials alone must emit a file");
         assert!(
-            src.contains(r#"pub const TOKEN: &str = "{{ credential.bos_local.token }}""#),
+            src.contains(r#"pub const TOKEN: &str = "{{ credential.service.token }}""#),
             "{src}"
         );
         assert!(!src.contains("pub const PATH"), "{src}");

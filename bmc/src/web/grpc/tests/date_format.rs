@@ -76,19 +76,21 @@ async fn a_fresh_setup_offers_formats_that_follow_the_language_only_with_the_lan
     }
 }
 
-/// The stub runs the miner's setup, which refuses a form without a pool,
-/// so only the refused fields tell the two apart.
+/// The form names no timezone, so the stub never applies it
+/// and only the refused fields tell the two apart.
 #[tokio::test]
 async fn a_setup_takes_follow_only_with_the_languages() {
     for (languages, refused) in [
-        (Languages::Offered, vec![]),
-        (Languages::Off, vec!["date_format", "number_format"]),
+        (Languages::Offered, vec!["timezone_id"]),
+        (
+            Languages::Off,
+            vec!["timezone_id", "date_format", "number_format"],
+        ),
     ] {
         let (_dir, router) = router(languages).await;
 
         let error = InitialSetupServiceClient::new(transport(router), grpc())
             .setup_device(SettingsRequest {
-                timezone_id: "Europe/Prague".to_owned(),
                 time_format: TimeFormat::TimeFormat24Hour.into(),
                 date_format: DateFormat::FollowLanguage.into(),
                 number_format: NumberFormat::FollowLanguage.into(),
@@ -97,19 +99,9 @@ async fn a_setup_takes_follow_only_with_the_languages() {
                 ..SettingsRequest::default()
             })
             .await
-            .expect_err("BUG: the form names no pool");
+            .expect_err("BUG: the form names no timezone");
 
-        let fields = violation_fields(&error);
-        assert!(
-            fields.iter().any(|field| field == "pool"),
-            "{languages:?}: the miner's setup refuses the missing pool, got {fields:?}"
-        );
-        let follow_refused: Vec<&str> = fields
-            .iter()
-            .map(String::as_str)
-            .filter(|field| matches!(*field, "date_format" | "number_format"))
-            .collect();
-        assert_eq!(follow_refused, refused, "{languages:?}");
+        assert_eq!(violation_fields(&error), refused, "{languages:?}");
     }
 }
 

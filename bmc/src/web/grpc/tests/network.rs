@@ -84,6 +84,33 @@ fn every_refused_network_field_is_worded() {
     });
 }
 
+#[test]
+fn a_wrong_address_quotes_what_was_typed() {
+    let config = NetworkConfig {
+        protocol: Some(Protocol::Static(NetworkConfigStatic {
+            address: "not-an-address".to_owned(),
+            netmask: "255.255.255.0".to_owned(),
+            gateway: "192.168.1.1".to_owned(),
+            dns_servers: vec![],
+        })),
+    };
+
+    let violations = parse_network_config(
+        &bmc_intl::shared_formatter(Language::EN),
+        &config,
+        "protocol",
+        "",
+    )
+    .expect_err("BUG: the address does not parse");
+
+    assert_eq!(violations.len(), 1);
+    assert_eq!(violations[0].field, "address");
+    assert_eq!(
+        violations[0].description,
+        "not-an-address is not a valid IPv4."
+    );
+}
+
 /// A join request whose name and password each hold a NUL.
 fn wifi_holding_a_nul() -> SetWifiRequest {
     SetWifiRequest {

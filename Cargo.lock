@@ -1181,7 +1181,6 @@ dependencies = [
  "chrono",
  "clap",
  "codespan-reporting",
- "fake",
  "json5",
  "mdns-sd",
  "schemars",
@@ -1232,7 +1231,6 @@ dependencies = [
  "axum-extra",
  "bmc",
  "bmc-button",
- "bmc-field-schema",
  "bmc-gpio",
  "bmc-intl",
  "bmc-kobject",
@@ -1338,11 +1336,6 @@ dependencies = [
  "bmc-intl",
  "bmc-render",
  "bmc-system-overlay",
- "serde",
- "serde_json",
- "tempfile",
- "tracing",
- "ureq",
 ]
 
 [[package]]
@@ -3066,12 +3059,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "deunicode"
-version = "1.6.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "abd57806937c9cc163efc8ea3910e00a62e2aeb0b8119f1793a978088f8f6b04"
-
-[[package]]
 name = "digest"
 version = "0.10.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3551,17 +3538,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f1a05365e3b1c6d1650318537c7460c6923f1abdd272ad6842baa2b509957a06"
 dependencies = [
  "num-traits",
-]
-
-[[package]]
-name = "fake"
-version = "4.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f2b0902eb36fbab51c14eda1c186bda119fcff91e5e4e7fc2dd2077298197ce8"
-dependencies = [
- "deunicode",
- "either",
- "rand 0.9.5",
 ]
 
 [[package]]

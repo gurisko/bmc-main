@@ -106,10 +106,6 @@
     "source": "WEP Shared",
     "translation": "WEP 共享"
   },
-  "0QLzxohl4D": {
-    "source": "Protocol",
-    "translation": "协议"
-  },
   "0VQ/N07D8f": {
     "source": "Invalid state, cannot move widget without combined scene!",
     "translation": "状态无效：没有组合场景，无法移动小组件！"
@@ -176,10 +172,6 @@
   "1OK0Tyma4D": {
     "source": "Downloading firmware",
     "translation": "正在下载固件"
-  },
-  "1UlEAXGW0C": {
-    "source": "Netmask",
-    "translation": "子网掩码"
   },
   "1WwMZP3Z2/": {
     "source": "Select a Wi-Fi Network…",
@@ -585,10 +577,6 @@
     "source": "Forever",
     "translation": "永久"
   },
-  "BOXNKj1bEj": {
-    "source": "Mining Pool",
-    "translation": "矿池"
-  },
   "BPnT3TVya+": {
     "source": "Small",
     "translation": "小"
@@ -609,10 +597,6 @@
     "source": "Play the sound",
     "translation": "播放铃声",
     "description": "Screen-reader name of the button previewing an alarm sound"
-  },
-  "BnoW5VAdUi": {
-    "source": "DNS Servers",
-    "translation": "DNS 服务器"
   },
   "Bpaoa6Zflc": {
     "source": "Failed to delete alarm!",
@@ -718,10 +702,6 @@
   "Ev6SEFBkdw": {
     "source": "New Password",
     "translation": "新密码"
-  },
-  "EwRIOmjuqR": {
-    "source": "User",
-    "translation": "用户"
   },
   "F/Yedquj8Z": {
     "source": "To remove your password, please enter your current password.",
@@ -882,10 +862,6 @@
     "source": "Select a File",
     "translation": "选择文件"
   },
-  "IqBkBltijz": {
-    "source": "DHCP",
-    "translation": "DHCP"
-  },
   "IqlxFbmoO5": {
     "source": "Reset to Factory Defaults",
     "translation": "恢复出厂设置"
@@ -924,10 +900,6 @@
   "Jbgu7fFUrf": {
     "source": "Upgrade info not available!",
     "translation": "升级信息不可用！"
-  },
-  "JkSSY7O18o": {
-    "source": "Configure your mining pool and network to get your miner online.",
-    "translation": "配置矿池和网络，让您的矿机上线。"
   },
   "JpuxyvnBVd": {
     "source": "{label} (required)",
@@ -1510,10 +1482,6 @@
     "source": "Full Screen",
     "translation": "全屏"
   },
-  "bWjdfaXOzU": {
-    "source": "URL",
-    "translation": "URL"
-  },
   "bbcNCXdzeQ": {
     "source": "Upgrading the system",
     "translation": "正在升级系统"
@@ -1645,10 +1613,6 @@
     "source": "Display widget has been successfully added.",
     "translation": "显示小组件已添加。"
   },
-  "fCu/+nE6Za": {
-    "source": "Static",
-    "translation": "静态"
-  },
   "fEgeY9SDtN": {
     "source": "Next month",
     "translation": "下个月",
@@ -1673,10 +1637,6 @@
   "fNH+GNUv5F": {
     "source": "Display Widget Added",
     "translation": "已添加显示小组件"
-  },
-  "fPyUaCQJug": {
-    "source": "The DHCP or static address configuration applies to the ethernet port.",
-    "translation": "DHCP 或静态地址配置应用于以太网端口。"
   },
   "fV5Xr4T7bz": {
     "source": "Configure essential settings like time, network, and access to prepare your clock for use.",
@@ -2050,10 +2010,6 @@
     "source": "Medium",
     "translation": "中"
   },
-  "ow4ny+CfIN": {
-    "source": "Ethernet Network",
-    "translation": "以太网"
-  },
   "p5raJU0put": {
     "source": "Remove {widget}",
     "translation": "移除“{widget}”",
@@ -2071,10 +2027,6 @@
     "source": "Preparing the picture…",
     "translation": "正在准备图片…",
     "description": "Status of a widget picture setting while a picked picture is read and resized"
-  },
-  "pMcQckggwt": {
-    "source": "Gateway",
-    "translation": "网关"
   },
   "pXjKUB8Zer": {
     "source": "Unknown error!",
@@ -2303,10 +2255,6 @@
   "u2EPPJoCNT": {
     "source": "Deleting {name} will unbind it from <b>{count, plural, one {{count} widget} other {{count} widgets}}</b>, which will stop using it.",
     "translation": "删除 {name} 会将其与 <b>{count, plural, one {{count} 个小组件} other {{count} 个小组件}}</b>解除绑定，这些小组件将不再使用它。"
-  },
-  "uJV0wUU6rg": {
-    "source": "IP Address",
-    "translation": "IP 地址"
   },
   "uPDgthpqmr": {
     "source": "Hostname",

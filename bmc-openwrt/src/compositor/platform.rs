@@ -46,7 +46,6 @@ pub fn caps_wire(caps: HardwareCapabilities) -> Capability {
     let mut wire = Capability::empty();
     wire.set(Capability::Wifi, caps.wifi_supported);
     wire.set(Capability::Ethernet, caps.ethernet_supported);
-    wire.set(Capability::Mining, caps.mining_supported);
     wire.set(Capability::CableParksSetupAp, caps.cable_parks_setup_ap());
     wire
 }
@@ -191,17 +190,18 @@ mod tests {
     }
 
     #[test]
-    fn deck_has_wifi_and_nothing_mining_related() {
+    fn the_deck_advertises_wifi_alone() {
         let deck = wire_for(Product::Bmc100);
         assert_eq!(deck, Capability::Wifi);
     }
 
     #[test]
-    fn miner_boards_advertise_mining() {
+    fn ethernet_boards_advertise_their_port() {
         for product in [Product::Bmm100, Product::Bmm101, Product::Bfm100] {
-            let caps = wire_for(product);
-            assert!(caps.contains(Capability::Mining), "{product:?}");
-            assert!(caps.contains(Capability::Ethernet), "{product:?}");
+            assert!(
+                wire_for(product).contains(Capability::Ethernet),
+                "{product:?}"
+            );
         }
         assert!(!wire_for(Product::Bmm100).contains(Capability::Wifi));
         assert!(wire_for(Product::Bmm101).contains(Capability::Wifi));
@@ -448,21 +448,11 @@ mod bind_wire_test {
     }
 
     #[test]
-    fn a_bind_on_a_miner_is_told_it_mines() {
-        let seen = bind_and_collect(Product::Bmm101, 2).seen;
-        assert_eq!(seen.len(), 1, "exactly one capabilities event: {seen:?}");
-        let caps = Capability::from_bits_truncate(seen[0]);
-        assert!(caps.contains(Capability::Mining));
-        assert!(caps.contains(Capability::Wifi));
-    }
-
-    #[test]
-    fn a_bind_on_a_deck_is_not_told_it_mines() {
+    fn a_bind_on_a_deck_is_told_its_wifi() {
         let seen = bind_and_collect(Product::Bmc100, 2).seen;
         assert_eq!(seen.len(), 1, "exactly one capabilities event: {seen:?}");
         let caps = Capability::from_bits_truncate(seen[0]);
-        assert!(!caps.contains(Capability::Mining));
-        assert!(caps.contains(Capability::Wifi));
+        assert_eq!(caps, Capability::Wifi);
     }
 
     #[test]

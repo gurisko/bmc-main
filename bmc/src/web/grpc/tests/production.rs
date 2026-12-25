@@ -240,10 +240,6 @@ impl BmcManager for StubBmcManager {
     async fn sync_boot_environment(&self, _config: &BootloaderConfig) -> Result<(), Self::Error> {
         Ok(())
     }
-
-    async fn control_service(&self, _service: &str, _actions: &[&str]) -> anyhow::Result<()> {
-        Ok(())
-    }
 }
 
 fn capabilities(product: Product) -> HardwareCapabilities {

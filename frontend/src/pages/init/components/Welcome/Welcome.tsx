@@ -20,37 +20,28 @@
 
 import { useIntl } from 'react-intl';
 
-import { Button, LogoHeaderMiner, LogoHeader } from '@/components';
+import { Button, LogoHeader } from '@/components';
 import { getID } from '@/lib/form';
 import { Layout } from '../Layout';
 import image from './hero-image.png';
-import minerImage from './hero-image-miner.png';
 
 // Styles
 import css from './Welcome.scss';
 
 export interface WelcomeProps {
-    /// Product display name from the device capabilities ("Braiins Deck", "Mini Miner").
+    /// Product display name from the device capabilities, such as "Braiins Deck".
     productName?: string;
-    /// Miner devices get their own hero image and the plain Braiins logo.
-    miner?: boolean;
     onNext(): void;
 }
 
 const $ = getID('initial-setup-welcome').get;
 export function Welcome(props: WelcomeProps) {
-    const { onNext, productName, miner } = props;
+    const { onNext, productName } = props;
     const { formatMessage } = useIntl();
 
     return (
         <Layout
-            header={
-                miner ? (
-                    <LogoHeaderMiner style={{ width: 'auto', height: 18 }} />
-                ) : (
-                    <LogoHeader style={{ width: 'auto', height: 18 }} />
-                )
-            }
+            header={<LogoHeader style={{ width: 'auto', height: 18 }} />}
             footer={
                 <Button
                     id={$('continue')}
@@ -63,7 +54,7 @@ export function Welcome(props: WelcomeProps) {
                 />
             }
         >
-            <img src={miner ? minerImage : image} alt="" />
+            <img src={image} alt="" />
             <h1
                 className={css.title}
                 children={formatMessage(

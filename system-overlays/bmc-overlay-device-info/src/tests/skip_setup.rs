@@ -115,21 +115,6 @@ fn a_compositor_that_cannot_finish_the_setup_gets_no_button() {
 }
 
 #[test]
-fn a_miner_finishes_its_setup_in_the_browser() {
-    let mut overlay = settings_step(true);
-    overlay.on_platform_capabilities(PlatformCaps {
-        wifi: false,
-        ethernet: true,
-        mining: true,
-        cable_parks_setup_ap: true,
-    });
-    assert!(
-        !drawn(&mut overlay, SkipKey::Open),
-        "a miner's pool is set on the settings page"
-    );
-}
-
-#[test]
 fn the_button_sits_whole_on_the_panel() {
     let mut overlay = settings_step(true);
     assert!(drawn(&mut overlay, SkipKey::Open));

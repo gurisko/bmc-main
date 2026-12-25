@@ -426,11 +426,8 @@ pub struct DeviceInfoOverlay {
     /// Latched "content changed" from events between ticks.
     dirty: bool,
     render_state: DeviceInfoRenderState,
-    /// Product display name the screens address the user with
-    /// ("Braiins Deck", "Braiins Mini Miner", ...).
+    /// Product display name the screens address the user with, such as "Braiins Deck".
     device_name: String,
-    /// Whether this is a mining product; picks the device artwork.
-    miner: bool,
     /// Which uplinks the board has,
     /// so a screen waiting on a connection can tell a Wi-Fi join from a cable,
     /// and a board without Wi-Fi is never asked to join one.
@@ -493,7 +490,6 @@ impl Default for DeviceInfoOverlay {
             dirty: false,
             render_state: DeviceInfoRenderState::new(Instant::now()),
             device_name: "Braiins Deck".to_owned(),
-            miner: false,
             uplinks: Uplinks::WIFI_ONLY,
             wifi: WifiSetup::default(),
             on_device: OnDeviceFinish::default(),
@@ -613,7 +609,6 @@ impl DeviceInfoOverlay {
             &view,
             self.localized.intl(),
             &self.device_name,
-            self.miner,
             flow_kind(self.screen, self.mode),
             switch,
             OverlayFrame::on_surface(frame),
@@ -803,7 +798,6 @@ impl SystemOverlay for DeviceInfoOverlay {
     }
 
     fn on_platform_capabilities(&mut self, caps: PlatformCaps) {
-        self.miner = caps.mining;
         self.uplinks = Uplinks {
             wifi: caps.wifi,
             ethernet: caps.ethernet,

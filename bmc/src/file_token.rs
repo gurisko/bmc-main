@@ -395,8 +395,8 @@ mod tests {
         assert_eq!(reported(), 2, "recovery adds no fault line");
     }
 
-    /// Boser rotates by writing a temp file and renaming it over the target,
-    /// which is what a token change looks like from here.
+    /// A writer that rotates by writing a temp file and renaming it over the target:
+    /// a token change looks like that from here.
     #[test]
     fn a_rotation_by_rename_replaces_the_cached_value() {
         let d = dir();

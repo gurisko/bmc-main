@@ -18,7 +18,6 @@ axum.workspace = true
 chrono.workspace = true
 clap.workspace = true
 codespan-reporting.workspace = true
-fake.workspace = true
 json5.workspace = true
 mdns-sd.workspace = true
 schemars.workspace = true

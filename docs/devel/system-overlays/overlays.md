@@ -41,10 +41,10 @@ bring back, so it keeps waiting for the cable instead.
 
 What the board can offer at all, WiFi, an ethernet port, or both, the compositor tells the overlay over
 `deck_platform_v1` (`wifi` and `ethernet` bits of `capabilities`), together with the product name the screens address
-the user with (`product_name`) and whether the board mines (`mining`, which picks the device artwork). The overlay opts
-in with `uses_platform` and never reads the hardware profile itself. The uplinks decide the wording of every screen that
-waits on a connection: a WiFi join once the board has WiFi and a network to name (the target from `connecting_to_wifi`,
-or the saved station network), else the cable. Until the compositor has said what the board has, it reads as the Deck.
+the user with (`product_name`). The overlay opts in with `uses_platform` and never reads the hardware profile itself.
+The uplinks decide the wording of every screen that waits on a connection: a WiFi join once the board has WiFi and a
+network to name (the target from `connecting_to_wifi`, or the saved station network), else the cable. Until the
+compositor has said what the board has, it reads as the Deck.
 
 A fourth event, `report_ip`, is the IP-report button reaching the overlay: it raises the operational connect-info screen
 on demand, on the same timer a boot uses. See "IP-report button" below.
@@ -151,8 +151,8 @@ reached over the cable is the exception on the setup screen: after `ADDRESS_LOSS
 back, because a pulled cable is the likely cause, the connect progress brings the address back on the next lease, and a
 dead wizard URL helps nobody. Which it is, the overlay reads off the wording the connect progress would use, so a board
 that has an ethernet port but joined Wi-Fi keeps its address like the Deck: a station that drops out comes back with the
-same one. The screens render through the `bmc-render` tree pipeline with the legacy init-setup SVG icons, the miner
-outline and the ethernet icons embedded at build time; every screen has a gallery cell, one scene per product
+same one. The screens render through the `bmc-render` tree pipeline with the legacy init-setup SVG icons and the
+ethernet icons embedded at build time; every screen has a gallery cell, one scene per product
 (`Overlays / Device Info / BMC100 | BMM101 | BMM100` in `overlays.scene.rs`) staging the screens that product can show
 at its own panel, and the `Screen` knob picks one card for `capture.toml`. The network list has scenes of its own,
 `Overlays / Wi-Fi Setup / BMC100 | BMM101`. The BMM101 one stages the compact layout with the phone pad, ready for the
@@ -231,74 +231,21 @@ gated on `Connecting` so an upgrade finishing minutes later cannot resurrect it.
 where the snapshot lands with no connect screen to replace: only the operational entry consumes it, so a success
 arriving mid-setup cannot disturb the setup screens.
 
-## Offline and mining status (`bmc-overlay-offline`)
+## Offline status (`bmc-overlay-offline`)
 
-The passive bottom-right corner. Two indicators share its one surface, and the crate keeps the name of the first:
-
-- the **"OFFLINE" chip**, mapped while the device has no routable IPv4 and unmapped again when connectivity returns;
-- the **mining-status pickaxe**, a 20×20 icon centred on a square translucent card of the chip's height, violet while
-  the miner tunes and red while it underperforms, is stopped, or cannot be reached. A miner that is simply mining draws
-  nothing: there is no positive indicator, so an empty corner is the healthy state.
+The passive bottom-right corner: the **"OFFLINE" chip**, mapped while the device has no routable IPv4 and unmapped again
+when connectivity returns.
 
 `LayerConfig::bottom_right("bmc-overlay-offline", (160, 48))` → `Layer::Background` with **no input region**, so touches
 in its corner fall through to whatever is behind it. `Background` is the lowest rank, so every other overlay draws over
 it; it still paints above the scene, so the indicator stays visible over the clock.
 
-### The chip
-
 `tick` polls the prober's `snapshot_if_changed` on every wake (`POLL` = 2s) and keeps the state derived from the last
 changed snapshot; the chip shows exactly when a published snapshot holds no routable IPv4 (before the first snapshot it
 stays hidden, so boot never flashes it). It is a content-tight card at the bottom-right corner (translucent black
-background, red label), with the rest of the surface transparent. The pickaxe's card shares its height and background,
-so the two read as one indicator changing content.
-
-### The pickaxe
-
-It exists only where the compositor's `deck_platform_v1` reports the `mining` capability (BMM100, BMM101, BFM100). The
-overlay opts into that protocol (`uses_platform`), and `on_platform_capabilities` starts the polling thread when the bit
-is set; on a Deck the thread never starts and the corner is the chip alone. The gate is inside the overlay rather than
-in the host's registry because the surface has to exist everywhere for the chip.
-
-The thread (`poller.rs`) reads the local boser's REST API every 5 s with a 1 s request cap, as the bearer of the local
-API token boser issues to on-device clients: one line at `/var/run/boser-api.token`, written root-only on every boser
-start and independent of the miner password. A widget would ask the user for that password and log in with it; the
-overlay has nobody to ask, and the token spares it the question, so a user changing the password never touches the
-pickaxe. The token is read on the first poll and kept. A 401 re-reads the file, and when it holds a different token
-(boser restarted and issued a new one) the read is repeated once with it, so a restart costs no failed poll; the same
-token refused again is dropped, and the next poll reads the file afresh. A file that is missing, empty or not a single
-line is an ordinary poll failure against the budget below, read again on every poll, so the pickaxe recovers as soon as
-boser is up and the file is there. The overlay never logs the token: failures name the path and the OS error only, and
-the client's `Debug` output redacts it. `GET /api/v1/performance/tuner-state` and `GET /api/v1/miner/hw/hashboards` are
-the only two reads (`bos.rs`); bosminer IPC and gRPC are not involved. `BMC_MINING_API_URL` points the poller at a
-`bmc-netsim` instance during development (`just netsim::run mining-status` serves one miner per state on pinned ports),
-and `BMC_MINING_API_TOKEN_FILE` at any file holding a line for it to send, since netsim checks no token.
-
-The status rule (`mining.rs`) reads the tuner state and the hashboards, and nothing else:
-
-- a board is *active* when `enabled` and its nominal is above 0, *hashing* when active with `last_1m > 0`, and
-  *underperforming* when active with `last_5m` null or under 80 % of nominal;
-- **Tuning** (violet) when `overall_tuner_state` is TUNING, CONTINUOUS or PREHEAT and at least one board hashes;
-- **Ok** (nothing) when no tuning stage is reported, at least one board is active and none underperforms;
-- **Low** (red) otherwise, including a tuning stage with no board hashing, which is how a miner paused mid-tune reads
-  once its 1-minute rate has drained. Disabled boards are ignored, so one left off never holds the corner red.
-
-Any failed poll — no answer, no token to send, a non-2xx read (boser sends 412 while bosminer is down), a body that does
-not parse — keeps the last answer for 5 consecutive failures and then shows Low. Before the first success there is
-nothing to keep, so the pickaxe stays hidden until the budget runs out. A success resets the budget at once. The failure
-that uses up the budget is logged once at `warn` with its cause, and the success that ends the outage once at `info`;
-the polls in between stay at `debug`.
-
-A pause, a dead pool or a stopped process reaches the corner through the hashrate means, about a minute late, rather
-than from a liveness read. That trade keeps the overlay at two REST calls; the lifecycle and pools endpoints exist if a
-faster answer is ever wanted.
-
-### The corner
-
-`decide` folds the two into one `OfflineView`: the chip takes the corner outright, and the pickaxe is drawn only while
-the device is online and the status is Tuning or Low. Polling continues while offline, so the pickaxe returns in its
-current state with connectivity. A frame is requested only when the visible view changes, so a chip-to-pickaxe or
-violet-to-red flip repaints and an unchanged corner does not. The gallery's `Offline` scene drives every combination
-from the same `decide`, on the bare surface and on a 480×320 BMM101 backdrop.
+background, red label), with the rest of the surface transparent. A frame is requested only when the chip appears, so an
+unchanged corner does not repaint. The gallery's `Offline` scene draws it from the same `decide`, on the bare surface
+and on a 480×320 BMM101 backdrop.
 
 ## Settings tray (`bmc-overlay-settings-tray`)
 
