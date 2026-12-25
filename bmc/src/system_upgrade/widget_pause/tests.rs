@@ -151,7 +151,7 @@ fn package_runs_terminals_and_silence_leave_running_widgets_alone() {
         )),
         Some(succeeded(0, UpgradeKind::Packages)),
         Some(failed(0, UpgradeKind::Firmware)),
-        // The post-reboot overlay and Boser's replayed terminal arrive here.
+        // The post-reboot overlay arrives here.
         Some(succeeded(0, UpgradeKind::Firmware)),
     ] {
         assert_eq!(
@@ -168,7 +168,7 @@ fn a_new_firmware_generation_adopts_the_pause_in_its_own_stage() {
     assert_eq!(
         step(paused(0, Stage::Applying), Some(&downloading(1)), now),
         paused(1, Stage::Preparing),
-        "Boser's legacy flash is a new execution after the download; the old stage must not leak into it"
+        "a new execution must not inherit the old stage"
     );
 }
 
@@ -230,7 +230,7 @@ fn any_failure_releases_a_pause_even_while_flashing() {
         assert_eq!(
             step(paused(0, Stage::Applying), Some(&failed(value, kind)), now),
             Pause::Idle,
-            "Boser was alive to report {kind:?} gen {value} failing, so the board is not flashing"
+            "a reported {kind:?} gen {value} failure means the board is not flashing"
         );
     }
 }
@@ -254,7 +254,7 @@ fn a_vanished_flash_never_lapses() {
     assert_eq!(
         step(paused(0, Stage::Applying), None, now),
         paused(0, Stage::Applying),
-        "Boser going quiet mid-flash is the flash itself"
+        "going quiet mid-flash is the flash itself"
     );
 }
 

@@ -129,12 +129,11 @@ actually coming; the same failure during WiFi reconfiguration leaves the running
   the rest "Reconfigure Wi-Fi". A mid-setup reconfiguration hands the eyebrow back to "Initial Setup" as the lifecycle
   drops to `setup_pending`. Skipping WiFi raises the switchover as "Switching to the Ethernet cable...". On a set-up
   device that skip lands the lifecycle on `operational`, so the switchover gives way to the operational connect-info.
-- **Wi-Fi change from the web UI** (operational, Deck only: on Boser-managed products `SetWifi` belongs to Boser): bmc
-  reports the join on the setup feed, so the screens run `connecting_to_wifi` → connected (5 s) → the operational
-  connect-info at the new address, as after a reconfiguration, and under its "Reconfigure Wi-Fi" eyebrow. The browser
-  that asked usually loses the device mid-join, which leaves the display as the place the outcome is read. A
-  `wifi_connection_failed` shows the error, which closes on a touch or after 5 s: no setup AP comes back to replace it,
-  and the driver has already put the previous network back.
+- **Wi-Fi change from the web UI** (operational): bmc reports the join on the setup feed, so the screens run
+  `connecting_to_wifi` → connected (5 s) → the operational connect-info at the new address, as after a reconfiguration,
+  and under its "Reconfigure Wi-Fi" eyebrow. The browser that asked usually loses the device mid-join, which leaves the
+  display as the place the outcome is read. A `wifi_connection_failed` shows the error, which closes on a touch or after
+  5 s: no setup AP comes back to replace it, and the driver has already put the previous network back.
 - **Unexpected error**: a full-screen failure, in two variants that differ in what happens next rather than in how bad
   the failure is. `unexpected_error_restarting` means bmc is restarting or resetting the device, so the screen says so,
   waits it out, and ignores touch — the restart is coming and there is nothing to dismiss it *to*. `unexpected_error`
@@ -167,13 +166,12 @@ deserves an answer either way.
 
 bmc sends it on a short press of the IP-report button (`ButtonId::IpReport`, `bmc/src/button_manager.rs`). The button
 arrives from the kernel as `BTN_0` and is handled wherever the kernel reports it; BMM100 and BMM101 are the products
-wired with one today. A release strictly under `BOSER_REPORT_IP_MAX_HOLD_DURATION` (1 s, boser's bound for sending the
-IP-report packet) becomes `broadcast_report_ip`.
+wired with one today. A release strictly under 1 s becomes `broadcast_report_ip`.
 
 A hold that reaches `DISPLAY_OFF_MIN_HOLD_DURATION` (3 s) turns the display off the moment it gets there, while the
 button is still down, and never raises the address. The button loop arms a deadline on the press and acts on it ahead of
-the event stream, so a release landing in the same instant loses to the blank. Boser does nothing past its own 1 s
-bound, so the 3 s bound is the BMC application's alone. A release between the two bounds does nothing.
+the event stream, so a release landing in the same instant loses to the blank. A release between the two bounds does
+nothing.
 
 Both outcomes travel on one `watch<ScreenRequest>` that `bmc/src/system_manager.rs` defines. Every handled press and
 every touch writes `ScreenRequest::Wake`; the hold overwrites it with `ScreenRequest::Blank` at the bound. Button

@@ -31,7 +31,6 @@ use crate::scene_controller::SceneController;
 use crate::secret_store::SecretStoreHandle;
 use crate::sound::SoundController;
 use crate::system_manager::SystemManager;
-use crate::system_upgrade::boser::UpgradeRoute;
 use crate::web::SessionManager;
 use crate::web::session::extract_session;
 use axum::body::Body;
@@ -39,7 +38,6 @@ use axum::extract::{Request, State};
 use axum::middleware::Next;
 use axum::response::Response;
 use bmc_grpc::web;
-use bmc_intl::{Intl, format_message};
 use bmc_platform::HardwareCapabilities;
 use bmc_upgrade::firmware::FirmwareIndex;
 use connectrpc::{ConnectError, ConnectRpcService, Router};
@@ -67,44 +65,8 @@ mod upgrade_service;
 
 use logging::{RpcLog, log_refusal};
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum ManagedRpcOwner {
-    Bmc,
-    Boser,
-}
-
 fn split_procedure(path: &str) -> Option<(&str, &str)> {
     path.strip_prefix('/')?.split_once('/')
-}
-
-fn managed_rpc_owner(path: &str) -> Option<ManagedRpcOwner> {
-    let (service, method) = split_procedure(path)?;
-
-    match (service, method) {
-        (
-            web::NETWORK_SERVICE_SERVICE_NAME,
-            "GetNetworkInfo"
-            | "GetNetworkConfig"
-            | "GetWifiStatus"
-            | "GetWifiSavedNetworks"
-            | "ScanWifi",
-        )
-        | (web::SYSTEM_SERVICE_SERVICE_NAME, "HasPassword" | "GetTimezone" | "GetTimezoneList")
-        | (
-            web::UPGRADE_SERVICE_SERVICE_NAME,
-            "CheckForUpgrade" | "GetInstallableWidgets" | "StartUpgrade",
-        ) => Some(ManagedRpcOwner::Bmc),
-        (web::NETWORK_SERVICE_SERVICE_NAME, "SetNetworkConfig" | "SetWifi")
-        | (
-            web::SYSTEM_SERVICE_SERVICE_NAME,
-            "CreatePassword" | "ChangePassword" | "RemovePassword" | "SetTimezone" | "FactoryReset"
-            | "Reboot",
-        )
-        | (web::UPGRADE_SERVICE_SERVICE_NAME, "SetAutoUpgrade" | "GetAutoUpgrade") => {
-            Some(ManagedRpcOwner::Boser)
-        }
-        _ => None,
-    }
 }
 
 /// The services a client reaches before it has a session.
@@ -134,11 +96,10 @@ fn needs_i18n(path: &str) -> bool {
 }
 
 /// What refuses a call before its body is read: a missing session on a
-/// non-public service, and Boser's ownership of a method on its platforms.
+/// non-public service.
 pub(crate) struct AccessGate<S> {
     router: Arc<Router>,
     session_manager: Arc<S>,
-    hardware_capabilities: HardwareCapabilities,
     i18n: I18nMarker,
 }
 
@@ -147,7 +108,6 @@ impl<S> Clone for AccessGate<S> {
         Self {
             router: self.router.clone(),
             session_manager: self.session_manager.clone(),
-            hardware_capabilities: self.hardware_capabilities,
             i18n: self.i18n.clone(),
         }
     }
@@ -178,25 +138,8 @@ impl<S: SessionManager> AccessGate<S> {
         if !split_procedure(path).is_some_and(|(service, _)| is_public(service)) {
             extract_session::<S>(headers, extensions)?;
         }
-        if self.hardware_capabilities.boser_managed
-            && managed_rpc_owner(path) == Some(ManagedRpcOwner::Boser)
-        {
-            return Err(managed_by_boser(&intl::intl_from_headers(headers)));
-        }
         Ok(())
     }
-}
-
-fn managed_by_boser(intl: &Intl) -> ConnectError {
-    ConnectError::unimplemented(managed_by_boser_message(intl))
-}
-
-pub(crate) fn managed_by_boser_message(intl: &Intl) -> String {
-    format_message!(
-        intl,
-        default_message: "This operation is managed by Boser on this platform.",
-        description: "Error when the device refuses an operation because Boser owns it on this hardware; Boser is a product name",
-    )
 }
 
 /// Middleware: answer a refused call in the caller's protocol without reading its body.
@@ -235,7 +178,6 @@ pub(crate) struct GrpcWeb<
     sound_controller: SoundController,
     alarm_controller: Option<AlarmController>,
     hardware_capabilities: HardwareCapabilities,
-    upgrade_route: UpgradeRoute,
     i18n: I18nMarker,
 }
 
@@ -257,7 +199,6 @@ impl<T: BmcManager, S: SessionManager, U: FirmwareIndex, V: DisplayBacklightDriv
         sound_controller: SoundController,
         alarm_controller: Option<AlarmController>,
         hardware_capabilities: HardwareCapabilities,
-        upgrade_route: UpgradeRoute,
         i18n: I18nMarker,
     ) -> Self {
         Self {
@@ -274,7 +215,6 @@ impl<T: BmcManager, S: SessionManager, U: FirmwareIndex, V: DisplayBacklightDriv
             sound_controller,
             alarm_controller,
             hardware_capabilities,
-            upgrade_route,
             i18n,
         }
     }
@@ -303,11 +243,10 @@ impl<T: BmcManager, S: SessionManager, U: FirmwareIndex, V: DisplayBacklightDriv
                 self.manager,
                 self.session_manager.clone(),
             )))
-            .add_service(Arc::new(upgrade_service::UpgradeService::<_, _, S>::new(
+            .add_service(Arc::new(upgrade_service::UpgradeService::new(
                 self.system_upgrade_service,
                 self.config_handle.clone(),
                 &self.hardware_capabilities,
-                self.upgrade_route,
             )))
             .add_service(Arc::new(configuration_service::ConfigurationService::new(
                 self.system_manager,
@@ -329,12 +268,7 @@ impl<T: BmcManager, S: SessionManager, U: FirmwareIndex, V: DisplayBacklightDriv
             router = router.add_service(Arc::new(alarm::AlarmService::new(alarm_controller)));
         }
 
-        gated(
-            router,
-            self.session_manager,
-            self.hardware_capabilities,
-            self.i18n,
-        )
+        gated(router, self.session_manager, self.i18n)
     }
 }
 
@@ -342,14 +276,12 @@ impl<T: BmcManager, S: SessionManager, U: FirmwareIndex, V: DisplayBacklightDriv
 fn gated<S: SessionManager>(
     router: Router,
     session_manager: Arc<S>,
-    hardware_capabilities: HardwareCapabilities,
     i18n: I18nMarker,
 ) -> axum::Router {
     let router = Arc::new(router);
     let gate = AccessGate {
         router: router.clone(),
         session_manager,
-        hardware_capabilities,
         i18n,
     };
     axum::Router::new()

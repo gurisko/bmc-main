@@ -254,12 +254,10 @@ allow it.
 ## `deck_upgrade_v1`
 
 New for the upgrade-progress overlays (`bmc-overlay-upgrade`). It relays bmc's `UpgradeRunSnapshot` to whichever
-overlays are bound. During a live run, that snapshot projects the local `UpgradeRunState` on self-managed products or
-Boser's upgrade state on `boser_managed` products. On either product class, startup can also call
+overlays are bound. During a live run, that snapshot projects the local `UpgradeRunState`. Startup can also call
 `RunStatusService::publish_post_reboot_success` after consuming the firmware or service upgrade marker
-(`/etc/upgrade_result` for firmware). See [Managed Upgrades](../upgrades.md#managed-upgrades) for why the Boser
-projection does not also present a retained completion. The interface is one-way — the overlays never drive an upgrade,
-so it carries no request beyond the destructor.
+(`/etc/upgrade_result` for firmware). The interface is one-way — the overlays never drive an upgrade, so it carries no
+request beyond the destructor.
 
 Unlike the alarm, this is a *broadcast* protocol rather than a relay for one owning overlay: the two upgrade surfaces
 and the startup screen all bind it, and each decides for itself what a snapshot means.
@@ -339,10 +337,9 @@ Events:
   on a device that cannot tell its version.
 
 The `capability` bitfield is `wifi = 1`, `ethernet = 2`, `mining = 4` (the board mines, and a BOS API answers on the
-local host), `boser_managed = 8` (boser owns the device configuration), and since v4 `cable_parks_setup_ap = 16` (a
-plugged-in cable takes the setup AP down, the same fact bmc picks its setup AP owner from), which a resource bound below
-v4 never sees. A client decodes unknown bits with `from_bits_truncate`, so a newer compositor adding a bit does not cost
-the known ones.
+local host), `boser_managed = 8` (retired, never set), and since v4 `cable_parks_setup_ap = 16` (a plugged-in cable
+takes the setup AP down, the same fact bmc picks its setup AP owner from), which a resource bound below v4 never sees. A
+client decodes unknown bits with `from_bits_truncate`, so a newer compositor adding a bit does not cost the known ones.
 
 **Responsibility split.** The compositor derives the bitfield and the name from the `HardwareProfile` it was started
 with (`platform.rs`, `caps_wire` and `Product::display_name`), so there is no second per-product table to keep in step.

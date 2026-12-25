@@ -657,45 +657,6 @@ fn entry(widget: InstallableWidget, installed: bool) -> InstallableWidgetEntry {
     }
 }
 
-/// The store of a device whose upgrades another system manages.
-pub(crate) struct NoWidgetStore {
-    reply_tx: mpsc::UnboundedSender<WidgetReply>,
-}
-
-impl NoWidgetStore {
-    pub(crate) fn new(reply_tx: mpsc::UnboundedSender<WidgetReply>) -> Self {
-        Self { reply_tx }
-    }
-
-    fn refuse(&self, instance_id: &InstanceId, request_id: u32) {
-        reporter(&self.reply_tx, instance_id, request_id)(WidgetInstallStatus::Unavailable);
-    }
-}
-
-impl WidgetStore for NoWidgetStore {
-    fn list(&self, instance_id: InstanceId) {
-        send(
-            &self.reply_tx,
-            WidgetReply::InstallableWidgets {
-                instance_id,
-                widgets: Vec::new(),
-            },
-        );
-    }
-
-    fn install(&self, instance_id: InstanceId, request_id: u32, _package: String) {
-        self.refuse(&instance_id, request_id);
-    }
-
-    fn install_file(&self, instance_id: InstanceId, request_id: u32, _package: PackageFile) {
-        self.refuse(&instance_id, request_id);
-    }
-
-    fn uninstall(&self, instance_id: InstanceId, request_id: u32, _package: String) {
-        self.refuse(&instance_id, request_id);
-    }
-}
-
 fn send(reply_tx: &mpsc::UnboundedSender<WidgetReply>, reply: WidgetReply) {
     if reply_tx.send(reply).is_err() {
         warn!("widget reply receiver gone; dropping a store reply");

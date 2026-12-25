@@ -352,8 +352,6 @@ mod tests {
         );
     }
 
-    /// A boser-managed device redirects its root to boser's frontend;
-    /// the portal must claim `/` first, or setup is unreachable.
     #[test]
     fn the_root_opens_setup_until_the_device_is_operational() {
         for state in [

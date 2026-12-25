@@ -36,7 +36,6 @@ describe('parseSystem', () => {
                 soundSupported: true,
                 ledSupported: true,
                 alarmSupported: true,
-                boserManaged: false,
                 productName: 'Braiins Deck',
                 display: { width: 1280, height: 480 },
             },
@@ -80,9 +79,9 @@ describe('parseSystem', () => {
     });
 
     test('throws on a flag of the wrong type', () => {
-        const raw = deckSystemWire({ boser_managed: 'yes' });
+        const raw = deckSystemWire({ alarm_supported: 'yes' });
 
-        expect(() => parseSystem(raw)).toThrow('`capabilities.boser_managed`');
+        expect(() => parseSystem(raw)).toThrow('`capabilities.alarm_supported`');
     });
 
     test.each([

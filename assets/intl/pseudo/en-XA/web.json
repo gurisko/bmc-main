@@ -3,10 +3,6 @@
     "source": "5 minutes",
     "translation": "[5 ḿīƞŭŭŧḗḗş]"
   },
-  "+CwN9C/QFk": {
-    "source": "System",
-    "translation": "[Şẏşŧḗḗḿ]"
-  },
   "+Fq+uiG9o4": {
     "source": "Failed to enable automatic updates!",
     "translation": "[Ƒȧȧīŀḗḗḓ ŧǿǿ ḗḗƞȧȧƀŀḗḗ ȧȧŭŭŧǿǿḿȧȧŧīƈ ŭŭƥḓȧȧŧḗḗş!]"
@@ -448,10 +444,6 @@
     "source": "Label",
     "translation": "[Ŀȧȧƀḗḗŀ]"
   },
-  "7OW8BTDziy": {
-    "source": "Configuration",
-    "translation": "[Ƈǿǿƞƒīɠŭŭřȧȧŧīǿǿƞ]"
-  },
   "7nUCu9PCvd": {
     "source": "Timezone",
     "translation": "[Ŧīḿḗḗẑǿǿƞḗḗ]"
@@ -791,10 +783,6 @@
   "GQvqkI1lyL": {
     "source": "Weekdays",
     "translation": "[Ẇḗḗḗḗķḓȧȧẏş]"
-  },
-  "GTyKt+zd0k": {
-    "source": "Top level navigation",
-    "translation": "[Ŧǿǿƥ ŀḗḗṽḗḗŀ ƞȧȧṽīɠȧȧŧīǿǿƞ]"
   },
   "GYoIyTRzA5": {
     "source": "Configure Widget",
@@ -1785,10 +1773,6 @@
     "translation": "[Ẏǿǿŭŭř ƀřǿǿẇşḗḗř ħīḓḗḗş ŧħḗḗ ƥīƈŧŭŭřḗḗ ƒřǿǿḿ ŧħīş ƥȧȧɠḗḗ. Ȧŀŀǿǿẇ ŧħīş şīŧḗḗ ŧǿǿ řḗḗȧȧḓ ƈȧȧƞṽȧȧş ḓȧȧŧȧȧ, ŧħḗḗƞ ȧȧḓḓ ŧħḗḗ ƥīƈŧŭŭřḗḗ ȧȧɠȧȧīƞ.]",
     "description": "Error under a widget picture the browser's fingerprinting protection kept the web app from resizing"
   },
-  "hzSNj4+sgs": {
-    "source": "Dashboard",
-    "translation": "[Ḓȧȧşħƀǿǿȧȧřḓ]"
-  },
   "i+vR02hGqe": {
     "source": "Done",
     "translation": "[Ḓǿǿƞḗḗ]",
@@ -1801,11 +1785,6 @@
   "ij24tjgCOV": {
     "source": "Password is already set!",
     "translation": "[Ƥȧȧşşẇǿǿřḓ īş ȧȧŀřḗḗȧȧḓẏ şḗḗŧ!]"
-  },
-  "inf9CNNaQu": {
-    "source": "{brand} logo",
-    "translation": "[{brand} ŀǿǿɠǿǿ]",
-    "description": "Alternative text of the header's logo; brand is a product name"
   },
   "ipb90Od6xP": {
     "source": "Password Repeat",

@@ -80,6 +80,4 @@ that risk before uploading.
   back, so a fix tried this way needs a version above the feed's.
 - The upload waits for no running software upgrade: while one is in progress the upload is refused and can be retried
   afterwards.
-- On a miner whose software is managed by BOSer, widget packages come from the managed upgrade flow: the Display Widgets
-  page shows no Install Widget button and the device refuses an upload.
 - Uninstalling a widget, a widget marketplace and publishing to a package feed are out of scope.

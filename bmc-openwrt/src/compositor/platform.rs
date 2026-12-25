@@ -47,7 +47,6 @@ pub fn caps_wire(caps: HardwareCapabilities) -> Capability {
     wire.set(Capability::Wifi, caps.wifi_supported);
     wire.set(Capability::Ethernet, caps.ethernet_supported);
     wire.set(Capability::Mining, caps.mining_supported);
-    wire.set(Capability::BoserManaged, caps.boser_managed);
     wire.set(Capability::CableParksSetupAp, caps.cable_parks_setup_ap());
     wire
 }
@@ -198,11 +197,10 @@ mod tests {
     }
 
     #[test]
-    fn miner_boards_advertise_mining_and_boser() {
+    fn miner_boards_advertise_mining() {
         for product in [Product::Bmm100, Product::Bmm101, Product::Bfm100] {
             let caps = wire_for(product);
             assert!(caps.contains(Capability::Mining), "{product:?}");
-            assert!(caps.contains(Capability::BoserManaged), "{product:?}");
             assert!(caps.contains(Capability::Ethernet), "{product:?}");
         }
         assert!(!wire_for(Product::Bmm100).contains(Capability::Wifi));

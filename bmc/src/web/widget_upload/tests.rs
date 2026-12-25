@@ -105,19 +105,17 @@ fn upload(cookie: Option<&str>, body: &'static [u8]) -> Request<Body> {
 
 async fn send(
     installer: Arc<ScriptedInstaller>,
-    target: InstallTarget,
     request: Request<Body>,
 ) -> (StatusCode, serde_json::Value) {
-    send_to(OneSession::locked(), installer, target, request).await
+    send_to(OneSession::locked(), installer, request).await
 }
 
 async fn send_to(
     sessions: Arc<OneSession>,
     installer: Arc<ScriptedInstaller>,
-    target: InstallTarget,
     request: Request<Body>,
 ) -> (StatusCode, serde_json::Value) {
-    let response = router(sessions, installer, target)
+    let response = router(sessions, installer)
         .oneshot(request)
         .await
         .expect("BUG: the router is infallible");
@@ -133,12 +131,7 @@ async fn send_to(
 async fn an_anonymous_upload_is_turned_away_before_the_body_is_read() {
     let installer = ScriptedInstaller::answering(Ok(installed()));
 
-    let (status, body) = send(
-        installer.clone(),
-        InstallTarget::Local,
-        upload(None, b"nar"),
-    )
-    .await;
+    let (status, body) = send(installer.clone(), upload(None, b"nar")).await;
 
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert!(body["error"].is_string(), "{body}");
@@ -151,7 +144,6 @@ async fn a_logged_in_upload_streams_the_body_to_the_installer() {
 
     let (status, body) = send(
         installer.clone(),
-        InstallTarget::Local,
         upload(Some(SESSION_COOKIE), b"nar bytes"),
     )
     .await;
@@ -180,7 +172,7 @@ async fn an_announced_oversized_archive_is_refused_without_uploading() {
         .body(Body::from(&b"short"[..]))
         .expect("BUG: static request");
 
-    let (status, _body) = send(installer.clone(), InstallTarget::Local, request).await;
+    let (status, _body) = send(installer.clone(), request).await;
 
     assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
     assert!(installer.received().is_empty());
@@ -192,12 +184,7 @@ async fn a_rejected_archive_is_the_clients_fault() {
         WidgetPackageError::NativeBinary("bin/flip-clock".to_owned()),
     )));
 
-    let (status, body) = send(
-        installer,
-        InstallTarget::Local,
-        upload(Some(SESSION_COOKIE), b"elf"),
-    )
-    .await;
+    let (status, body) = send(installer, upload(Some(SESSION_COOKIE), b"elf")).await;
 
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(
@@ -215,12 +202,7 @@ async fn a_refused_downgrade_conflicts_with_the_installed_version() {
         uploaded: "1.0.0".to_owned(),
     }));
 
-    let (status, _body) = send(
-        installer,
-        InstallTarget::Local,
-        upload(Some(SESSION_COOKIE), b"nar"),
-    )
-    .await;
+    let (status, _body) = send(installer, upload(Some(SESSION_COOKIE), b"nar")).await;
 
     assert_eq!(
         status,
@@ -236,12 +218,7 @@ async fn a_taken_folder_conflicts_with_the_installed_widget() {
         installed: FolderClash::FlatWidget("acme".to_owned()),
     }));
 
-    let (status, _body) = send(
-        installer,
-        InstallTarget::Local,
-        upload(Some(SESSION_COOKIE), b"nar"),
-    )
-    .await;
+    let (status, _body) = send(installer, upload(Some(SESSION_COOKIE), b"nar")).await;
 
     assert_eq!(
         status,
@@ -257,33 +234,13 @@ async fn a_taken_uid_conflicts_with_the_installed_widget() {
         installed: "acme/clock".into(),
     }));
 
-    let (status, _body) = send(
-        installer,
-        InstallTarget::Local,
-        upload(Some(SESSION_COOKIE), b"nar"),
-    )
-    .await;
+    let (status, _body) = send(installer, upload(Some(SESSION_COOKIE), b"nar")).await;
 
     assert_eq!(
         status,
         StatusCode::CONFLICT,
         "the archive is fine; an installed widget stands in the way"
     );
-}
-
-#[tokio::test]
-async fn a_boser_managed_platform_has_nowhere_to_install() {
-    let installer = ScriptedInstaller::answering(Ok(installed()));
-
-    let (status, _body) = send(
-        installer.clone(),
-        InstallTarget::BoserManaged,
-        upload(Some(SESSION_COOKIE), b"nar"),
-    )
-    .await;
-
-    assert_eq!(status, StatusCode::CONFLICT);
-    assert!(installer.received().is_empty());
 }
 
 #[tokio::test]
@@ -294,13 +251,7 @@ async fn on_an_open_device_only_a_preflighted_content_type_may_install() {
         .body(Body::from(&b"nar"[..]))
         .expect("BUG: static request");
 
-    let (status, body) = send_to(
-        OneSession::open(),
-        installer.clone(),
-        InstallTarget::Local,
-        form_post,
-    )
-    .await;
+    let (status, body) = send_to(OneSession::open(), installer.clone(), form_post).await;
 
     assert_eq!(
         status,
@@ -309,13 +260,8 @@ async fn on_an_open_device_only_a_preflighted_content_type_may_install() {
     );
     assert!(installer.received().is_empty());
 
-    let (status, _body) = send_to(
-        OneSession::open(),
-        installer.clone(),
-        InstallTarget::Local,
-        upload(None, b"nar"),
-    )
-    .await;
+    let (status, _body) =
+        send_to(OneSession::open(), installer.clone(), upload(None, b"nar")).await;
     assert_eq!(
         status,
         StatusCode::OK,
@@ -333,7 +279,7 @@ async fn an_upload_that_stalls_is_cut_off_at_the_deadline() {
         .body(Body::from_stream(never_finishes))
         .expect("BUG: static request");
 
-    let (status, body) = send(installer.clone(), InstallTarget::Local, request).await;
+    let (status, body) = send(installer.clone(), request).await;
 
     assert_eq!(status, StatusCode::REQUEST_TIMEOUT, "{body}");
     assert_eq!(body["error"], "Upload did not finish within 5 minutes!");
@@ -353,7 +299,7 @@ async fn a_body_that_breaks_off_reaches_the_installer_as_the_clients_disconnect(
         .body(Body::from_stream(breaks_off))
         .expect("BUG: static request");
 
-    let (status, body) = send(installer.clone(), InstallTarget::Local, request).await;
+    let (status, body) = send(installer.clone(), request).await;
 
     assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
     assert_eq!(
@@ -375,12 +321,7 @@ async fn an_echoed_previous_version_is_cut_to_what_a_toast_shows() {
         ..installed()
     }));
 
-    let (status, body) = send(
-        installer,
-        InstallTarget::Local,
-        upload(Some(SESSION_COOKIE), b"nar bytes"),
-    )
-    .await;
+    let (status, body) = send(installer, upload(Some(SESSION_COOKIE), b"nar bytes")).await;
 
     assert_eq!(status, StatusCode::OK, "{body}");
     let echoed = body["previous_version"]
@@ -413,7 +354,6 @@ async fn a_device_side_failure_answers_with_its_own_server_status() {
     ] {
         let (status, body) = send(
             ScriptedInstaller::answering(Err(error)),
-            InstallTarget::Local,
             upload(Some(SESSION_COOKIE), b"nar"),
         )
         .await;

@@ -23,7 +23,7 @@
 use std::sync::Arc;
 
 use bmc_grpc::web::{AddAlarmRequest, AlarmServiceClient, SetAlarmEnabledRequest, SetAlarmRequest};
-use bmc_platform::{HardwareProfile, Product};
+use bmc_platform::Product;
 use buffa_types::google::protobuf::{Empty, StringValue};
 use connectrpc::{ConnectError, ErrorCode, Router};
 
@@ -38,12 +38,7 @@ fn alarm_router(alarm_controller: Option<AlarmController>) -> axum::Router {
     if let Some(alarm_controller) = alarm_controller {
         router = router.add_service(Arc::new(AlarmService::new(alarm_controller)));
     }
-    gated(
-        router,
-        Arc::new(StubSessionManager),
-        HardwareProfile::for_product(Product::Bmc100).capabilities(),
-        I18nMarker::unset(),
-    )
+    gated(router, Arc::new(StubSessionManager), I18nMarker::unset())
 }
 
 #[tokio::test]

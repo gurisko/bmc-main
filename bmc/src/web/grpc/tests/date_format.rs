@@ -31,7 +31,7 @@ use buffa_types::google::protobuf::Empty;
 
 use crate::i18n::Languages;
 
-use super::boser_managed::{
+use super::production::{
     I18N_MARKER, production_router, production_router_offering_languages, with_session,
 };
 use super::{grpc, transport, violation_fields};

@@ -18,7 +18,7 @@
 # under any terms, and such a grant shall be considered distinct from
 # the grant above.
 
-"""Sessions the BMC application and Boser accept, authorized through SSH root access."""
+"""Sessions the BMC application accepts, authorized through SSH root access."""
 
 import json
 import shlex
@@ -40,7 +40,7 @@ class _Session(TypedDict):
 def ssh_session(dev: Device, *, timeout_s: int) -> Generator[str]:
     """Yield the id of a logged-in session.
 
-    The BMC application and Boser both accept any live ubus session,
+    The BMC application accepts any live ubus session,
     so root over SSH needs no device password to create one.
     The session is destroyed on exit, and expires after `timeout_s` if that fails.
     """

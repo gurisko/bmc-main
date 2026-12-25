@@ -76,7 +76,7 @@ impl ImageServer {
     }
 }
 
-struct SelfManaged {
+struct FirmwareLab {
     service: SystemUpgradeService<StubFirmwareIndex, StubManager>,
     widgets: Arc<ScriptedLifecycle>,
     image: ImageServer,
@@ -85,17 +85,12 @@ struct SelfManaged {
     _timezone: watch::Sender<Timezone>,
 }
 
-async fn self_managed(stop: StopBehaviour) -> SelfManaged {
+async fn firmware_lab(stop: StopBehaviour) -> FirmwareLab {
     let widgets = ScriptedLifecycle::new(stop);
     let (image, image_url) = ImageServer::serve(&widgets).await;
     let image_dir = tempfile::tempdir().expect("BUG: test tempdir creation must succeed");
     let (timezone, timezone_receiver) = watch::channel(Timezone::default());
     let scheduler = JobScheduler::init(timezone_receiver, None).await;
-    let hardware_capabilities = capabilities(Product::Bmc100);
-    assert!(
-        !hardware_capabilities.boser_managed,
-        "BUG: these tests drive the local firmware run of a self-managed board"
-    );
     let service = SystemUpgradeService::new(
         StubFirmwareIndex,
         &image_dir.path().join("upgrade.img"),
@@ -103,12 +98,11 @@ async fn self_managed(stop: StopBehaviour) -> SelfManaged {
         StateService::new(),
         scheduler,
         tokio::time::Instant::now(),
-        hardware_capabilities,
         Arc::new(StubBackend(None)),
         Arc::clone(&widgets) as Arc<dyn WidgetLifecycle>,
         PathBuf::from("/nonexistent/pending-install"),
     );
-    SelfManaged {
+    FirmwareLab {
         service,
         widgets,
         image,
@@ -118,7 +112,7 @@ async fn self_managed(stop: StopBehaviour) -> SelfManaged {
     }
 }
 
-impl SelfManaged {
+impl FirmwareLab {
     async fn start_firmware_upgrade(&self) -> UpgradeRunStream {
         let mut detail = test_upgrade_detail();
         detail.latest_release.url = self.image_url.clone();
@@ -151,7 +145,7 @@ fn assert_download_attempted(last: Option<UpgradeRunState>) {
 
 #[tokio::test]
 async fn the_download_waits_until_widgets_are_stopped() {
-    let lab = self_managed(StopBehaviour::Held).await;
+    let lab = firmware_lab(StopBehaviour::Held).await;
 
     let mut run = lab.start_firmware_upgrade().await;
     lab.widgets.wait_for_calls(&[Call::Stop]).await;
@@ -171,7 +165,7 @@ async fn the_download_waits_until_widgets_are_stopped() {
 
 #[tokio::test]
 async fn a_dead_widget_listener_fails_the_run_before_downloading() {
-    let mut lab = self_managed(StopBehaviour::Immediate).await;
+    let mut lab = firmware_lab(StopBehaviour::Immediate).await;
     lab.service.widget_pause = watch::channel(None).1;
 
     let run = lab.start_firmware_upgrade().await;
@@ -185,7 +179,7 @@ async fn a_dead_widget_listener_fails_the_run_before_downloading() {
 
 #[tokio::test(start_paused = true)]
 async fn a_stop_that_never_completes_fails_the_run_in_time() {
-    let lab = self_managed(StopBehaviour::Held).await;
+    let lab = firmware_lab(StopBehaviour::Held).await;
     let run = lab.start_firmware_upgrade().await;
     lab.widgets.wait_for_calls(&[Call::Stop]).await;
 
@@ -203,7 +197,7 @@ async fn a_stop_that_never_completes_fails_the_run_in_time() {
 
 #[tokio::test]
 async fn a_run_whose_pause_another_generation_took_over_fails_before_downloading() {
-    let lab = self_managed(StopBehaviour::Held).await;
+    let lab = firmware_lab(StopBehaviour::Held).await;
     let run = lab.start_firmware_upgrade().await;
     lab.widgets.wait_for_calls(&[Call::Stop]).await;
     let own = lab
@@ -236,7 +230,7 @@ async fn a_run_whose_pause_another_generation_took_over_fails_before_downloading
 
 #[tokio::test]
 async fn a_failed_run_restarts_widgets_once() {
-    let lab = self_managed(StopBehaviour::Immediate).await;
+    let lab = firmware_lab(StopBehaviour::Immediate).await;
 
     assert_download_attempted(drain(lab.start_firmware_upgrade().await).await);
     lab.widgets
@@ -249,7 +243,7 @@ async fn a_failed_run_restarts_widgets_once() {
 
 #[tokio::test]
 async fn a_retry_downloads_only_after_its_own_pause() {
-    let lab = self_managed(StopBehaviour::Held).await;
+    let lab = firmware_lab(StopBehaviour::Held).await;
     let first = lab.start_firmware_upgrade().await;
     lab.widgets.wait_for_calls(&[Call::Stop]).await;
     lab.widgets.release_stop();

@@ -33,7 +33,6 @@ use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 
 use super::{DownloadProgress, HTTP_IDLE_TIMEOUT, InitStoreError, check_feed_size};
 
-/// Retry budget sized for boser's 30-minute sysupgrade deadline.
 /// A signed download retries at most `MAX_SIGNED_RETRIES` times.
 /// An attempt ends only when its stream fails or sits idle for `HTTP_IDLE_TIMEOUT`;
 /// one that keeps receiving bytes is waited out, however slow.

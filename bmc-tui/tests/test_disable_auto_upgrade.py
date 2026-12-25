@@ -31,7 +31,6 @@ from typing import final
 import pytest
 
 from bmc_tui import catalog, json_value
-from bmc_tui.boser_rest import BoserRest
 from bmc_tui.device import Device
 from bmc_tui.stage import Abort, dry_run
 from tests import stubs
@@ -88,50 +87,29 @@ class _Grpcurl:
         return subprocess.CompletedProcess(argv, code, "{}", "" if code == 0 else "ERROR")
 
 
-@final
-class _Boser:
-    """Records the REST calls the stage makes to Boser."""
-
-    def __init__(self, failure: Abort | None = None) -> None:
-        self._failure = failure
-        self.calls: list[tuple[str, str | None, bool]] = []
-
-    def __call__(self, client: BoserRest, *, enabled: bool) -> None:
-        self.calls.append((client.base_url, client.token, enabled))
-        if self._failure is not None:
-            raise self._failure
-
-
-def _patch(monkeypatch: pytest.MonkeyPatch, grpcurl: _Grpcurl, boser: _Boser) -> None:
+def _patch(monkeypatch: pytest.MonkeyPatch, grpcurl: _Grpcurl) -> None:
     monkeypatch.setattr(subprocess, "run", grpcurl)
-
-    def set_auto_upgrade(client: BoserRest, *, enabled: bool) -> None:
-        boser(client, enabled=enabled)
-
     monkeypatch.setattr(time, "sleep", stubs.returning(None))
     monkeypatch.setattr(Device, "forward", _forward)
-    monkeypatch.setattr(BoserRest, "set_auto_upgrade", set_auto_upgrade)
 
 
 def _run(
     monkeypatch: pytest.MonkeyPatch,
     grpcurl: _Grpcurl,
     ssh: _Ssh | None = None,
-    boser: _Boser | None = None,
     plan: catalog.Deployment | None = None,
-) -> tuple[_Ssh, _Boser]:
+) -> _Ssh:
     ssh = ssh or _Ssh()
-    boser = boser or _Boser()
-    _patch(monkeypatch, grpcurl, boser)
+    _patch(monkeypatch, grpcurl)
     catalog.disable_auto_upgrade(Device("h", backend=ssh), plan or catalog.Deployment(attrs=[]))
-    return ssh, boser
+    return ssh
 
 
 def _run_deferred(
     monkeypatch: pytest.MonkeyPatch, grpcurl: _Grpcurl, plan: catalog.Deployment
 ) -> _Ssh:
     ssh = _Ssh()
-    _patch(monkeypatch, grpcurl, _Boser())
+    _patch(monkeypatch, grpcurl)
     catalog.disable_deferred_auto_upgrade(Device("h", backend=ssh), plan)
     return ssh
 
@@ -140,7 +118,7 @@ def test_automatic_upgrades_are_disabled_through_the_ssh_made_session(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     grpcurl = _Grpcurl(0)
-    ssh, boser = _run(monkeypatch, grpcurl)
+    ssh = _run(monkeypatch, grpcurl)
 
     argv = grpcurl.calls[0]
     assert argv[-2:] == [_FORWARDED, "braiins.bmc.web.UpgradeService/SetAutoUpgrade"], (
@@ -148,7 +126,6 @@ def test_automatic_upgrades_are_disabled_through_the_ssh_made_session(
     )
     assert json.loads(argv[argv.index("-d") + 1]) == {"enabled": False}
     assert f"cookie: session_id={_SESSION}" in argv, "the call must ride the SSH-made session"
-    assert boser.calls == [], "only products Boser manages hand the setting to Boser"
     assert ssh.ran("session destroy")
 
 
@@ -165,14 +142,9 @@ def test_a_bmc_that_does_not_answer_defers_the_disable(
     monkeypatch: pytest.MonkeyPatch, code: int | None
 ) -> None:
     plan = catalog.Deployment(attrs=[])
-    ssh, _ = _run(monkeypatch, _Grpcurl(code), plan=plan)
+    ssh = _run(monkeypatch, _Grpcurl(code), plan=plan)
     assert not plan.auto_upgrade_disabled, "a deploy that fixes a crashing bmc must not abort here"
     assert ssh.ran("session destroy")
-
-
-def test_a_bmc_refusing_the_call_fails_the_deploy(monkeypatch: pytest.MonkeyPatch) -> None:
-    with pytest.raises(Abort, match="SetAutoUpgrade failed"):
-        _ = _run(monkeypatch, _Grpcurl(_EXIT_UNAUTHENTICATED))
 
 
 def test_a_disable_that_succeeded_is_not_repeated(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -209,37 +181,25 @@ def test_a_deployed_bmc_that_never_answers_fails_the_deploy(
         _ = _run_deferred(monkeypatch, _Grpcurl(_EXIT_DIAL_FAILED), catalog.Deployment(attrs=[]))
 
 
-def test_the_session_outlives_the_grpc_call_and_the_boser_fallback(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    ssh, _ = _run(monkeypatch, _Grpcurl(catalog._GRPCURL_EXIT_UNIMPLEMENTED))
+def test_the_session_outlives_the_grpc_call(monkeypatch: pytest.MonkeyPatch) -> None:
+    ssh = _run(monkeypatch, _Grpcurl(0))
 
     [create] = [c for c in ssh.commands if "session create" in c]
     request = json_value.loads(shlex.split(create)[-1])
     assert isinstance(request, dict)
     timeout_s = request["timeout"]
     assert isinstance(timeout_s, int)
-    assert timeout_s >= catalog._GRPCURL_MAX_TIME + BoserRest("").timeout, (
-        "a session expiring before the Boser fallback would get it refused"
+    assert timeout_s > catalog._GRPCURL_MAX_TIME, (
+        "a session expiring before grpcurl gives up would get the call refused"
     )
 
 
-def test_boser_managed_products_have_boser_disable_them(monkeypatch: pytest.MonkeyPatch) -> None:
-    ssh, boser = _run(monkeypatch, _Grpcurl(catalog._GRPCURL_EXIT_UNIMPLEMENTED))
-
-    assert boser.calls == [(f"http://{_FORWARDED}", _SESSION, False)], (
-        "Boser takes the same ubus session, through the same tunnel"
-    )
-    assert not ssh.ran("clear-servers"), "manual upgrades need the servers left in place"
-
-
-def test_a_boser_refusal_fails_the_deploy_and_destroys_the_session(
+def test_a_bmc_refusing_the_call_fails_the_deploy_and_destroys_the_session(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     ssh = _Ssh()
-    refused = _Boser(Abort("PATCH /api/v1/upgrade/auto-upgrade: HTTP 401"))
-    with pytest.raises(Abort, match="HTTP 401"):
-        _ = _run(monkeypatch, _Grpcurl(catalog._GRPCURL_EXIT_UNIMPLEMENTED), ssh, refused)
+    with pytest.raises(Abort, match="SetAutoUpgrade failed"):
+        _ = _run(monkeypatch, _Grpcurl(_EXIT_UNAUTHENTICATED), ssh)
     assert ssh.ran("session destroy")
 
 
@@ -247,9 +207,8 @@ def test_dry_run_leaves_the_device_alone(monkeypatch: pytest.MonkeyPatch) -> Non
     plan = catalog.Deployment(attrs=[])
     token = dry_run.set(True)
     try:
-        ssh, boser = _run(monkeypatch, _Grpcurl(), plan=plan)
+        ssh = _run(monkeypatch, _Grpcurl(), plan=plan)
     finally:
         dry_run.reset(token)
     assert ssh.commands == []
-    assert boser.calls == []
     assert plan.auto_upgrade_disabled, "the stage after activation must not dial the device either"

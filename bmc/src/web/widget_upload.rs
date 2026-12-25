@@ -39,13 +39,11 @@ use serde::Serialize;
 use tokio_util::io::StreamReader;
 
 use super::grpc::intl::intl_from_headers;
-use super::grpc::managed_by_boser_message;
 use super::no_password::NoPasswordLayer;
 use super::session::{SessionLayer, extract_session};
 use crate::BmcManager;
 use crate::session::Manager as SessionManager;
 use crate::system_upgrade::SystemUpgradeService;
-use crate::system_upgrade::boser::UpgradeRoute;
 use bmc_upgrade::firmware::FirmwareIndex;
 
 mod wording;
@@ -70,26 +68,8 @@ impl<T: FirmwareIndex, U: BmcManager> WidgetPackageInstaller for SystemUpgradeSe
     }
 }
 
-/// Whether this product installs widgets itself; a Boser-managed one has
-/// nowhere to put them.
-#[derive(Debug, Clone, Copy)]
-pub(crate) enum InstallTarget {
-    Local,
-    BoserManaged,
-}
-
-impl From<&UpgradeRoute> for InstallTarget {
-    fn from(route: &UpgradeRoute) -> Self {
-        match route {
-            UpgradeRoute::Local => Self::Local,
-            UpgradeRoute::Boser(_) | UpgradeRoute::BoserUnavailable => Self::BoserManaged,
-        }
-    }
-}
-
 struct Uploads<I> {
     installer: Arc<I>,
-    target: InstallTarget,
 }
 
 /// The route behind the same session layers as the gRPC services;
@@ -97,11 +77,10 @@ struct Uploads<I> {
 pub(crate) fn router<S: SessionManager, I: WidgetPackageInstaller>(
     session_manager: Arc<S>,
     installer: Arc<I>,
-    target: InstallTarget,
 ) -> Router {
     Router::new()
         .route(PATH, post(handle::<S, I>))
-        .with_state(Arc::new(Uploads { installer, target }))
+        .with_state(Arc::new(Uploads { installer }))
         .layer(SessionLayer::new(session_manager.clone()))
         .layer(NoPasswordLayer::new(session_manager))
         .layer(tower_cookies::CookieManagerLayer::new())
@@ -179,9 +158,6 @@ async fn handle<S: SessionManager, I: WidgetPackageInstaller>(
             StatusCode::UNSUPPORTED_MEDIA_TYPE,
             wording::wrong_content_type(&intl, ARCHIVE_CONTENT_TYPE),
         );
-    }
-    if let InstallTarget::BoserManaged = uploads.target {
-        return failure(StatusCode::CONFLICT, managed_by_boser_message(&intl));
     }
     // The stream cap would catch this too;
     // an announced size is refused before the upload starts.

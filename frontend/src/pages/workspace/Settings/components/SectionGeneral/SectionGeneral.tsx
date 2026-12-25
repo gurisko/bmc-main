@@ -53,7 +53,7 @@ import css from './SectionGeneral.scss';
 export interface SectionGeneralProps {
     timeFormat: iField<pb.TimeFormat>;
     // secondsInStatusbar: iField<boolean>;
-    timezone: null | (iField<pb.Timezone> & { items: ReadonlyArray<pb.Timezone> });
+    timezone: iField<pb.Timezone> & { items: ReadonlyArray<pb.Timezone> };
     /** Absent on a device that does not offer its languages. */
     language: null | LanguagePickerProps['field'];
     dateFormat: iField<pb.DateFormat>;
@@ -65,7 +65,6 @@ export interface SectionGeneralProps {
     numberFormat: iField<pb.NumberFormat>;
 
     // System actions
-    systemActionsOwned: boolean;
     onFactoryReset(): void;
     onSystemReboot(): void;
     onDownloadSupportArchive(): void;
@@ -133,7 +132,7 @@ class View extends Component<Props> {
         );
     };
     #timezoneChange: ComboBoxProps<pb.Timezone>['onChange'] = x => {
-        if (x.selectedItem) this.props.timezone?.onChange?.(x.selectedItem);
+        if (x.selectedItem) this.props.timezone.onChange?.(x.selectedItem);
     };
 
     #reset = async (): Promise<void> => {
@@ -178,7 +177,6 @@ class View extends Component<Props> {
             numberFormat,
 
             // System actions
-            systemActionsOwned,
             onDownloadSupportArchive,
 
             // HOC
@@ -235,25 +233,23 @@ class View extends Component<Props> {
                         </CarbonFormField>
                     </Field> */}
 
-                    {timezone != null ? (
-                        <Field variant="dark" title={timezoneTitle} disabled={timezone.disabled}>
-                            <ComboBox<pb.Timezone>
-                                id={$('timezone')}
-                                titleText=""
-                                aria-label={timezoneTitle}
-                                disabled={timezone.disabled}
-                                direction="bottom"
-                                items={Array.from(timezone.items)}
-                                onChange={this.#timezoneChange}
-                                itemToString={x => pb.renderTimezone(this.props.intl, x)}
-                                itemToElement={this.#timezoneRenderElement}
-                                selectedItem={timezone.value}
-                                invalid={!!timezone.error}
-                                invalidText={timezone.error}
-                                className={css.timezoneComboBox}
-                            />
-                        </Field>
-                    ) : null}
+                    <Field variant="dark" title={timezoneTitle} disabled={timezone.disabled}>
+                        <ComboBox<pb.Timezone>
+                            id={$('timezone')}
+                            titleText=""
+                            aria-label={timezoneTitle}
+                            disabled={timezone.disabled}
+                            direction="bottom"
+                            items={Array.from(timezone.items)}
+                            onChange={this.#timezoneChange}
+                            itemToString={x => pb.renderTimezone(this.props.intl, x)}
+                            itemToElement={this.#timezoneRenderElement}
+                            selectedItem={timezone.value}
+                            invalid={!!timezone.error}
+                            invalidText={timezone.error}
+                            className={css.timezoneComboBox}
+                        />
+                    </Field>
 
                     <Field variant="dark" title={dateFormatTitle} disabled={dateFormat.disabled}>
                         <Dropdown<null | pb.DateFormat>
@@ -359,50 +355,47 @@ class View extends Component<Props> {
                     </Field>
                 </FieldSet>
 
-                {/* boser's System tab owns reboot, support archive and factory reset on a device it manages. */}
-                {systemActionsOwned ? null : (
-                    <FieldSet title={formatMessage({ defaultMessage: 'System Actions' })}>
-                        <Field title={formatMessage({ defaultMessage: 'Reboot Device' })}>
-                            <Button
-                                id={$('system-reboot')}
-                                kind="tertiary"
-                                icon={IconRestart}
-                                children={formatMessage({ defaultMessage: 'Reboot' })}
-                                onClick={this.#reboot}
-                            />
-                        </Field>
+                <FieldSet title={formatMessage({ defaultMessage: 'System Actions' })}>
+                    <Field title={formatMessage({ defaultMessage: 'Reboot Device' })}>
+                        <Button
+                            id={$('system-reboot')}
+                            kind="tertiary"
+                            icon={IconRestart}
+                            children={formatMessage({ defaultMessage: 'Reboot' })}
+                            onClick={this.#reboot}
+                        />
+                    </Field>
 
-                        <Field
-                            title={formatMessage({ defaultMessage: 'Download Support Archive' })}
-                            description={formatMessage({
-                                defaultMessage: 'Download system diagnostics and logs for troubleshooting.',
-                            })}
-                        >
-                            <Button
-                                id={$('download-support-archive')}
-                                kind="tertiary"
-                                icon={IconDownload}
-                                children={formatMessage({ defaultMessage: 'Download' })}
-                                onClick={onDownloadSupportArchive}
-                            />
-                        </Field>
+                    <Field
+                        title={formatMessage({ defaultMessage: 'Download Support Archive' })}
+                        description={formatMessage({
+                            defaultMessage: 'Download system diagnostics and logs for troubleshooting.',
+                        })}
+                    >
+                        <Button
+                            id={$('download-support-archive')}
+                            kind="tertiary"
+                            icon={IconDownload}
+                            children={formatMessage({ defaultMessage: 'Download' })}
+                            onClick={onDownloadSupportArchive}
+                        />
+                    </Field>
 
-                        <Field
-                            title={formatMessage({ defaultMessage: 'Reset to Factory Defaults' })}
-                            description={formatMessage({
-                                defaultMessage:
-                                    'Warning: This will delete all your custom configurations and display widgets.',
-                            })}
-                        >
-                            <Button
-                                id={$('factory-reset')}
-                                kind="danger--tertiary"
-                                children={formatMessage({ defaultMessage: 'Reset to Defaults' })}
-                                onClick={this.#reset}
-                            />
-                        </Field>
-                    </FieldSet>
-                )}
+                    <Field
+                        title={formatMessage({ defaultMessage: 'Reset to Factory Defaults' })}
+                        description={formatMessage({
+                            defaultMessage:
+                                'Warning: This will delete all your custom configurations and display widgets.',
+                        })}
+                    >
+                        <Button
+                            id={$('factory-reset')}
+                            kind="danger--tertiary"
+                            children={formatMessage({ defaultMessage: 'Reset to Defaults' })}
+                            onClick={this.#reset}
+                        />
+                    </Field>
+                </FieldSet>
             </Form>
         );
     }

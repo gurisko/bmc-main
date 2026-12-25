@@ -53,7 +53,6 @@ from rich.markup import escape
 
 from bmc_tui import console, json_value, nix_progress, rig
 from bmc_tui.bos_version import BosVersion, VersionName, parse_bos_version
-from bmc_tui.boser_rest import BoserRest
 from bmc_tui.device import Device, RemotePath
 from bmc_tui.image import Image
 from bmc_tui.json_value import Json
@@ -521,10 +520,11 @@ def restore_cleared_servers(dev: Device) -> str:
 
 
 # grpcurl exits with 64 plus the gRPC status code of a failed call.
-_GRPCURL_EXIT_UNIMPLEMENTED = 64 + 12
 # A failed dial, DEADLINE_EXCEEDED or UNAVAILABLE: no bmc answers behind the tunnel.
 _GRPCURL_EXITS_UNREACHABLE = frozenset({1, 64 + 4, 64 + 14})
 _AUTO_UPGRADE_RETRY_INTERVAL_S = 2.0
+# The session is created before grpcurl starts its own clock.
+_AUTO_UPGRADE_SESSION_SLACK_S = 30
 
 
 @stage("Disable automatic upgrades")
@@ -561,7 +561,7 @@ def disable_deferred_auto_upgrade(dev: Device, plan: Deployment) -> str:
 
 def _set_auto_upgrade_off(dev: Device, *, max_time: int) -> str | None:
     """Turn automatic upgrades off, or return None when no bmc answers."""
-    session_timeout = max_time + int(BoserRest.timeout)
+    session_timeout = max_time + _AUTO_UPGRADE_SESSION_SLACK_S
     with (
         dev.forward(_GRPC_PORT) as address,
         ssh_session(dev, timeout_s=session_timeout) as session_id,
@@ -583,13 +583,7 @@ def _set_auto_upgrade_off(dev: Device, *, max_time: int) -> str | None:
             return "automatic upgrades disabled"
         if proc.returncode in _GRPCURL_EXITS_UNREACHABLE:
             return None
-        require(
-            proc.returncode == _GRPCURL_EXIT_UNIMPLEMENTED,
-            f"SetAutoUpgrade failed: {proc.stderr.strip()}",
-        )
-        # Products Boser manages refuse the call, as Boser owns the setting there.
-        BoserRest(f"http://{address}", token=session_id).set_auto_upgrade(enabled=False)
-    return "Boser's automatic upgrades disabled"
+        raise Abort(f"SetAutoUpgrade failed: {proc.stderr.strip()}")
 
 
 def _register_server_cmd(entry: Mapping[str, object]) -> str:

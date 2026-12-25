@@ -7034,7 +7034,7 @@ pub trait NetworkService: Send + Sync + 'static {
             > + Send + use<'a, Self>,
         >,
     > + Send;
-    /// Returns UNIMPLEMENTED on boser_managed platforms.
+    /// Handle the SetNetworkConfig RPC.
     ///
     /// `'a` lets the response body borrow from `&self` (e.g. server-resident state).
     ///
@@ -7097,7 +7097,7 @@ pub trait NetworkService: Send + Sync + 'static {
             > + Send + use<'a, Self>,
         >,
     > + Send;
-    /// Returns UNIMPLEMENTED on boser_managed platforms.
+    /// Handle the SetWifi RPC.
     ///
     /// `'a` lets the response body borrow from `&self` (e.g. server-resident state).
     ///
@@ -13993,7 +13993,7 @@ pub trait SystemService: Send + Sync + 'static {
             > + Send + use<'a, Self>,
         >,
     > + Send;
-    /// Returns UNIMPLEMENTED on boser_managed platforms.
+    /// Handle the CreatePassword RPC.
     ///
     /// `'a` lets the response body borrow from `&self` (e.g. server-resident state).
     ///
@@ -14016,7 +14016,7 @@ pub trait SystemService: Send + Sync + 'static {
             > + Send + use<'a, Self>,
         >,
     > + Send;
-    /// Returns UNIMPLEMENTED on boser_managed platforms.
+    /// Handle the ChangePassword RPC.
     ///
     /// `'a` lets the response body borrow from `&self` (e.g. server-resident state).
     ///
@@ -14039,7 +14039,7 @@ pub trait SystemService: Send + Sync + 'static {
             > + Send + use<'a, Self>,
         >,
     > + Send;
-    /// Returns UNIMPLEMENTED on boser_managed platforms.
+    /// Handle the RemovePassword RPC.
     ///
     /// `'a` lets the response body borrow from `&self` (e.g. server-resident state).
     ///
@@ -14082,7 +14082,7 @@ pub trait SystemService: Send + Sync + 'static {
             > + Send + use<'a, Self>,
         >,
     > + Send;
-    /// Set the timezone. Returns UNIMPLEMENTED on boser_managed platforms.
+    /// Set the timezone
     ///
     /// `'a` lets the response body borrow from `&self` (e.g. server-resident state).
     ///
@@ -14125,7 +14125,7 @@ pub trait SystemService: Send + Sync + 'static {
             > + Send + use<'a, Self>,
         >,
     > + Send;
-    /// Returns UNIMPLEMENTED on boser_managed platforms.
+    /// Handle the FactoryReset RPC.
     ///
     /// `'a` lets the response body borrow from `&self` (e.g. server-resident state).
     ///
@@ -14145,7 +14145,7 @@ pub trait SystemService: Send + Sync + 'static {
             > + Send + use<'a, Self>,
         >,
     > + Send;
-    /// Returns UNIMPLEMENTED on boser_managed platforms.
+    /// Handle the Reboot RPC.
     ///
     /// `'a` lets the response body borrow from `&self` (e.g. server-resident state).
     ///
@@ -15515,8 +15515,7 @@ pub const UPGRADE_SERVICE_GET_AUTO_UPGRADE_SPEC: ::connectrpc::Spec = ::connectr
 /// example` doc.
 #[allow(clippy::type_complexity)]
 pub trait UpgradeService: Send + Sync + 'static {
-    /// On boser_managed platforms translated to Boser's REST API under the caller's
-    /// session; UNAVAILABLE when Boser cannot be reached.
+    /// Handle the CheckForUpgrade RPC.
     ///
     /// `'a` lets the response body borrow from `&self` (e.g. server-resident state).
     ///
@@ -15539,7 +15538,7 @@ pub trait UpgradeService: Send + Sync + 'static {
             > + Send + use<'a, Self>,
         >,
     > + Send;
-    /// Translated to Boser's REST API on boser_managed platforms, like CheckForUpgrade.
+    /// Handle the GetInstallableWidgets RPC.
     ///
     /// `'a` lets the response body borrow from `&self` (e.g. server-resident state).
     ///
@@ -15563,9 +15562,6 @@ pub trait UpgradeService: Send + Sync + 'static {
     /// A package run that replaces the BMC application restarts it, which may break
     /// the stream before `finished`: the client then has to reconcile by
     /// MetadataService.GetServerInstance, as it does after a firmware reboot.
-    /// On boser_managed platforms the start is translated to Boser's REST API,
-    /// and the stream also ends with UNAVAILABLE once the run can no longer be followed;
-    /// the upgrade itself may still be running.
     ///
     /// `request` is borrowed from the request body and is valid for the
     /// duration of the call (until the response stream is returned);
@@ -15588,7 +15584,7 @@ pub trait UpgradeService: Send + Sync + 'static {
             >,
         >,
     > + Send;
-    /// Enables or disables automatic upgrades. Returns UNIMPLEMENTED on boser_managed platforms.
+    /// Enables or disables automatic upgrades.
     ///
     /// `'a` lets the response body borrow from `&self` (e.g. server-resident state).
     ///
@@ -15611,7 +15607,7 @@ pub trait UpgradeService: Send + Sync + 'static {
             > + Send + use<'a, Self>,
         >,
     > + Send;
-    /// Returns the persisted automatic-upgrade preference. Returns UNIMPLEMENTED on boser_managed platforms.
+    /// Returns the persisted automatic-upgrade preference.
     ///
     /// `'a` lets the response body borrow from `&self` (e.g. server-resident state).
     ///

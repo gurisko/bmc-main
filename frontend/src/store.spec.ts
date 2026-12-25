@@ -30,7 +30,6 @@ import { toast } from '@/lib/toast';
 import * as pb from '@/proto';
 import { languageInterceptor, mocks } from '@/proto/transport';
 import type { ServiceMocks } from '@/lib/proto';
-import { stubLocation } from '@/mocks/location';
 import { deckCapabilities, deckSystemWire } from '@/pages/workspace/Display/capabilities.fixture';
 
 // The real routes pull in every page; the store only needs their navigate.
@@ -76,18 +75,7 @@ describe('store.state', () => {
 });
 
 describe('store.goToLogin', () => {
-    test("a boser-managed device leaves for boser's login", () => {
-        store.setHardwareCapabilities(deckCapabilities({ boserManaged: true }));
-        const assign = rstest.fn();
-        stubLocation({ assign });
-
-        store.goToLogin();
-
-        expect(assign).toHaveBeenCalledWith('/bos/login');
-    });
-
-    test('a standalone Deck goes to its own login', async () => {
-        store.setHardwareCapabilities(deckCapabilities({ boserManaged: false }));
+    test("goes to the Deck's own login", async () => {
         const { default: router } = await import('@/routes');
 
         store.goToLogin();
@@ -243,21 +231,6 @@ describe('store.recheckSession', () => {
         await store.fetchSessionInfo();
 
         expect(shown).toHaveBeenCalledTimes(shownTimes);
-    });
-
-    test("a boser-managed device leaves for boser's login without a check", async () => {
-        await sessionThatEnded();
-        store.setHardwareCapabilities(deckCapabilities({ boserManaged: true }));
-        const assign = rstest.fn();
-        stubLocation({ assign });
-        const shown = rstest.spyOn(sonnerToast, 'custom');
-
-        pb.parseError(new ConnectError('session gone', Code.Unauthenticated));
-        toast.error('Failed to load the alarms');
-
-        await rstest.waitFor(() => expect(assign).toHaveBeenCalledWith('/bos/login'));
-        expect(sessionChecks).toBe(0);
-        expect(shown).not.toHaveBeenCalled();
     });
 
     test('a session check refused itself does not ask again', async () => {

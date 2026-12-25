@@ -23,8 +23,6 @@ import type { IntlShape } from 'react-intl';
 import * as pb from '@/proto';
 import { setRequestLanguage } from '@/proto/transport';
 import { URLS } from '@/constants';
-import { boserChrome, loginOwned } from '@/lib/capabilities';
-import { readBrand, type Brand } from '@/lib/brand';
 import { intlFor, type Locale, SOURCE_LOCALE } from '@/lib/intl';
 import { readSystem, type Capabilities } from '@/lib/system';
 import { toast } from '@/lib/toast';
@@ -71,7 +69,6 @@ const DEVICE_FORMATS: Formats = {
 interface State {
     sessionInfo: SessionInfo;
     hardwareCapabilities: Capabilities;
-    brand: null | Brand;
     // Whether the device offers its languages.
     i18n: boolean;
     // Empty until `loadLanguages()` has listed them.
@@ -97,7 +94,6 @@ class Store {
             hasPassword: null,
         },
         hardwareCapabilities: null,
-        brand: null,
         i18n: false,
         languages: [],
         unspokenLanguage: null,
@@ -223,12 +219,7 @@ class Store {
         // Root leaves once the session ends; without a password it never does, so leave from here.
         if (this.state.sessionInfo.isAuthenticated) this.goToLogin();
     };
-    /** The login is boser's on a device it manages; ours would only let the user past our own session. */
     goToLogin = (): void => {
-        if (loginOwned(this.state.hardwareCapabilities)) {
-            window.location.assign(URLS.boser.login);
-            return;
-        }
         // Lazy: the routes import Root, which imports the store.
         void import('@/routes').then(({ default: router }) => router.navigate(URLS.auth.login));
     };
@@ -240,13 +231,6 @@ class Store {
      * as each new check would abort the last.
      */
     recheckSession = (): Promise<void> => {
-        // Boser refuses on a session of its own,
-        // which no check of ours reads.
-        if (loginOwned(this.state.hardwareCapabilities)) {
-            toast.releaseErrors(false);
-            this.goToLogin();
-            return Promise.resolve();
-        }
         this.#sessionRecheck ??= this.fetchSessionInfo().finally(() => {
             this.#sessionRecheck = null;
         });
@@ -373,9 +357,6 @@ class Store {
     setHardwareCapabilities = (caps: null | Capabilities): void => {
         this.#setState('hardwareCapabilities', caps);
     };
-    setBrand = (brand: null | Brand): void => {
-        this.#setState('brand', brand);
-    };
 
     /**
      * Reads what the whole UI is keyed on, the language it speaks included;
@@ -388,8 +369,6 @@ class Store {
         this.#setState('unspokenLanguage', null);
         if (language) this.#setLocale(language);
         this.setHardwareCapabilities(caps);
-        // system.js carries the brand script only where boser manages the device.
-        this.setBrand(boserChrome(caps) ? readBrand() : null);
     };
 }
 

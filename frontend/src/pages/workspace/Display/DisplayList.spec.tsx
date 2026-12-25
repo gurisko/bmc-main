@@ -1858,14 +1858,6 @@ describe('widget package upload', () => {
         expect(installButton().hasAttribute('disabled')).toBe(true);
     });
 
-    test('a boser-managed device offers no widget install', async () => {
-        store.setHardwareCapabilities(deckCapabilities({ combinedScenesSupported: false, boserManaged: true }));
-        renderPage();
-        await flush();
-
-        expect(document.getElementById(OPEN_ID)).toBeNull();
-    });
-
     test('a file that is not a .nar archive cannot be installed', async () => {
         const upload = stubUpload(200, INSTALLED);
         renderPage();

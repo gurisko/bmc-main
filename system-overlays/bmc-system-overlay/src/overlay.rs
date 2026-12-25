@@ -341,7 +341,6 @@ pub struct PlatformCaps {
     pub wifi: bool,
     pub ethernet: bool,
     pub mining: bool,
-    pub boser_managed: bool,
     /// A plugged-in cable takes the setup access point down.
     pub cable_parks_setup_ap: bool,
 }
@@ -2183,7 +2182,6 @@ mod tests {
         wifi: true,
         ethernet: true,
         mining: true,
-        boser_managed: true,
         cable_parks_setup_ap: true,
     };
 

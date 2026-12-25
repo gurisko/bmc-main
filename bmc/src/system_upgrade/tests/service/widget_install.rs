@@ -178,7 +178,6 @@ pub(super) async fn service_with(
         StateService::new(),
         scheduler,
         tokio::time::Instant::now(),
-        capabilities(Product::Bmc100),
         backend,
         lifecycle,
         PathBuf::from("/nonexistent/pending-install"),

@@ -3,10 +3,6 @@
     "source": "5 minutes",
     "translation": "5 分钟"
   },
-  "+CwN9C/QFk": {
-    "source": "System",
-    "translation": "系统"
-  },
   "+Fq+uiG9o4": {
     "source": "Failed to enable automatic updates!",
     "translation": "启用自动更新失败！"
@@ -448,10 +444,6 @@
     "source": "Label",
     "translation": "标签"
   },
-  "7OW8BTDziy": {
-    "source": "Configuration",
-    "translation": "配置"
-  },
   "7nUCu9PCvd": {
     "source": "Timezone",
     "translation": "时区"
@@ -791,10 +783,6 @@
   "GQvqkI1lyL": {
     "source": "Weekdays",
     "translation": "工作日"
-  },
-  "GTyKt+zd0k": {
-    "source": "Top level navigation",
-    "translation": "顶级导航"
   },
   "GYoIyTRzA5": {
     "source": "Configure Widget",
@@ -1785,10 +1773,6 @@
     "translation": "浏览器阻止此页面读取图片。请允许此网站读取画布数据，然后重新添加图片。",
     "description": "Error under a widget picture the browser's fingerprinting protection kept the web app from resizing"
   },
-  "hzSNj4+sgs": {
-    "source": "Dashboard",
-    "translation": "仪表盘"
-  },
   "i+vR02hGqe": {
     "source": "Done",
     "translation": "完成",
@@ -1801,11 +1785,6 @@
   "ij24tjgCOV": {
     "source": "Password is already set!",
     "translation": "密码已设置！"
-  },
-  "inf9CNNaQu": {
-    "source": "{brand} logo",
-    "translation": "{brand} 徽标",
-    "description": "Alternative text of the header's logo; brand is a product name"
   },
   "ipb90Od6xP": {
     "source": "Password Repeat",
