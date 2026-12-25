@@ -1,5 +1,5 @@
 # Every face at every design size, the readouts and system settings that
-# change a face, and the two panels without a bucket of their own.
+# change a face, and the round viewport.
 # 48 frames covers the hands' 500 ms easing.
 
 size = "1280x560"
@@ -40,104 +40,96 @@ frames = 48
 Size = "Small"
 
 [[shot]]
-name = "digital-bmm101"
+name = "digital-large-12h"
 scene = "bmc_gallery::clock::Digital"
 frames = 48
 
 [shot.knobs]
-Size = "BMM101"
-
-[[shot]]
-name = "digital-bmm101-12h"
-scene = "bmc_gallery::clock::Digital"
-frames = 48
-
-[shot.knobs]
-Size = "BMM101"
+Size = "Large"
 Moment = "Wed 24 Dec 2025, 00:39:30"
 Clock = "12-hour"
 
 [[shot]]
-name = "digital-bmm101-night"
+name = "digital-large-night"
 scene = "bmc_gallery::clock::Digital"
 frames = 48
 
 [shot.knobs]
-Size = "BMM101"
+Size = "Large"
 "Night mode" = true
 
 [[shot]]
-name = "digital-bmm101-unknown-tz"
+name = "digital-large-unknown-tz"
 scene = "bmc_gallery::clock::Digital"
 frames = 48
 
 [shot.knobs]
-Size = "BMM101"
+Size = "Large"
 "Timezone override" = "Helsi (unknown)"
 
 [[shot]]
-name = "digital-bmm101-month-first"
+name = "digital-large-month-first"
 scene = "bmc_gallery::clock::Digital"
 frames = 48
 
 [shot.knobs]
-Size = "BMM101"
+Size = "Large"
 Moment = "Wed 24 Dec 2025, 00:39:30"
 Dates = "12/31/2026"
 
 [[shot]]
-name = "digital-bmm101-no-readouts"
+name = "digital-large-no-readouts"
 scene = "bmc_gallery::clock::Digital"
 frames = 48
 
 [shot.knobs]
-Size = "BMM101"
+Size = "Large"
 "Show date" = false
 "Show timezone" = false
 
 [[shot]]
-name = "digital-bmm101-date-only"
+name = "digital-large-date-only"
 scene = "bmc_gallery::clock::Digital"
 frames = 48
 
 [shot.knobs]
-Size = "BMM101"
+Size = "Large"
 "Show timezone" = false
 
 [[shot]]
-name = "digital-bmm101-timezone-only"
+name = "digital-large-timezone-only"
 scene = "bmc_gallery::clock::Digital"
 frames = 48
 
 [shot.knobs]
-Size = "BMM101"
+Size = "Large"
 "Show date" = false
 
 [[shot]]
-name = "digital-bmm101-no-seconds"
+name = "digital-large-no-seconds"
 scene = "bmc_gallery::clock::Digital"
 frames = 48
 
 [shot.knobs]
-Size = "BMM101"
+Size = "Large"
 "Show seconds" = false
 
 [[shot]]
-name = "digital-bmm101-regular"
+name = "digital-large-regular"
 scene = "bmc_gallery::clock::Digital"
 frames = 48
 
 [shot.knobs]
-Size = "BMM101"
+Size = "Large"
 Numerals = "Regular"
 
 [[shot]]
-name = "digital-bmm101-bold"
+name = "digital-large-bold"
 scene = "bmc_gallery::clock::Digital"
 frames = 48
 
 [shot.knobs]
-Size = "BMM101"
+Size = "Large"
 Numerals = "Bold"
 
 [[shot]]
@@ -183,14 +175,6 @@ frames = 48
 Size = "Small"
 
 [[shot]]
-name = "analog-rect-bmm101"
-scene = "bmc_gallery::clock::Analog Rect"
-frames = 48
-
-[shot.knobs]
-Size = "BMM101"
-
-[[shot]]
 name = "analog-round-full"
 scene = "bmc_gallery::clock::Analog Round"
 frames = 48
@@ -224,21 +208,8 @@ frames = 48
 Size = "Small"
 
 [[shot]]
-name = "analog-round-bmm101"
-scene = "bmc_gallery::clock::Analog Round"
-frames = 48
-
-[shot.knobs]
-Size = "BMM101"
-
-[[shot]]
-name = "bmm100-digital"
-scene = "bmc_gallery::clock::BMM100"
-frames = 48
-
-[[shot]]
-name = "bfm100"
-scene = "bmc_gallery::clock::BFM100"
+name = "round"
+scene = "bmc_gallery::clock::Round"
 frames = 48
 
 # Every face at every design size in each shipped language, its dates following
@@ -295,20 +266,6 @@ frames = 48
 
 [shot.knobs]
 Size = "Small"
-Clock = "12-hour"
-Dates = "Follow the language"
-Moment = "Wed 24 Dec 2025, 00:39:30"
-
-[shot.globals]
-Language = "zh"
-
-[[shot]]
-name = "digital-bmm101-zh"
-scene = "bmc_gallery::clock::Digital"
-frames = 48
-
-[shot.knobs]
-Size = "BMM101"
 Clock = "12-hour"
 Dates = "Follow the language"
 Moment = "Wed 24 Dec 2025, 00:39:30"
@@ -374,20 +331,6 @@ Moment = "Wed 24 Dec 2025, 00:39:30"
 Language = "zh"
 
 [[shot]]
-name = "analog-rect-bmm101-zh"
-scene = "bmc_gallery::clock::Analog Rect"
-frames = 48
-
-[shot.knobs]
-Size = "BMM101"
-Clock = "12-hour"
-Dates = "Follow the language"
-Moment = "Wed 24 Dec 2025, 00:39:30"
-
-[shot.globals]
-Language = "zh"
-
-[[shot]]
 name = "analog-round-full-zh"
 scene = "bmc_gallery::clock::Analog Round"
 frames = 48
@@ -445,20 +388,6 @@ Moment = "Wed 24 Dec 2025, 00:39:30"
 Language = "zh"
 
 [[shot]]
-name = "analog-round-bmm101-zh"
-scene = "bmc_gallery::clock::Analog Round"
-frames = 48
-
-[shot.knobs]
-Size = "BMM101"
-Clock = "12-hour"
-Dates = "Follow the language"
-Moment = "Wed 24 Dec 2025, 00:39:30"
-
-[shot.globals]
-Language = "zh"
-
-[[shot]]
 name = "digital-full-en-gb"
 scene = "bmc_gallery::clock::Digital"
 frames = 48
@@ -507,20 +436,6 @@ frames = 48
 
 [shot.knobs]
 Size = "Small"
-Clock = "12-hour"
-Dates = "Follow the language"
-Moment = "Mon 14 Sept 2026, 12:30:00"
-
-[shot.globals]
-Language = "en-GB"
-
-[[shot]]
-name = "digital-bmm101-en-gb"
-scene = "bmc_gallery::clock::Digital"
-frames = 48
-
-[shot.knobs]
-Size = "BMM101"
 Clock = "12-hour"
 Dates = "Follow the language"
 Moment = "Mon 14 Sept 2026, 12:30:00"
@@ -586,20 +501,6 @@ Moment = "Mon 14 Sept 2026, 12:30:00"
 Language = "en-GB"
 
 [[shot]]
-name = "analog-rect-bmm101-en-gb"
-scene = "bmc_gallery::clock::Analog Rect"
-frames = 48
-
-[shot.knobs]
-Size = "BMM101"
-Clock = "12-hour"
-Dates = "Follow the language"
-Moment = "Mon 14 Sept 2026, 12:30:00"
-
-[shot.globals]
-Language = "en-GB"
-
-[[shot]]
 name = "analog-round-full-en-gb"
 scene = "bmc_gallery::clock::Analog Round"
 frames = 48
@@ -657,20 +558,6 @@ Moment = "Mon 14 Sept 2026, 12:30:00"
 Language = "en-GB"
 
 [[shot]]
-name = "analog-round-bmm101-en-gb"
-scene = "bmc_gallery::clock::Analog Round"
-frames = 48
-
-[shot.knobs]
-Size = "BMM101"
-Clock = "12-hour"
-Dates = "Follow the language"
-Moment = "Mon 14 Sept 2026, 12:30:00"
-
-[shot.globals]
-Language = "en-GB"
-
-[[shot]]
 name = "digital-full-en-us"
 scene = "bmc_gallery::clock::Digital"
 frames = 48
@@ -719,20 +606,6 @@ frames = 48
 
 [shot.knobs]
 Size = "Small"
-Clock = "12-hour"
-Dates = "Follow the language"
-Moment = "Wed 24 Dec 2025, 00:39:30"
-
-[shot.globals]
-Language = "en-US"
-
-[[shot]]
-name = "digital-bmm101-en-us"
-scene = "bmc_gallery::clock::Digital"
-frames = 48
-
-[shot.knobs]
-Size = "BMM101"
 Clock = "12-hour"
 Dates = "Follow the language"
 Moment = "Wed 24 Dec 2025, 00:39:30"
@@ -798,20 +671,6 @@ Moment = "Wed 24 Dec 2025, 00:39:30"
 Language = "en-US"
 
 [[shot]]
-name = "analog-rect-bmm101-en-us"
-scene = "bmc_gallery::clock::Analog Rect"
-frames = 48
-
-[shot.knobs]
-Size = "BMM101"
-Clock = "12-hour"
-Dates = "Follow the language"
-Moment = "Wed 24 Dec 2025, 00:39:30"
-
-[shot.globals]
-Language = "en-US"
-
-[[shot]]
 name = "analog-round-full-en-us"
 scene = "bmc_gallery::clock::Analog Round"
 frames = 48
@@ -861,20 +720,6 @@ frames = 48
 
 [shot.knobs]
 Size = "Small"
-Clock = "12-hour"
-Dates = "Follow the language"
-Moment = "Wed 24 Dec 2025, 00:39:30"
-
-[shot.globals]
-Language = "en-US"
-
-[[shot]]
-name = "analog-round-bmm101-en-us"
-scene = "bmc_gallery::clock::Analog Round"
-frames = 48
-
-[shot.knobs]
-Size = "BMM101"
 Clock = "12-hour"
 Dates = "Follow the language"
 Moment = "Wed 24 Dec 2025, 00:39:30"

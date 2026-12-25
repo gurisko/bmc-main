@@ -31,14 +31,10 @@ use std::sync::Arc;
 use tokio::time::{Duration, Instant};
 
 // One directory per WiFi driver; add a sibling module to plug in a new one.
-// `esp32` is crate-private (reachable only via [`wifi_driver`]); `nl80211`
-// stays public for callers that construct it directly.
-mod esp32;
-pub use esp32::AP_INTERFACE_NAME;
+// `nl80211` stays public for callers that construct it directly.
 #[cfg(target_os = "linux")]
 pub mod nl80211;
 // Shared building blocks used by every driver.
-mod supplicant;
 mod uci;
 pub mod utils;
 
@@ -48,29 +44,20 @@ pub type AsyncUpdate<T> = Pin<Box<dyn Future<Output = T> + Send + 'static>>;
 /// [`WifiDriver`] backend so callers select a driver by chip, not by type.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum WifiChip {
-    /// No WiFi hardware.
-    None,
-    /// ESP32 companion radio, driven through its init service.
-    Esp32,
     /// nl80211/`mac80211` radio driven through UCI; carries the radio's sysfs path.
     Nl80211 { syspath: String },
 }
 
-/// Builds the [`WifiDriver`] for a [`WifiChip`], or `None` when the platform has
-/// no WiFi.
-pub async fn wifi_driver(chip: WifiChip) -> Result<Option<Arc<dyn WifiDriver>>> {
-    Ok(match chip {
-        WifiChip::None => None,
-        WifiChip::Esp32 => {
-            Some(Arc::new(esp32::Esp32WifiManager::new().await) as Arc<dyn WifiDriver>)
-        }
+/// Builds the [`WifiDriver`] for a [`WifiChip`].
+pub fn wifi_driver(chip: WifiChip) -> Result<Arc<dyn WifiDriver>> {
+    match chip {
         #[cfg(target_os = "linux")]
         WifiChip::Nl80211 { syspath } => {
-            Some(Arc::new(nl80211::OpenwrtWifiManager::new(&syspath)?) as Arc<dyn WifiDriver>)
+            Ok(Arc::new(nl80211::OpenwrtWifiManager::new(&syspath)?) as Arc<dyn WifiDriver>)
         }
         #[cfg(not(target_os = "linux"))]
         WifiChip::Nl80211 { .. } => anyhow::bail!("nl80211 is Linux-only"),
-    })
+    }
 }
 
 /// Platform-independent WiFi station/AP control surface, implemented per
@@ -94,12 +81,10 @@ pub trait WifiDriver: Debug + Send + Sync {
     /// Brings up an access point.
     ///
     /// Applies the config itself, so callers must not follow it with
-    /// [`enable_radio`]. The `esp32` backend hosts a fixed open setup AP and
-    /// ignores `password`/`encryption`; `nl80211` honours them.
+    /// [`enable_radio`].
     ///
-    /// Returns once the raise is *requested* - a `wifi reload` queued
-    /// (`nl80211`) or `ifup wifi_ap` issued (`esp32`) - not once the AP is on
-    /// air. Callers that need that follow it with [`wait_for_ap_active`].
+    /// Returns once the raise is *requested* - a `wifi reload` queued - not
+    /// once the AP is on air. Callers that need that follow it with [`wait_for_ap_active`].
     ///
     /// [`enable_radio`]: WifiDriver::enable_radio
     /// [`wait_for_ap_active`]: WifiDriver::wait_for_ap_active
@@ -117,8 +102,7 @@ pub trait WifiDriver: Debug + Send + Sync {
     /// Enables or disables the radio.
     async fn enable_radio(&self, enable: bool) -> Result<()>;
     /// Waits until the access point brought up by [`configure_ap_mode`] is
-    /// actually up: beaconing (`nl80211`, via `iwinfo`) or reported up with
-    /// its address by netifd (`esp32`). Fails when that does not happen within
+    /// actually up: beaconing, via `iwinfo`. Fails when that does not happen within
     /// the backend's window, so a caller never announces an AP nobody can join.
     ///
     /// [`configure_ap_mode`]: WifiDriver::configure_ap_mode

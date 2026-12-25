@@ -20,7 +20,7 @@
 
 //! What a frame redraws, planned from what changed on the output.
 
-use bmc_platform::{DisplayTransform, FrameRedraw};
+use bmc_platform::DisplayTransform;
 use smithay::{
     reexports::wayland_server::backend::ObjectId,
     utils::{Buffer as BufferCoord, Physical, Rectangle, Size, Transform},
@@ -156,17 +156,15 @@ impl FrameExtras {
 /// A frame's change is known only when it shares the last frame's layout:
 /// anything else, from a logo that went away to a widget that moved or resized,
 /// changes pixels no widget damage describes.
-/// A frame with extras leaves the next frame nothing to build on, as does a board
-/// that redraws every frame whole.
+/// A frame with extras leaves the next frame nothing to build on.
 pub(super) fn plan_frame(
-    frame_redraw: FrameRedraw,
     extras: FrameExtras,
     damage: &OutputDamage,
     last: Option<LastFrame>,
     layout: impl FnOnce() -> FrameLayout,
     widget_change: impl FnOnce() -> Vec<Rectangle<i32, Physical>>,
 ) -> (Redraw, Option<LastFrame>) {
-    if frame_redraw == FrameRedraw::Whole || extras.any() {
+    if extras.any() {
         return (Redraw::Everything, None);
     }
     let layout = layout();

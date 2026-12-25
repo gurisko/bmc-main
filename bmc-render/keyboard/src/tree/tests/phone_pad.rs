@@ -22,7 +22,7 @@
 
 use super::*;
 
-/// The phone pad on the BMM101's panel.
+/// The phone pad on a 480×320 panel.
 fn phone() -> KeyboardTree<'static> {
     KeyboardTree {
         key_set: KeySet::MultiTap,
@@ -386,7 +386,7 @@ fn a_slide_onto_a_wrapped_bars_second_row_picks_its_letter() {
 #[test]
 fn a_bar_above_its_key_puts_its_full_row_nearest_the_finger() {
     let size = (480.0, 320.0);
-    // The 9 key's place on the BMM101 phone pad,
+    // The 9 key's place on the 480×320 phone pad,
     // whose ten characters wrap 7 + 3.
     let key = FRect {
         x: 241.0,

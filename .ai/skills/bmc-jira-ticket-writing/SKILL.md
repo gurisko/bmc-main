@@ -75,9 +75,8 @@ Begin a Story with a `## User story` heading and a statement from the perspectiv
 > As a [specific user], I want [observable capability], so that [benefit].
 
 For example: “As a device user, I want to see whether my widget is connected, so that I know if its data is current.”
-Choose the actor based on who uses the result. Many features in this codebase serve both Deck and miners such as BMM101,
-so do not default to “Deck user” or Deck-only wording. Use a narrower actor when the feature truly applies only to that
-product or role.
+Choose the actor based on who uses the result: a device user, a web-UI user, a widget author or a developer. Use a
+narrower actor when the feature truly applies only to that role.
 
 Describe the user's expected flow after the statement: how they reach the feature, configure or use it, and see success
 or failure, as relevant. Keep implementation choices out of this section. If technical direction is needed, put it under

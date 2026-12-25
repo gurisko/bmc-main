@@ -1779,12 +1779,12 @@ mod naming_tests {
     #[test]
     fn a_typed_suffix_is_filed_under_the_target_that_recorded_it() {
         let mut mode = choosing(Vec::new());
-        mode.choose(target("bfm100:full"));
+        mode.choose(target("bmc100:large"));
 
         let (naming, _) = mode.naming_dialog().expect("BUG: the dialog must be open");
         naming.suffix = "healthy".to_owned();
 
-        assert_eq!(naming.dataset(), "bfm100-full-healthy");
+        assert_eq!(naming.dataset(), "bmc100-large-healthy");
     }
 
     /// One dataset per viewport needs no scenario to tell it apart, which is

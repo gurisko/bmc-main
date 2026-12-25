@@ -18,8 +18,7 @@
 # under any terms, and such a grant shall be considered distinct from
 # the grant above.
 
-# BOS Avahi package: OpenWrt avahi-daemon service plus miner-gated
-# BOS HTTP mDNS advertisement.
+# BOS Avahi package: OpenWrt avahi-daemon service.
 { bmc, armv7Pkgs }:
 let
   inherit (bmc.lib) mkPackage mkOpenWrtDaemon;

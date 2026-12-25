@@ -55,7 +55,7 @@
     <event name="product_name" since="2">
       <description summary="the product's display name">
         The marketing name of the product the board ships as
-        ("Braiins Deck", "Braiins Mini Miner"), for copy that addresses
+        ("Braiins Deck"), for copy that addresses
         the user by it. It is a label, not an identifier: a client gates
         behaviour on the capabilities event, never on this string.
         Emitted exactly once per resource, right after capabilities,

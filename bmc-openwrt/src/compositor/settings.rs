@@ -28,7 +28,7 @@
 
 use ::deck_settings_v1::server::deck_settings_v1::{self, Capability, DeckSettingsV1};
 use bmc::compositor::DeclineReason;
-use bmc_platform::{HardwareCapabilities, HardwareProfile, Product};
+use bmc_platform::HardwareCapabilities;
 use smithay::reexports::wayland_server::{
     Client, DataInit, Dispatch, DisplayHandle, GlobalDispatch, New, Resource,
 };
@@ -52,7 +52,7 @@ pub enum SettingsAction {
 #[derive(Debug)]
 pub struct SettingsState {
     pub resources: Vec<DeckSettingsV1>,
-    /// Static per-product capability set, emitted first on every bind.
+    /// Static capability set, emitted first on every bind.
     pub caps: Capability,
     pub last_brightness: Option<u8>,
     pub last_volume: Option<u8>,
@@ -61,17 +61,9 @@ pub struct SettingsState {
     pub pending_actions: Vec<SettingsAction>,
 }
 
-/// The wl_seat-style capability set for a hardware product.
-/// Sound comes from the hardware profile; WiFi setup matches the tray's mac80211-only gate
-/// (the BMM boards drive their ESP32 AP through a separate firmware path).
-pub fn caps_for_profile(
-    profile: &HardwareProfile,
-    hardware_capabilities: &HardwareCapabilities,
-) -> Capability {
-    let mut caps = match profile.product {
-        Product::Bmc100 | Product::Bfm100 => Capability::Brightness | Capability::WifiSetup,
-        Product::Bmm100 | Product::Bmm101 => Capability::Brightness,
-    };
+/// The wl_seat-style capability set; sound comes from the hardware profile.
+pub fn caps_for(hardware_capabilities: &HardwareCapabilities) -> Capability {
+    let mut caps = Capability::Brightness | Capability::WifiSetup;
     caps.set(Capability::Sound, hardware_capabilities.sound_supported);
     caps
 }
@@ -295,9 +287,10 @@ pub fn create_global(display: &DisplayHandle) {
 mod tests {
     use super::*;
 
-    fn caps_for_product(product: Product) -> Capability {
-        let profile = HardwareProfile::for_product(product);
-        caps_for_profile(&profile, &profile.capabilities())
+    use bmc_platform::{HardwareProfile, Product};
+
+    fn deck_caps() -> Capability {
+        caps_for(&HardwareProfile::for_product(Product::Bmc100).capabilities())
     }
 
     // Note: the request clamp, `remove`-by-identity, and event fan-out all need
@@ -307,7 +300,7 @@ mod tests {
 
     #[test]
     fn caches_last_values_for_late_bind() {
-        let mut s = SettingsState::new(caps_for_product(Product::Bmc100));
+        let mut s = SettingsState::new(deck_caps());
         // set_* without resources just records (fan-out is a no-op).
         s.set_brightness(42);
         s.set_wifi_ap(Some("Deck setup".to_owned()));
@@ -319,7 +312,7 @@ mod tests {
 
     #[test]
     fn drain_actions_empties_the_buffer() {
-        let mut s = SettingsState::new(caps_for_product(Product::Bmc100));
+        let mut s = SettingsState::new(deck_caps());
         s.pending_actions.push(SettingsAction::ReconfigureWifi);
         assert_eq!(s.drain_actions(), vec![SettingsAction::ReconfigureWifi]);
         assert!(s.drain_actions().is_empty());
@@ -327,7 +320,7 @@ mod tests {
 
     #[test]
     fn caches_volume_and_night_mode_for_late_bind() {
-        let mut s = SettingsState::new(caps_for_product(Product::Bmc100));
+        let mut s = SettingsState::new(deck_caps());
         s.set_volume(35);
         s.set_night_mode(true, Some("06:30".to_owned()));
         assert_eq!(s.last_volume, Some(35));
@@ -336,7 +329,11 @@ mod tests {
 
     #[test]
     fn does_not_cache_volume_without_sound_capability() {
-        let mut s = SettingsState::new(caps_for_product(Product::Bfm100));
+        let silent = HardwareCapabilities {
+            sound_supported: false,
+            ..HardwareProfile::for_product(Product::Bmc100).capabilities()
+        };
+        let mut s = SettingsState::new(caps_for(&silent));
         s.set_volume(35);
         assert_eq!(s.last_volume, None);
     }
@@ -345,7 +342,7 @@ mod tests {
     // proving they all stay empty proves a late binder never sees a decline.
     #[test]
     fn restart_declined_populates_no_replay_cache() {
-        let mut s = SettingsState::new(caps_for_product(Product::Bmc100));
+        let mut s = SettingsState::new(deck_caps());
         s.restart_declined(DeclineReason::UpgradeInProgress);
         assert_eq!(s.last_brightness, None);
         assert_eq!(s.last_volume, None);
@@ -354,23 +351,11 @@ mod tests {
     }
 
     #[test]
-    fn caps_match_product_gates() {
-        let all = caps_for_product(Product::Bmc100);
-        assert!(all.contains(Capability::Brightness));
-        assert!(all.contains(Capability::Sound));
-        assert!(all.contains(Capability::WifiSetup));
-
-        let bfm = caps_for_product(Product::Bfm100);
-        assert!(bfm.contains(Capability::Brightness));
-        assert!(!bfm.contains(Capability::Sound));
-        assert!(bfm.contains(Capability::WifiSetup));
-
-        for p in [Product::Bmm100, Product::Bmm101] {
-            let bmm = caps_for_product(p);
-            assert!(bmm.contains(Capability::Brightness));
-            assert!(!bmm.contains(Capability::Sound));
-            assert!(!bmm.contains(Capability::WifiSetup));
-        }
+    fn the_deck_offers_every_setting() {
+        assert_eq!(
+            deck_caps(),
+            Capability::Brightness | Capability::Sound | Capability::WifiSetup
+        );
     }
 }
 

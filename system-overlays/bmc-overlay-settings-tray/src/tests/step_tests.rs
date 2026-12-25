@@ -19,48 +19,8 @@
 // the grant above.
 
 use super::*;
-use crate::slider_value::{SEND_INTERVAL, STEP_ECHO_SETTLE};
+use crate::slider_value::SEND_INTERVAL;
 use crate::*;
-
-fn volume_up() -> TrayInput {
-    TrayInput {
-        volume_step: Some(Step::Up),
-        ..Default::default()
-    }
-}
-
-/// A step after a drag whose last stop is still held back by the throttle
-/// must not be undone when that stop goes out later.
-#[test]
-fn a_volume_step_supersedes_a_drag_stop_not_yet_sent() {
-    let t0 = Instant::now();
-    let mut overlay = SettingsTrayOverlay::new(None, t0);
-    overlay.volume.value = 50;
-    let drag = |fraction| TrayInput {
-        volume_drag: Some(fraction),
-        ..Default::default()
-    };
-    overlay.apply_input(drag(0.3), t0);
-    overlay.apply_input(drag(0.2), t0);
-    overlay.apply_input(volume_up(), t0);
-    let _ = overlay.tick(t0 + SEND_INTERVAL);
-    let last = overlay.pending_requests.iter().rev().find_map(|request| {
-        if let SettingsRequest::SetVolume(value) = request {
-            Some(*value)
-        } else {
-            None
-        }
-    });
-    assert_eq!(last, Some(30), "a step up from the 20 the drag left");
-}
-
-#[test]
-fn steps_clamp_to_their_ranges() {
-    assert_eq!(step_value(95, Step::Up, ui::MIN_BRIGHTNESS, 100), 100);
-    assert_eq!(step_value(15, Step::Down, ui::MIN_BRIGHTNESS, 100), 10);
-    assert_eq!(step_value(5, Step::Down, 0, 100), 0);
-    assert_eq!(step_value(40, Step::Up, 0, 100), 50);
-}
 
 fn brightness_drag(fraction: f32) -> TrayInput {
     TrayInput {
@@ -195,108 +155,6 @@ fn a_drag_holds_the_echo_off_the_way_a_tap_does() {
 }
 
 #[test]
-fn volume_taps_compound_locally_and_extend_the_settle_window() {
-    let t0 = Instant::now();
-    let mut overlay = SettingsTrayOverlay::new(None, t0);
-    overlay.volume.value = 40;
-    overlay.apply_input(volume_up(), t0);
-    let t1 = t0 + Duration::from_millis(300);
-    overlay.apply_input(volume_up(), t1);
-    let t2 = t1 + Duration::from_millis(300);
-    overlay.apply_input(volume_up(), t2);
-    assert_eq!(overlay.volume.value, 70, "three +10 taps compound from 40");
-    let sent: Vec<_> = overlay.drain_settings_requests();
-    assert_eq!(
-        sent,
-        vec![
-            SettingsRequest::SetVolume(50),
-            SettingsRequest::SetVolume(60),
-            SettingsRequest::SetVolume(70),
-        ]
-    );
-    overlay.on_volume_at(50, t2 + Duration::from_millis(100));
-    assert_eq!(
-        overlay.volume.value, 70,
-        "a stale echo inside the settle window is dropped"
-    );
-    assert!(
-        overlay
-            .volume
-            .echo_blocked(t0 + STEP_ECHO_SETTLE + Duration::from_millis(100)),
-        "the last tap extended the window past the first tap's deadline"
-    );
-    assert!(!overlay.volume.echo_blocked(t2 + STEP_ECHO_SETTLE));
-}
-
-#[test]
-fn brightness_taps_compound_locally_and_extend_the_settle_window() {
-    let t0 = Instant::now();
-    let mut overlay = SettingsTrayOverlay::new(None, t0);
-    overlay.brightness.value = 40;
-    let brightness_up = || TrayInput {
-        brightness_step: Some(Step::Up),
-        ..Default::default()
-    };
-    overlay.apply_input(brightness_up(), t0);
-    let t1 = t0 + Duration::from_millis(300);
-    overlay.apply_input(brightness_up(), t1);
-    let t2 = t1 + Duration::from_millis(300);
-    overlay.apply_input(brightness_up(), t2);
-    assert_eq!(
-        overlay.brightness.value, 70,
-        "three +10 taps compound from 40"
-    );
-    let sent: Vec<_> = overlay.drain_settings_requests();
-    assert_eq!(
-        sent,
-        vec![
-            SettingsRequest::SetBrightness(50),
-            SettingsRequest::SetBrightness(60),
-            SettingsRequest::SetBrightness(70),
-        ]
-    );
-    overlay.on_brightness_at(50, t2 + Duration::from_millis(100));
-    assert_eq!(
-        overlay.brightness.value, 70,
-        "a stale echo inside the settle window is dropped"
-    );
-    assert!(
-        overlay
-            .brightness
-            .echo_blocked(t0 + STEP_ECHO_SETTLE + Duration::from_millis(100)),
-        "the last tap extended the window past the first tap's deadline"
-    );
-    assert!(!overlay.brightness.echo_blocked(t2 + STEP_ECHO_SETTLE));
-}
-
-#[test]
-fn boundary_taps_stay_clamped_but_still_send() {
-    let now = Instant::now();
-    let mut overlay = SettingsTrayOverlay::new(None, now);
-    overlay.volume.value = 100;
-    overlay.brightness.value = ui::MIN_BRIGHTNESS;
-    overlay.apply_input(volume_up(), now);
-    overlay.apply_input(
-        TrayInput {
-            brightness_step: Some(Step::Down),
-            ..Default::default()
-        },
-        now,
-    );
-    assert_eq!(overlay.volume.value, 100);
-    assert_eq!(overlay.brightness.value, ui::MIN_BRIGHTNESS);
-    let sent: Vec<_> = overlay.drain_settings_requests();
-    assert_eq!(
-        sent,
-        vec![
-            SettingsRequest::SetVolume(100),
-            SettingsRequest::SetBrightness(ui::MIN_BRIGHTNESS),
-        ],
-        "a tap at the clamp boundary re-sends the clamped absolute value"
-    );
-}
-
-#[test]
 fn close_tap_starts_the_dismiss_slide_next_tick() {
     let now = Instant::now();
     let mut overlay = SettingsTrayOverlay::new(None, now);
@@ -372,8 +230,10 @@ fn a_reconfigure_awaiting_its_outcome_keeps_the_tray_up_to_show_a_failure() {
     let failed = t0 + fsm::RECONFIGURE_TIMEOUT;
     let _ = overlay.tick(failed);
     assert_eq!(
-        overlay.notice(failed).map(|(_, phase)| phase),
-        Some(ui::Phase::Failed)
+        overlay.button,
+        ButtonState::Idle {
+            error_since: Some(failed)
+        }
     );
     assert!(
         !overlay.slide.is_dismissing(),
@@ -382,11 +242,11 @@ fn a_reconfigure_awaiting_its_outcome_keeps_the_tray_up_to_show_a_failure() {
 
     let cleared = failed + fsm::ERROR_DISPLAY;
     let _ = overlay.tick(cleared);
-    assert_eq!(overlay.notice(cleared), None);
+    assert!(!overlay.awaiting_outcome());
     let _ = overlay.tick(failed + INACTIVITY_TIMEOUT + Duration::from_millis(1));
     assert!(
         overlay.slide.is_dismissing(),
-        "the inactivity window counts from the notice clearing"
+        "the inactivity window counts from the failure clearing"
     );
 }
 

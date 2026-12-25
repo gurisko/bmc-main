@@ -76,9 +76,9 @@ pub enum DialogSize {
     Fill,
 }
 
-/// The smallest viewport the sizes table gives Regular (BMM101).
+/// The smallest viewport the sizes table gives Regular.
 const REGULAR_MIN_VIEWPORT: (f32, f32) = (480.0, 320.0);
-/// Between the widest viewport the table fills (BMM100, 320)
+/// Between the widest viewport the table fills (Deck Small, 317)
 /// and the narrowest it gives Compact (Deck Medium, 638).
 const COMPACT_MIN_WIDTH: f32 = 400.0;
 /// The height a control under the text adds: a label wrapped to two lines beside a switch.

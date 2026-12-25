@@ -876,73 +876,50 @@ mod tests {
             std::fs::write(www.path().join("system.js"), "stale asset")
                 .expect("BUG: write shadowing asset");
 
-            for (product, has_slot_grid) in [
-                (Product::Bmc100, true),
-                (Product::Bmm100, false),
-                (Product::Bmm101, false),
-                (Product::Bfm100, false),
-            ] {
-                let caps = HardwareProfile::for_product(product).capabilities();
-                let server = HttpServer::new(
-                    ServerConfig {
-                        www_root_path: www.path().to_path_buf(),
-                        www_assets_path: www.path().join("assets"),
-                        www_var_path: www.path().join("var"),
-                        i18n_marker: www.path().join("i18n"),
+            let caps = HardwareProfile::for_product(Product::Bmc100).capabilities();
+            let server = HttpServer::new(
+                ServerConfig {
+                    www_root_path: www.path().to_path_buf(),
+                    www_assets_path: www.path().join("assets"),
+                    www_var_path: www.path().join("var"),
+                    i18n_marker: www.path().join("i18n"),
+                },
+                Arc::new(StubManager::default()),
+                Arc::new(WidgetRegistry::new(Vec::new())),
+                caps,
+                device_config(www.path()).await,
+            );
+            let (status, headers, body) =
+                send(&server.routes(), request("GET", "/system.js", "")).await;
+            assert_eq!(status, StatusCode::OK);
+            assert_eq!(headers[CONTENT_TYPE], "text/javascript; charset=utf-8");
+            assert_eq!(headers[header::CACHE_CONTROL], "no-store");
+            let script = std::str::from_utf8(&body).expect("BUG: script is UTF-8");
+            let json = script
+                .strip_prefix("window.SYSTEM = ")
+                .and_then(|value| value.strip_suffix(";\n"))
+                .expect("script must assign the browser global");
+            let value: serde_json::Value =
+                serde_json::from_str(json).expect("script payload must be valid JSON");
+            assert_eq!(
+                value,
+                serde_json::json!({"capabilities": {
+                    "display": {
+                        "width": 1_280,
+                        "height": 480,
+                        "shape": "Rectangular",
+                        "dpi": 217,
                     },
-                    Arc::new(StubManager::default()),
-                    Arc::new(WidgetRegistry::new(Vec::new())),
-                    caps,
-                    device_config(www.path()).await,
-                );
-                let (status, headers, body) =
-                    send(&server.routes(), request("GET", "/system.js", "")).await;
-                assert_eq!(status, StatusCode::OK);
-                assert_eq!(headers[CONTENT_TYPE], "text/javascript; charset=utf-8");
-                assert_eq!(headers[header::CACHE_CONTROL], "no-store");
-                let script = std::str::from_utf8(&body).expect("BUG: script is UTF-8");
-                let json = script
-                    .strip_prefix("window.SYSTEM = ")
-                    .and_then(|value| value.strip_suffix(";\n"))
-                    .expect("script must assign the browser global");
-                let value: serde_json::Value =
-                    serde_json::from_str(json).expect("script payload must be valid JSON");
-                assert_eq!(
-                    value,
-                    serde_json::json!({"capabilities": caps}),
-                    "{product:?}"
-                );
-                assert_eq!(!value["capabilities"]["slot_grid"].is_null(), has_slot_grid);
-                assert_eq!(
-                    value["capabilities"]["display"]["shape"],
-                    if product == Product::Bfm100 {
-                        "Round"
-                    } else {
-                        "Rectangular"
-                    }
-                );
-                if product == Product::Bmc100 {
-                    assert_eq!(
-                        value,
-                        serde_json::json!({"capabilities": {
-                            "display": {
-                                "width": 1_280,
-                                "height": 480,
-                                "shape": "Rectangular",
-                                "dpi": 217,
-                            },
-                            "slot_grid": {"columns": 4, "rows": 2},
-                            "sound_supported": true,
-                            "led_supported": true,
-                            "alarm_supported": true,
-                            "wifi_supported": true,
-                            "ethernet_supported": false,
-                            "product_name": "Braiins Deck",
-                        }}),
-                        "browser clients rely on the platform JSON field names and values"
-                    );
-                }
-            }
+                    "slot_grid": {"columns": 4, "rows": 2},
+                    "sound_supported": true,
+                    "led_supported": true,
+                    "alarm_supported": true,
+                    "wifi_supported": true,
+                    "ethernet_supported": false,
+                    "product_name": "Braiins Deck",
+                }}),
+                "browser clients rely on the platform JSON field names and values"
+            );
         }
 
         #[tokio::test]

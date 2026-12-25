@@ -505,7 +505,7 @@ fn system_rows(sizes: &Sizes) -> Vec<Node> {
 
 /// Two `kv_line` rows reporting the SDK's current viewport and display geometry.
 /// Shared by the compact and two-pane layouts; the grid writes the same cells
-/// under its Geometry header, so the BFM round/BMC rectangular distinction
+/// under its Geometry header, so the round/rectangular distinction
 /// shows in every variant.
 fn geometry_rows(sizes: &Sizes) -> Vec<Node> {
     vec![

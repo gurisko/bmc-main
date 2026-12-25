@@ -504,8 +504,8 @@ pub(crate) enum SwitchPlacement {
 }
 
 /// Size-dependent metrics. The screens were authored for the Deck's 1280x480
-/// panel; the compact tier refits the same layouts to small panels such as
-/// the BMM101's 480x320.
+/// panel; the compact tier refits the same layouts
+/// to small panels, 480x320 among them.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Tier {
     eyebrow: u32,
@@ -2198,7 +2198,7 @@ mod tests {
     const IP: Ipv4Addr = Ipv4Addr::new(10, 0, 0, 5);
     const SETUP_URL: &str = "http://10.0.0.21/";
     const SETUP_SSID: &str = "Deck setup";
-    /// The BMM101 and the BMM100.
+    /// Wi-Fi and a cable.
     const BOTH: Uplinks = Uplinks {
         wifi: true,
         ethernet: true,

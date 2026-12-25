@@ -101,9 +101,7 @@ needs no wiring here and the tray needs no per-feature knowledge. Today the alar
 firmware-upgrade blocker match. The startup screen also stays up through a Wi-Fi reconfiguration, and the tray can be
 pulled down over it. The firmware blocker is the payoff for keeping this geometric: it preempts the tray without a line
 of upgrade-specific code here or in the tray. The package card does not qualify: it is a corner surface that
-deliberately leaves the scene usable. On the BMM100 the package surface takes the whole display and does qualify, which
-costs nothing there — the board has no touchscreen, so there is no tray to preempt and no scene drag to suppress (see
-[`overlays.md`](overlays.md)).
+deliberately leaves the scene usable (see [`overlays.md`](overlays.md)).
 
 Like the neighbor-suppression check, a modal map/unmap happens during dispatch, not on a scene command, so the main loop
 compares `modal_overlays()` against its last value each iteration (`preemption_change`). It emits `deck_settings_v1`'s

@@ -1,5 +1,5 @@
-# The recorded forecast at every design size and on BMM100.
-# Each state over the Large and BMM101 layouts, loading at every size.
+# The recorded forecast at every design size.
+# Each state over the Large layout, loading at every size.
 # The widest temperatures and the longest location everywhere.
 # The settings that reshape a value.
 
@@ -40,19 +40,6 @@ frames = 24
 [shot.knobs]
 Size = "Small"
 
-[[shot]]
-name = "healthy-bmm101"
-scene = "bmc_gallery::weather::Healthy"
-frames = 24
-
-[shot.knobs]
-Size = "BMM101"
-
-[[shot]]
-name = "healthy-bmm100"
-scene = "bmc_gallery::weather::BMM100"
-frames = 24
-
 # A 12-hour clock, Fahrenheit and imperial wind, all of which reach the full layout.
 [[shot]]
 name = "healthy-full-12h-imperial"
@@ -61,17 +48,6 @@ frames = 24
 
 [shot.knobs]
 Size = "Fullscreen"
-Units = "Imperial"
-Clock = "12-hour"
-Temperature = "Fahrenheit"
-
-[[shot]]
-name = "healthy-bmm101-12h-imperial"
-scene = "bmc_gallery::weather::Healthy"
-frames = 24
-
-[shot.knobs]
-Size = "BMM101"
 Units = "Imperial"
 Clock = "12-hour"
 Temperature = "Fahrenheit"
@@ -120,28 +96,12 @@ frames = 24
 Size = "Small"
 
 [[shot]]
-name = "loading-bmm101"
-scene = "bmc_gallery::weather::Loading"
-frames = 24
-
-[shot.knobs]
-Size = "BMM101"
-
-[[shot]]
 name = "failed-large"
 scene = "bmc_gallery::weather::Failed"
 frames = 24
 
 [shot.knobs]
 Size = "Large"
-
-[[shot]]
-name = "failed-bmm101"
-scene = "bmc_gallery::weather::Failed"
-frames = 24
-
-[shot.knobs]
-Size = "BMM101"
 
 [[shot]]
 name = "stale-large"
@@ -152,31 +112,23 @@ frames = 24
 Size = "Large"
 
 [[shot]]
-name = "stale-bmm101"
-scene = "bmc_gallery::weather::Stale"
-frames = 24
-
-[shot.knobs]
-Size = "BMM101"
-
-[[shot]]
-name = "location-not-found-bmm101"
+name = "location-not-found-large"
 scene = "bmc_gallery::weather::Location Not Found"
 frames = 24
 
 [shot.knobs]
-Size = "BMM101"
+Size = "Large"
 
 [[shot]]
-name = "no-location-bmm101"
+name = "no-location-large"
 scene = "bmc_gallery::weather::No Location"
 frames = 24
 
 [shot.knobs]
-Size = "BMM101"
+Size = "Large"
 
 # Cold is as wide in either unit, hot only in Fahrenheit;
-# each goes everywhere in that unit, and in the other on BMM101.
+# each goes everywhere in that unit, and in the other on Large.
 [[shot]]
 name = "cold-full"
 scene = "bmc_gallery::weather::Cold"
@@ -210,29 +162,13 @@ frames = 24
 Size = "Small"
 
 [[shot]]
-name = "cold-bmm101"
+name = "cold-large-fahrenheit"
 scene = "bmc_gallery::weather::Cold"
 frames = 24
 
 [shot.knobs]
-Size = "BMM101"
-
-[[shot]]
-name = "cold-bmm101-fahrenheit"
-scene = "bmc_gallery::weather::Cold"
-frames = 24
-
-[shot.knobs]
-Size = "BMM101"
+Size = "Large"
 Temperature = "Fahrenheit"
-
-[[shot]]
-name = "cold-bmm100"
-scene = "bmc_gallery::weather::BMM100"
-frames = 24
-
-[shot.knobs]
-State = "Cold"
 
 [[shot]]
 name = "hot-full"
@@ -271,30 +207,12 @@ Size = "Small"
 Temperature = "Fahrenheit"
 
 [[shot]]
-name = "hot-bmm101"
+name = "hot-large-celsius"
 scene = "bmc_gallery::weather::Hot"
 frames = 24
 
 [shot.knobs]
-Size = "BMM101"
-Temperature = "Fahrenheit"
-
-[[shot]]
-name = "hot-bmm101-celsius"
-scene = "bmc_gallery::weather::Hot"
-frames = 24
-
-[shot.knobs]
-Size = "BMM101"
-
-[[shot]]
-name = "hot-bmm100"
-scene = "bmc_gallery::weather::BMM100"
-frames = 24
-
-[shot.knobs]
-State = "Hot"
-Temperature = "Fahrenheit"
+Size = "Large"
 
 [[shot]]
 name = "long-location-full"
@@ -327,14 +245,6 @@ frames = 24
 
 [shot.knobs]
 Size = "Small"
-
-[[shot]]
-name = "long-location-bmm101"
-scene = "bmc_gallery::weather::Long Location"
-frames = 24
-
-[shot.knobs]
-Size = "BMM101"
 
 # Figures and dates following the language at each size, in Chinese,
 # which the profile ships, and in Basque, a test pack
@@ -393,19 +303,6 @@ Dates = "Follow the language"
 Language = "zh"
 
 [[shot]]
-name = "cold-bmm101-zh"
-scene = "bmc_gallery::weather::Cold"
-frames = 24
-
-[shot.knobs]
-Size = "BMM101"
-Numbers = "Follow the language"
-Dates = "Follow the language"
-
-[shot.globals]
-Language = "zh"
-
-[[shot]]
 name = "cold-full-eu"
 scene = "bmc_gallery::weather::Cold"
 frames = 24
@@ -451,19 +348,6 @@ frames = 24
 
 [shot.knobs]
 Size = "Small"
-Numbers = "Follow the language"
-Dates = "Follow the language"
-
-[shot.globals]
-Language = "eu"
-
-[[shot]]
-name = "cold-bmm101-eu"
-scene = "bmc_gallery::weather::Cold"
-frames = 24
-
-[shot.knobs]
-Size = "BMM101"
 Numbers = "Follow the language"
 Dates = "Follow the language"
 

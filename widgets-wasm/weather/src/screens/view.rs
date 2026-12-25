@@ -29,8 +29,8 @@ use bmc_wasm_sdk::*;
 
 use crate::display;
 use crate::manifest_params::Params;
-use crate::model::{Frame, Location, SizeBucket, State, Weather};
-use crate::screens::{bmm101, common, full, large, medium, small};
+use crate::model::{Location, State, Weather};
+use crate::screens::{common, full, large, medium, small};
 
 /// What the widget holds, the viewport it is drawn into, the operator's params,
 /// and the last good load while a refresh keeps failing past its grace.
@@ -47,16 +47,16 @@ pub fn weather_view(view: &ViewData) -> Node {
     if view.params.location.trim().is_empty() {
         return message_view(display::ENTER_LOCATION);
     }
-    let frame = Frame::of(view.viewport);
+    let size = WidgetSize::from_dimensions(view.viewport.width, view.viewport.height);
     match &view.state {
         State::Loaded(weather) => {
-            let root = layout(weather, &view.params, frame);
+            let root = layout(weather, &view.params, size);
             match view.stale_since {
                 Some(anchor) => with_stale_overlay(root, anchor, view.viewport.shape),
                 None => root,
             }
         }
-        State::Loading => layout(&not_loaded(), &view.params, frame),
+        State::Loading => layout(&not_loaded(), &view.params, size),
         State::BadLocation => message_view("Location not found"),
         State::Error => message_view(display::CANNOT_LOAD),
     }
@@ -75,11 +75,7 @@ fn not_loaded() -> Weather {
     }
 }
 
-fn layout(weather: &Weather, params: &Params, frame: Frame) -> Node {
-    if frame.bucket == SizeBucket::Bmm101 {
-        return bmm101::bmm101(weather, params);
-    }
-    let size = frame.size;
+fn layout(weather: &Weather, params: &Params, size: WidgetSize) -> Node {
     match size.variant {
         SizeVariant::Full => full::full(weather, params, size),
         SizeVariant::Large => large::large(weather, params, size),
@@ -107,11 +103,11 @@ fn message_view(message: &str) -> Node {
 mod tests {
     use bmc_wasm_sdk::system::{SnapshotBuilder, TimeFormat};
 
-    use bmc_wasm_sdk::types::Temperature;
     use bmc_wasm_sdk::wasm_test;
 
     use super::*;
     use crate::manifest_params::TimeZone;
+    use crate::model::SizeBucket;
     use crate::screens::fixtures;
 
     fn install(timezone: &str) {
@@ -196,7 +192,6 @@ mod tests {
             SizeBucket::Large,
             SizeBucket::Medium,
             SizeBucket::Small,
-            SizeBucket::Bmm101,
         ] {
             let texts = at(bucket, fixtures::healthy, fixtures::default_params());
             assert!(
@@ -207,45 +202,6 @@ mod tests {
     }
 
     #[wasm_test]
-    fn the_bmm101_frame_reads_top_down_as_designed() {
-        install("Europe/Prague");
-        let degrees = |celsius| display::temperature(Temperature::from_celsius(celsius));
-        let bare = |celsius| display::temperature_bare(Temperature::from_celsius(celsius));
-        assert_eq!(
-            at(
-                SizeBucket::Bmm101,
-                fixtures::healthy,
-                fixtures::default_params()
-            ),
-            [
-                "Prague, Czech Republic".to_owned(),
-                degrees(21.4),
-                "Partly Cloudy".to_owned(),
-                "Low T.".to_owned(),
-                degrees(12.5),
-                "High T.".to_owned(),
-                degrees(24.1),
-                "Sunrise".to_owned(),
-                "04:51".to_owned(),
-                "Sunset".to_owned(),
-                "21:08".to_owned(),
-                "Today".to_owned(),
-                bare(12.5),
-                bare(24.1),
-                "Tuesday".to_owned(),
-                bare(13.0),
-                bare(22.4),
-                "Wednesday".to_owned(),
-                bare(11.8),
-                bare(19.6),
-                "Thursday".to_owned(),
-                bare(10.2),
-                bare(18.0),
-            ]
-        );
-    }
-
-    #[wasm_test]
     fn loading_draws_every_layout_with_each_value_as_a_dash() {
         install("Europe/Prague");
         for bucket in [
@@ -253,7 +209,6 @@ mod tests {
             SizeBucket::Large,
             SizeBucket::Medium,
             SizeBucket::Small,
-            SizeBucket::Bmm101,
         ] {
             let texts = at(bucket, fixtures::loading, fixtures::default_params());
             let dashes = texts
@@ -288,7 +243,6 @@ mod tests {
             SizeBucket::Large,
             SizeBucket::Medium,
             SizeBucket::Small,
-            SizeBucket::Bmm101,
         ] {
             let view =
                 fixtures::long_location(fixtures::at_bucket(bucket), fixtures::default_params());

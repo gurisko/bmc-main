@@ -4541,8 +4541,8 @@ mod support_tests {
         };
         let registry = registry_with_widget(widget_type_id, constraint);
         let scene = fullscreen_scene_with(widget_type_id, ViewportShape::Rectangular);
-        let bmm = caps(None, 320, 240, DisplayShape::Rectangular);
-        assert!(!scene_supported_with_registry(&registry, &scene, &bmm));
+        let gridless = caps(None, 320, 240, DisplayShape::Rectangular);
+        assert!(!scene_supported_with_registry(&registry, &scene, &gridless));
     }
 
     #[test]
@@ -4577,8 +4577,8 @@ mod support_tests {
         };
         let registry = registry_with_widget(widget_type_id, constraint);
         let scene = fullscreen_scene_with(widget_type_id, ViewportShape::Round);
-        let bfm = caps(None, 480, 480, DisplayShape::Round);
-        assert!(scene_supported_with_registry(&registry, &scene, &bfm));
+        let round = caps(None, 480, 480, DisplayShape::Round);
+        assert!(scene_supported_with_registry(&registry, &scene, &round));
     }
 
     use super::{first_supported_active_scene, supported_scenes};
@@ -4605,8 +4605,8 @@ mod support_tests {
         let full = Scene::fullscreen(widget_uid, BTreeMap::new());
         scenes.insert(combined.id, combined);
         scenes.insert(full.id, full.clone());
-        let bmm = caps(None, 320, 240, DisplayShape::Rectangular);
-        let supported = supported_scenes(&registry, &bmm, &scenes);
+        let gridless = caps(None, 320, 240, DisplayShape::Rectangular);
+        let supported = supported_scenes(&registry, &gridless, &scenes);
         assert_eq!(supported.len(), 1);
         assert_eq!(supported[0].id, full.id);
     }
@@ -4617,8 +4617,8 @@ mod support_tests {
         let combined = Scene::combined();
         scenes.insert(combined.id, combined);
         let registry = WidgetRegistry::new(std::iter::empty());
-        let bmm = caps(None, 320, 240, DisplayShape::Rectangular);
-        assert!(first_supported_active_scene(&registry, &bmm, &scenes).is_none());
+        let gridless = caps(None, 320, 240, DisplayShape::Rectangular);
+        assert!(first_supported_active_scene(&registry, &gridless, &scenes).is_none());
     }
 
     #[test]
@@ -4643,9 +4643,9 @@ mod support_tests {
         let full_id = full.id;
         scenes.insert(combined_id, combined);
         scenes.insert(full_id, full);
-        let bmm = caps(None, 320, 240, DisplayShape::Rectangular);
-        let chosen = first_supported_active_scene(&registry, &bmm, &scenes)
-            .expect("BUG: full scene supported on BMM");
+        let gridless = caps(None, 320, 240, DisplayShape::Rectangular);
+        let chosen = first_supported_active_scene(&registry, &gridless, &scenes)
+            .expect("BUG: full scene supported on a gridless display");
         assert_eq!(chosen.id, full_id);
     }
 }

@@ -29,7 +29,7 @@ use bmc_grpc::web::{
 };
 use bmc_intl::{Intl, format_message};
 use bmc_net::{NetworkManager, WifiControl};
-use bmc_net_types::wifi::{EncryptionType, SignalStrength, WifiJoinError};
+use bmc_net_types::wifi::{EncryptionType, SignalStrength};
 use buffa::EnumValue;
 use buffa_types::google::protobuf::Empty;
 use connectrpc::{ConnectError, RequestContext, Response, ServiceRequest, ServiceResult};
@@ -244,8 +244,10 @@ where
                 warn!("Wi-Fi join task failed: {e}");
                 failed_wifi_join(&intl)
             })?
-            .map_err(WifiJoinFailure)
-            .or_status(&intl)?;
+            .map_err(|e| {
+                warn!("Wi-Fi join failed: {e}");
+                failed_wifi_join(&intl)
+            })?;
         Response::ok(Empty::default())
     }
 
@@ -269,11 +271,11 @@ pub(super) fn failed_wifi_status(intl: &Intl) -> ConnectError {
     ))
 }
 
-fn failed_wifi_join(intl: &Intl) -> ConnectError {
+pub(super) fn failed_wifi_join(intl: &Intl) -> ConnectError {
     ConnectError::internal(format_message!(
         intl,
         default_message: "Failed to join the Wi-Fi network!",
-        description: "Error when connecting to a Wi-Fi network failed and the cause is neither a wrong password nor a missing network",
+        description: "Error when connecting to a Wi-Fi network failed",
     ))
 }
 
@@ -285,32 +287,6 @@ impl ToStatus for WifiSetupError {
                 default_message: "The device is already connecting to a Wi-Fi network.",
                 description: "Error when connecting to a Wi-Fi network while an earlier attempt has not finished",
             )),
-        }
-    }
-}
-
-/// A failed join, whose cause the Wi-Fi driver may have reported as a `WifiJoinError`.
-pub(crate) struct WifiJoinFailure(pub(crate) anyhow::Error);
-
-impl ToStatus for WifiJoinFailure {
-    fn to_status(&self, intl: &Intl) -> ConnectError {
-        let Self(error) = self;
-        match error.downcast_ref::<WifiJoinError>() {
-            Some(WifiJoinError::WrongKey(ssid)) => ConnectError::invalid_argument(format_message!(
-                intl,
-                default_message: "The password for {ssid} was rejected.",
-                description: "Error when connecting to a Wi-Fi network with a wrong password; ssid is the network's name",
-                values: { ssid: ssid.as_str() },
-            )),
-            Some(WifiJoinError::NetworkNotFound(ssid)) => {
-                ConnectError::failed_precondition(format_message!(
-                    intl,
-                    default_message: "No Wi-Fi network named {ssid} was found.",
-                    description: "Error when connecting to a Wi-Fi network that is not in range; ssid is the network's name",
-                    values: { ssid: ssid.as_str() },
-                ))
-            }
-            None => failed_wifi_join(intl),
         }
     }
 }

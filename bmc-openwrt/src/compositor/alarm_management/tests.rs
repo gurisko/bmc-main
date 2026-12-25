@@ -267,11 +267,13 @@ const MORNING_LIST: [&str; 3] = [
 ];
 
 #[test]
-fn only_a_product_with_alarms_offers_to_manage_them() {
-    let offered = |product| Server::new(product).connect().client.alarms.is_some();
-    assert_eq!(
-        (offered(Product::Bmc100), offered(Product::Bmm101)),
-        (true, false)
+fn the_deck_offers_to_manage_alarms() {
+    assert!(
+        Server::new(Product::Bmc100)
+            .connect()
+            .client
+            .alarms
+            .is_some()
     );
 }
 

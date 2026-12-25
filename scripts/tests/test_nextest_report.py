@@ -46,14 +46,16 @@ def test_passes_group_by_module_on_the_binary_line() -> None:
             event('started', 'miner-info::miner_info$api::tests::parses_block_height'),
             event('ok', 'miner-info::miner_info$api::tests::parses_block_height'),
             event('ok', 'miner-info::miner_info$api::tests::sums_chip_count'),
-            event('ok', 'miner-info::miner_info$face::bmm101::tests::the_grid_spreads'),
+            event(
+                'ok', 'miner-info::miner_info$face::compact::tests::the_grid_spreads'
+            ),
             json.dumps({'type': 'suite', 'event': 'ok', 'passed': 3, 'failed': 0}),
         ]
     )
     assert status == 0
     assert report.splitlines() == [
         'miner-info 3 passed · api::{parses_block_height, sums_chip_count}'
-        + ' · face::bmm101::{the_grid_spreads}',
+        + ' · face::compact::{the_grid_spreads}',
         '3 run · 3 passed · 0 failed',
     ]
 
@@ -64,7 +66,7 @@ def test_a_failure_prints_in_full_and_fails_the_run() -> None:
             event('ok', 'miner-info::miner_info$api::tests::parses_block_height'),
             event(
                 'failed',
-                'miner-info::miner_info$face::bmm101::tests::the_grid_spreads',
+                'miner-info::miner_info$face::compact::tests::the_grid_spreads',
                 stdout='assertion `left == right` failed\n  left: 1\n right: 2\n',
             ),
         ]
@@ -72,7 +74,7 @@ def test_a_failure_prints_in_full_and_fails_the_run() -> None:
     assert status == 1
     assert report.splitlines() == [
         'miner-info 1 passed · api::{parses_block_height}',
-        'FAIL miner-info face::bmm101::tests::the_grid_spreads',
+        'FAIL miner-info face::compact::tests::the_grid_spreads',
         'assertion `left == right` failed',
         '  left: 1',
         ' right: 2',

@@ -160,8 +160,8 @@ dialog picks the target and names the take. The testbed's `--help` lists the fla
 non-interactively.
 
 **A dataset name is scoped to the target it was recorded at.** The dialog paints `<platform>-<viewport>` as a fixed
-prefix and takes only the scenario suffix, so a take at `bfm100:full` is filed as `bfm100-full` or
-`bfm100-full-<scenario>` and nothing else. A name that does not scope to its target is refused wherever it arrives — the
+prefix and takes only the scenario suffix, so a take at `bmc100:full` is filed as `bmc100-full` or
+`bmc100-full-<scenario>` and nothing else. A name that does not scope to its target is refused wherever it arrives — the
 dialog, the command line, or a hand-edited `config.toml`. A recording bound to the wrong viewport fails capture when the
 two disagree about shape, and silently produces a wrong-sized baseline when they do not.
 

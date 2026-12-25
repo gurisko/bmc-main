@@ -164,8 +164,8 @@ mod tests {
 
     #[test]
     fn test_captured_buffer() {
-        let uevent = UEvent::from_netlink_packet(test_support::BMM_BTN_0_PRESSED)
-            .expect("BUG: parsing failed");
+        let uevent =
+            UEvent::from_netlink_packet(test_support::BTN_0_PRESSED).expect("BUG: parsing failed");
         assert_eq!(uevent.action, Some(ActionType::Pressed));
         assert_eq!(uevent.button.as_deref(), Some("BTN_0"));
     }

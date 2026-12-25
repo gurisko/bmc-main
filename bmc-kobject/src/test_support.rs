@@ -20,9 +20,9 @@
 
 //! Netlink packets captured from real devices, for tests that parse or route them.
 
-/// `ACTION=pressed BUTTON=BTN_0` as gpio-button-hotplug sent it on a BMM board:
+/// `ACTION=pressed BUTTON=BTN_0` as gpio-button-hotplug sent it:
 /// the kernel names the ip-report button after its keycode, not its device-tree label.
-pub const BMM_BTN_0_PRESSED: &[u8] = &[
+pub const BTN_0_PRESSED: &[u8] = &[
     112, 114, 101, 115, 115, 101, 100, 64, 0, 72, 79, 77, 69, 61, 47, 0, 80, 65, 84, 72, 61, 47,
     115, 98, 105, 110, 58, 47, 98, 105, 110, 58, 47, 117, 115, 114, 47, 115, 98, 105, 110, 58, 47,
     117, 115, 114, 47, 98, 105, 110, 0, 83, 85, 66, 83, 89, 83, 84, 69, 77, 61, 98, 117, 116, 116,

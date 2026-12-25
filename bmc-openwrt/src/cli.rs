@@ -46,7 +46,7 @@ pub struct Args {
     #[clap(long = "www-path")]
     pub www_path: Option<PathBuf>,
 
-    /// Hardware profile override for development: BMC100|BMM100|BMM101|BFM100.
+    /// Hardware profile override for development: BMC100.
     /// Defaults to `auto`, which uses the platform from /etc/bos_platform.
     #[clap(long = "hardware-profile", default_value = "auto")]
     pub hardware_profile: String,

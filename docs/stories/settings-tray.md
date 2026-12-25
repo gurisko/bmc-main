@@ -2,7 +2,7 @@
 
 A persistent overlay, reachable from any scene, that gives quick access to core system settings — brightness, sound
 volume, night mode, device restart, and Wi-Fi reconfiguration — without leaving the current scene or opening the web UI.
-On the Deck it also opens Settings, where the alarms are managed.
+It also opens Settings, where the alarms are managed.
 
 ## User stories
 
@@ -25,18 +25,17 @@ On the Deck it also opens Settings, where the alarms are managed.
 > As a user, I want to adjust screen brightness and sound volume from the tray so that changes take effect immediately
 > where I am.
 
-- Brightness and volume each step up or down through a pair of buttons on the round display; the Deck takes both from
-  sliders, and the BMM101 its brightness. The value applies immediately and persists after the tray is dismissed.
+- Brightness and volume are set with sliders. The value applies immediately and persists after the tray is dismissed.
 - The values reflect the current system state when the tray opens, including changes made elsewhere (for example from
   the web UI) while the tray is open.
-- While the user is stepping a value, delayed feedback of earlier values never bounces it back.
+- While the user is dragging a slider, delayed feedback of earlier values never bounces it back.
 
 ### Toggle night mode
 
 > As a user, I want to see and toggle night mode from the tray so that I can override the schedule on the spot.
 
-- The tray shows whether night mode is currently on or off, and — when a schedule is configured and the display has room
-  to label its buttons — the time until the current state lasts.
+- The tray shows whether night mode is currently on or off, and — when a schedule is configured — the time until the
+  current state lasts.
 - Tapping the toggle switches night mode immediately.
 
 ### Restart the device deliberately
@@ -44,14 +43,9 @@ On the Deck it also opens Settings, where the alarms are managed.
 > As a user, I want to restart the device from the tray, with a confirmation step, so that a stray tap can never reboot
 > it.
 
-- On the Deck, Restart lives in Settings › System. A tap asks first: "Restart the Deck?", with Cancel and Restart. The
-  question stays while the Deck goes down, its button reading "Restarting…", and if the Deck does not restart it says
-  why in the question until it is closed, with Restart there to try again.
-- Elsewhere Restart requires press-and-hold; a filled circle fades in behind the button and shrinks into it while
-  holding, and releasing early cancels. Completing the hold restarts the device.
-- From the moment a hold (restart or Wi-Fi) starts until its outcome has been shown, a notice above the buttons reports
-  it: what the hold will do and how to cancel it, then that it is underway, then why it failed if it did. Everything but
-  the held button dims and ignores touches meanwhile, except the close button, so the tray can always be left.
+- Restart lives in Settings › System. A tap asks first: "Restart the Deck?", with Cancel and Restart. The question stays
+  while the Deck goes down, its button reading "Restarting…", and if the Deck does not restart it says why in the
+  question until it is closed, with Restart there to try again.
 - While a firmware upgrade is being applied the device declines the restart and says why, so an upgrade can never be
   corrupted by a manual reboot.
 
@@ -60,20 +54,18 @@ On the Deck it also opens Settings, where the alarms are managed.
 > As a user, I want the tray to show the device's IP address so that I can reach its web UI from my phone without
 > hunting for it.
 
-- The tray shows the device's current IP address on every device.
+- The tray shows the device's current IP address.
 - When no address is available, the tray shows a placeholder rather than a stale or invented one.
-- Where the display has the room, the tray also shows the hostname and a QR code that opens the web UI when scanned.
+- The tray also shows the hostname and a QR code that opens the web UI when scanned.
 
 ### Reconfigure Wi-Fi from the device
 
 > As a user, I want to restart Wi-Fi setup from the tray so that I can re-home the device onto a new network without the
 > web UI.
 
-- On the BMM101 and the round BFM100, a hold-to-confirm "Reconfigure Wi-Fi" button starts the Wi-Fi setup access point;
-  the tray then shows the setup network to join from a phone.
-- On the Deck, Reconfigure Wi-Fi lives in Settings › Network, beside the network's details. A tap asks first, saying
-  that setup will open on the screen; once setup starts the tray closes onto the setup screen, which offers to set up on
-  the Deck or in a web browser. A setup that does not start says so in the question.
+- Reconfigure Wi-Fi lives in Settings › Network, beside the network's details. A tap asks first, saying that setup will
+  open on the screen; once setup starts the tray closes onto the setup screen, which offers to set up on the Deck or in
+  a web browser. A setup that does not start says so in the question.
 - The tray shows the connection status: the connected network and signal strength, or that the Ethernet cable carries
   the connection.
 
@@ -140,5 +132,5 @@ On the Deck it also opens Settings, where the alarms are managed.
 ## Constraints
 
 - The tray renders above all scenes and widgets; only one instance exists.
-- Restart and Wi-Fi actions are never a single tap: the Deck asks first, and the other devices require the hold.
+- Restart and Wi-Fi actions are never a single tap: the Deck asks first.
 - Bluetooth is out of scope, and so is choosing an alarm's sound or name on the Deck: the web UI keeps those.

@@ -40,16 +40,12 @@ use super::{HandAngles, local_clock_components};
 // size variant. A viewport with no matching dial simply draws no dial.
 
 const DIAL_317X238: Svg = include_svg!("assets/analog/dial-rect-317x238.svg");
-const DIAL_320X240: Svg = include_svg!("assets/analog/dial-rect-320x240.svg");
-const DIAL_480X320: Svg = include_svg!("assets/analog/dial-rect-480x320.svg");
 const DIAL_638X238: Svg = include_svg!("assets/analog/dial-rect-638x238.svg");
 const DIAL_638X480: Svg = include_svg!("assets/analog/dial-rect-638x480.svg");
 const DIAL_1280X480: Svg = include_svg!("assets/analog/dial-rect-1280x480.svg");
 
 const DIALS_BY_RESOLUTION: &[(u32, u32, &Svg)] = &[
     (317, 238, &DIAL_317X238),
-    (320, 240, &DIAL_320X240),
-    (480, 320, &DIAL_480X320),
     (638, 238, &DIAL_638X238),
     (638, 480, &DIAL_638X480),
     (1280, 480, &DIAL_1280X480),
@@ -68,7 +64,7 @@ fn pick_dial(w: u32, h: u32) -> Option<&'static Svg> {
 // by the closest size variant, independent of the exact dial resolution.
 // Insets are fractions of the viewport axis they sit against, so numerals
 // stay proportionally placed when the actual viewport differs from the
-// matched variant's canonical dimensions — e.g. BMM101's 480×320 under Large.
+// matched variant's canonical dimensions.
 
 #[derive(Clone, Copy)]
 pub(crate) struct AnalogRectSizeParams {
@@ -138,7 +134,7 @@ fn pick_size(variant: SizeVariant) -> &'static AnalogRectSizeParams {
 // Timezone label baseline as a fraction of viewport height, measured from
 // the top. A fraction (rather than a pixel inset) keeps the label in place
 // when the actual viewport differs from the matched size variant's
-// canonical dimensions — e.g. BMM101's 480×320 under Large params.
+// canonical dimensions.
 const TIMEZONE_Y_FRACTION: f32 = 0.55;
 
 // Mirror the date and alarm anchors across the central dial.
@@ -147,7 +143,7 @@ const SIDE_ROW_X_INSET_FRACTION: f32 = 0.195;
 // Hands scale with viewport height — the limiting axis on a landscape dial —
 // so the hand tips keep the same margin inside the rim on every resolution.
 // 480 px is the reference height at which the hand assets render at native
-// scale; a shorter viewport (e.g. BMM101's 320) shrinks the hands to match.
+// scale; a shorter viewport shrinks the hands to match.
 const HAND_SCALE_REF_HEIGHT: f32 = 480.0;
 
 // ── Render ─────────────────────────────────────────────────────────────

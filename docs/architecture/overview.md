@@ -38,8 +38,7 @@ bmc-main and bos-main share some libraries (`bmc-net-types`, `bmc-net-drv`, `tim
 - **bmc-net/bmc-net** — the `NetworkManager` facade: network config, provisioning state machine, setup AP and captive
   portal, with `openwrt` (UCI), `buildroot` and `mock` backends
 - **bmc-net/bmc-net-types** — dependency-light value types (`MacAddr`, network protocol config, WiFi status/scan)
-- **bmc-net/bmc-net-drv** — interface enumeration plus the `WifiDriver` backends: `nl80211` (OpenWrt UCI/ubus) and
-  `esp32` (ESP32-over-SDIO setup AP)
+- **bmc-net/bmc-net-drv** — interface enumeration plus the `nl80211` `WifiDriver` backend (OpenWrt UCI/ubus)
 - **bmc-net/bmc-net-dns** — the `IiResolver` DNS/NTP resolver
 - **bmc-net/bmc-net-mdns** — mDNS/DNS-SD advertisement of the device web UI and API
 - **bmc-net/bmc-net-observe** — synchronous, read-only connectivity probes for OS-driven overlays
@@ -95,10 +94,8 @@ compositor composites their surfaces into the final frame and presents it on the
 2. The compositor imports each surface as a GLES texture and composites the active scene with Smithay's `GlesRenderer`
    into a GBM-backed buffer (`XRGB8888`, double-buffered in `compositor/render/buffer_pool.rs`).
 3. The composited buffer is attached to the DRM CRTC; presentation is driven by DRM atomic page-flip on vblank
-   (synthetic 60 Hz tick when running headless). On BMM products a swizzle pass copies it into a `BGR565` scanout
-   buffer, which is attached instead. Each flip there sends only the regions that changed since the frame the panel
-   holds, and skips the flip when nothing did; the cases that fall back to whole frames are in
-   [Display Scanout](../devel/display-scanout.md#partial-transfers).
+   (synthetic 60 Hz tick when running headless). Every flip carries the whole frame; see
+   [Display Scanout](../devel/display-scanout.md).
 
 ## State Machine
 

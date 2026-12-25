@@ -56,7 +56,7 @@ buttons a device carries depends on its product.
 
 ## Constraints
 
-- Buttons arrive as kernel button events, and each is handled wherever the kernel reports it. BMM100 and BMM101 carry an
+- Buttons arrive as kernel button events, and each is handled wherever the kernel reports it. The Deck carries no
   IP-report button today.
 - The address screen the button raises behaves like the boot connect screens in
   [Device Setup & Connect Screens](device-setup-screens.md): a tap dismisses it where the device has touch, and a firing

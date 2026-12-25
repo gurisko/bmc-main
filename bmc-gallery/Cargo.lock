@@ -1048,7 +1048,6 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "bmc-intl",
- "bmc-platform",
  "bmc-render",
  "bmc-system-overlay",
  "tracing",

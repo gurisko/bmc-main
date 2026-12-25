@@ -556,7 +556,6 @@ impl TestbedApp {
             .map(super::RecordingState::active_tile);
         let flat = self.stage.tiles_of(platform);
 
-        // The platform's label only repeats its id ("BMM100 BMM Narrow").
         let title = super::ui_helpers::platform_name(platform);
         let palette = self.theme.palette(ctx);
         let zoom = self.canvas.zoom();

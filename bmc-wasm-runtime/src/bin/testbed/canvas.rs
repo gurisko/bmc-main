@@ -190,10 +190,10 @@ mod tests {
     fn fitting_one_small_device_stops_at_its_own_pixels() {
         let mut canvas = canvas();
         canvas.request_fit();
-        // A BMM100 panel on a canvas with room for ten of them.
+        // A Small slot on a canvas with room for ten of them.
         canvas.record(
             egui::Id::new("window"),
-            egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(320.0, 240.0)),
+            egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(317.0, 238.0)),
         );
 
         canvas.apply_pending_fit();

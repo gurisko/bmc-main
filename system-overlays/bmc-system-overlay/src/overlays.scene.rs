@@ -45,13 +45,13 @@ use bmc_overlay_device_info::{
 use bmc_overlay_install_confirm::{Prompt, build_prompt_tree};
 use bmc_overlay_offline::{Connectivity, OfflineView, decide, render_offline};
 use bmc_overlay_settings_tray::ui::settings::clock::HourFormat;
-use bmc_overlay_settings_tray::ui::{
-    Action, BRIGHTNESS_UP_KEY, Hold, Phase, Status as TrayStatus, TrayLayout,
-};
 use bmc_overlay_settings_tray::{
     NightModeView, SettingsTrayRenderState, SettingsTrayView, render_settings_tray,
 };
-use bmc_overlay_upgrade::{Surface, SurfaceTier, UpgradeRenderState, UpgradeView, render_upgrade};
+use bmc_overlay_upgrade::{
+    PACKAGE_CARD_SURFACE_SIZE, Surface, SurfaceTier, UpgradeRenderState, UpgradeView,
+    render_upgrade,
+};
 use bmc_platform::{HardwareProfile, Product};
 use bmc_system_overlay::{
     AccessPoint, AlarmNextRing, ConfirmKind, Days, DeclineReason, DisplayShape, DownloadProgress,
@@ -98,42 +98,6 @@ const BMC100_TRAY: TrayStage = TrayStage {
     product: Product::Bmc100,
 };
 
-const BMM101_TRAY: TrayStage = TrayStage {
-    viewport: OverlayViewport {
-        width: 480,
-        height: 320,
-        shape: DisplayShape::Rectangular,
-    },
-    caps: SettingsCaps {
-        brightness: true,
-        sound: false,
-        wifi_setup: false,
-    },
-    hostname: "braiins-mini",
-    ip: "10.0.0.42",
-    ssid: "Workshop-WiFi",
-    brightness: 55,
-    product: Product::Bmm101,
-};
-
-const BFM100_TRAY: TrayStage = TrayStage {
-    viewport: OverlayViewport {
-        width: 480,
-        height: 480,
-        shape: DisplayShape::Round,
-    },
-    caps: SettingsCaps {
-        brightness: true,
-        sound: false,
-        wifi_setup: true,
-    },
-    hostname: "braiins-frame",
-    ip: "10.0.0.7",
-    ssid: "Studio-WiFi",
-    brightness: 60,
-    product: Product::Bfm100,
-};
-
 /// A night-mode boundary as bmc sends it: on a 12-hour clock, in the gallery's language.
 fn night_boundary(hour: u32, minute: u32) -> String {
     let time = chrono::NaiveTime::from_hms_opt(hour, minute, 0)
@@ -152,7 +116,6 @@ fn tray_view(stage: TrayStage, caps: SettingsCaps) -> SettingsTrayView {
         brightness: stage.brightness,
         hostname: Some(stage.hostname.to_owned()),
         ip: Some(stage.ip.to_owned()),
-        wifi_signal: Some(-52),
         ssid: Some(stage.ssid.to_owned()),
         volume: 40,
         night_mode: Some(NightModeView {
@@ -179,7 +142,6 @@ fn all_groups_view(base: SettingsTrayView) -> SettingsTrayView {
         active: true,
         until: Some(night_boundary(6, 30)),
     });
-    view.status = None;
     view
 }
 
@@ -512,7 +474,6 @@ thread_local! {
 }
 
 const INSTALL_FILLS: [&str; 3] = ["empty", "half", "full"];
-const INSTALL_PANELS: [&str; 2] = ["Deck", "BMM101"];
 /// How many scenes the widget to remove is on: the knob's index is the count.
 const UNINSTALL_SCENES: [&str; 4] = ["0", "1", "2", "3"];
 /// bmc's answer deadline, which the prompt's Cancel fill spans.
@@ -543,10 +504,6 @@ fn install_confirm(ctx: &mut SceneCtx, ui: &mut Ui) {
         ("Weather", "App Store")
     };
     let fill = ctx.select("Fill", &INSTALL_FILLS, 0).get();
-    let panel = match INSTALL_PANELS[ctx.select("Panel", &INSTALL_PANELS, 0).get()] {
-        "BMM101" => (BMM101_TRAY.viewport.width, BMM101_TRAY.viewport.height),
-        _ => (DISPLAY_W, DISPLAY_H),
-    };
 
     ui.heading("Install confirmation");
     ui.label(
@@ -555,7 +512,7 @@ fn install_confirm(ctx: &mut SceneCtx, ui: &mut Ui) {
     );
     ctx.custom_stage(
         ui,
-        panel,
+        (DISPLAY_W, DISPLAY_H),
         Box::new(move |r, _interaction, w, h, _delta| {
             draw_backdrop(r, w, h, flat);
             #[expect(
@@ -684,15 +641,8 @@ render_states!(
     TRAY_NIGHT_MODE_UNSCHEDULED,
     TRAY_VOLUME_LOW,
     TRAY_VOLUME_HIGH,
-    TRAY_PRESSED,
-    TRAY_RESTART_HOLDING,
-    TRAY_RESTART_PENDING,
-    TRAY_RESTART_DECLINED,
-    TRAY_WIFI_FAILED,
     TRAY_ALL_GROUPS,
     TRAY_SETUP,
-    TRAY_WEAK_SIGNAL,
-    TRAY_NO_SIGNAL,
     TRAY_OFFLINE,
     TRAY_CABLE,
     TRAY_CABLE_SETUP,
@@ -810,10 +760,6 @@ fn offline(ctx: &mut SceneCtx, ui: &mut Ui) {
     ui.heading("Corner status");
     ui.label("the overlay's own 160×48 surface");
     ctx.custom_stage(ui, (160_u32, 48_u32), offline_cell(view, flat));
-
-    ui.heading("On a BMM101 display");
-    ui.label("480×320, the indicator in its corner");
-    ctx.custom_stage(ui, (480_u32, 320_u32), offline_cell(view, flat));
 }
 
 #[expect(
@@ -1188,8 +1134,7 @@ fn device_info_screens(ctx: &mut SceneCtx, ui: &mut Ui, product: Product) {
     }
 }
 
-// A directory per product, each staging the screens that product can show at its own panel.
-// One module each, because a scene's place in the sidebar tree
+// A module of its own, because a scene's place in the sidebar tree
 // comes from the `scene_meta` title of the module it lives in.
 mod device_info_bmc100 {
     use bmc_gallery::prelude::{SceneCtx, Ui, scene, scene_meta};
@@ -1202,34 +1147,6 @@ mod device_info_bmc100 {
     #[scene("Device Info", default)]
     fn bmc100(ctx: &mut SceneCtx, ui: &mut Ui) {
         device_info_screens(ctx, ui, Product::Bmc100);
-    }
-}
-
-mod device_info_bmm101 {
-    use bmc_gallery::prelude::{SceneCtx, Ui, scene, scene_meta};
-    use bmc_platform::Product;
-
-    use super::device_info_screens;
-
-    scene_meta! { title: "Overlays / Device Info / BMM101" }
-
-    #[scene("Device Info", default)]
-    fn bmm101(ctx: &mut SceneCtx, ui: &mut Ui) {
-        device_info_screens(ctx, ui, Product::Bmm101);
-    }
-}
-
-mod device_info_bmm100 {
-    use bmc_gallery::prelude::{SceneCtx, Ui, scene, scene_meta};
-    use bmc_platform::Product;
-
-    use super::device_info_screens;
-
-    scene_meta! { title: "Overlays / Device Info / BMM100" }
-
-    #[scene("Device Info", default)]
-    fn bmm100(ctx: &mut SceneCtx, ui: &mut Ui) {
-        device_info_screens(ctx, ui, Product::Bmm100);
     }
 }
 
@@ -1594,7 +1511,6 @@ impl WifiSetupCard {
     }
 }
 
-// The products with Wi-Fi to set up; the BMM100 has none.
 mod wifi_setup_bmc100 {
     use bmc_gallery::prelude::{SceneCtx, Ui, scene, scene_meta};
     use bmc_platform::Product;
@@ -1606,20 +1522,6 @@ mod wifi_setup_bmc100 {
     #[scene("Wi-Fi Setup", default)]
     fn bmc100(ctx: &mut SceneCtx, ui: &mut Ui) {
         wifi_setup_screens(ctx, ui, Product::Bmc100);
-    }
-}
-
-mod wifi_setup_bmm101 {
-    use bmc_gallery::prelude::{SceneCtx, Ui, scene, scene_meta};
-    use bmc_platform::Product;
-
-    use super::wifi_setup_screens;
-
-    scene_meta! { title: "Overlays / Wi-Fi Setup / BMM101" }
-
-    #[scene("Wi-Fi Setup", default)]
-    fn bmm101(ctx: &mut SceneCtx, ui: &mut Ui) {
-        wifi_setup_screens(ctx, ui, Product::Bmm101);
     }
 }
 
@@ -2172,8 +2074,7 @@ fn caps_knobs(ctx: &mut SceneCtx, stage: TrayStage) -> SettingsCaps {
         brightness: ctx
             .toggle("Brightness capability", stage.caps.brightness)
             .get(),
-        // Only a stage with a speaker offers the knob: the compact layout
-        // draws no volume control, so on BMM101 it would change nothing.
+        // Only a stage with a speaker offers the knob.
         sound: stage.caps.sound && ctx.toggle("Sound capability", true).get(),
         wifi_setup: ctx
             .toggle("Wi-Fi setup capability", stage.caps.wifi_setup)
@@ -2249,6 +2150,11 @@ fn nine_scenes() -> Vec<bmc_system_overlay::ListedScene> {
         .collect()
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "a flat catalogue: one card per state, which reads worse \
+              split across helpers than listed in one place"
+)]
 fn scene_cards(scenes_page: &SettingsTrayView) -> Vec<TrayCard> {
     use bmc_overlay_settings_tray::ui::settings::scenes::{
         Refusal, RefusedSwitch, Reorder, SceneData, SceneListView, current_page,
@@ -2408,6 +2314,11 @@ fn installed_widgets() -> Vec<bmc_system_overlay::InstalledWidget> {
     .collect()
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "a flat catalogue: one card per state, which reads worse \
+              split across helpers than listed in one place"
+)]
 fn scene_editor_cards(scenes_page: &SettingsTrayView) -> Vec<TrayCard> {
     use bmc_overlay_settings_tray::ui::settings::scenes::SceneData;
     use bmc_overlay_settings_tray::ui::settings::scenes::editor::{
@@ -2702,11 +2613,6 @@ fn tray_cards(
 
 /// The tray at rest on one stage, each control group's variants,
 /// and the worst case with every group on at once.
-#[expect(
-    clippy::too_many_lines,
-    reason = "a flat catalogue: one card per tray state, which reads worse \
-              split across helpers than listed in one place"
-)]
 fn settings_tray_screens(ctx: &mut SceneCtx, ui: &mut Ui, stage: TrayStage) {
     let flat = ctx.toggle("Flat backdrop", false).get();
     let caps = caps_knobs(ctx, stage);
@@ -2717,10 +2623,6 @@ fn settings_tray_screens(ctx: &mut SceneCtx, ui: &mut Ui, stage: TrayStage) {
         edit(&mut view);
         view
     };
-    // Worded as the tray words the reason the compositor sends.
-    let declined_reason =
-        bmc_intl::format_lazy(&intl(), &DeclineReason::UpgradeInProgress.sentence());
-
     let mut cards = vec![
         ("Resting", resting, &TRAY_RESTING),
         (
@@ -2760,76 +2662,6 @@ fn settings_tray_screens(ctx: &mut SceneCtx, ui: &mut Ui, stage: TrayStage) {
             ),
         ]);
     }
-    // The Deck tells these in Settings, or not at all, and draws its plain main page for them.
-    if TrayLayout::from_viewport(stage.viewport) == TrayLayout::Small {
-        cards.extend([
-            (
-                "Pressed brightness-up (inverted disc)",
-                variant(|view| view.pressed_key = Some(BRIGHTNESS_UP_KEY.to_owned())),
-                &TRAY_PRESSED,
-            ),
-            (
-                "Restart holding from 15%",
-                variant(|view| {
-                    view.status = Some(TrayStatus {
-                        action: Action::Restart,
-                        phase: Phase::Holding(Hold::new(
-                            std::time::Duration::from_millis(750),
-                            std::time::Duration::from_secs(5),
-                        )),
-                        reason: None,
-                    });
-                }),
-                &TRAY_RESTART_HOLDING,
-            ),
-            (
-                "Restart pending",
-                variant(|view| {
-                    view.status = Some(TrayStatus {
-                        action: Action::Restart,
-                        phase: Phase::Pending,
-                        reason: None,
-                    });
-                }),
-                &TRAY_RESTART_PENDING,
-            ),
-            (
-                "Restart declined",
-                {
-                    let mut view = tray_view(stage, caps);
-                    view.status = Some(TrayStatus {
-                        action: Action::Restart,
-                        phase: Phase::Failed,
-                        reason: Some(declined_reason),
-                    });
-                    view
-                },
-                &TRAY_RESTART_DECLINED,
-            ),
-            (
-                "Wi-Fi setup failed",
-                variant(|view| {
-                    view.wifi_button = true;
-                    view.status = Some(TrayStatus {
-                        action: Action::WifiReconfig,
-                        phase: Phase::Failed,
-                        reason: None,
-                    });
-                }),
-                &TRAY_WIFI_FAILED,
-            ),
-            (
-                "Weak signal",
-                variant(|view| view.wifi_signal = Some(-80)),
-                &TRAY_WEAK_SIGNAL,
-            ),
-            (
-                "No signal reading",
-                variant(|view| view.wifi_signal = None),
-                &TRAY_NO_SIGNAL,
-            ),
-        ]);
-    }
     cards.extend([
         (
             "All groups",
@@ -2856,10 +2688,7 @@ fn settings_tray_screens(ctx: &mut SceneCtx, ui: &mut Ui, stage: TrayStage) {
         ),
         (
             "Offline: no address",
-            variant(|view| {
-                view.ip = None;
-                view.wifi_signal = None;
-            }),
+            variant(|view| view.ip = None),
             &TRAY_OFFLINE,
         ),
     ]);
@@ -2945,7 +2774,7 @@ fn alarm(ctx: &mut SceneCtx, ui: &mut Ui) {
 
 /// Every upgrade screen at one product's two surfaces:
 /// the firmware blocker over the whole display,
-/// and the package surface wherever that product puts it.
+/// and the package card.
 ///
 /// Both come from the overlay crate, so a card size
 /// changed there shows up here.
@@ -2957,17 +2786,15 @@ fn alarm(ctx: &mut SceneCtx, ui: &mut Ui) {
 fn upgrade_screens(ctx: &mut SceneCtx, ui: &mut Ui, product: Product) {
     let flat = ctx.toggle("Flat backdrop", false).get();
     let display = HardwareProfile::for_product(product).display;
-    let fullscreen = (display.logical_width, display.logical_height);
     let firmware_surface = Section {
         title: "Firmware",
-        size: fullscreen,
-        tier: SurfaceTier::fullscreen_for_width(display.logical_width),
+        size: (display.logical_width, display.logical_height),
+        tier: SurfaceTier::Fullscreen,
     };
-    let package_tier = SurfaceTier::for_package_display(fullscreen);
     let package_surface = Section {
         title: "Packages",
-        size: package_tier.card_size().unwrap_or(fullscreen),
-        tier: package_tier,
+        size: PACKAGE_CARD_SURFACE_SIZE,
+        tier: SurfaceTier::Card,
     };
 
     // A download the server sized, and one it did not:
@@ -3109,8 +2936,7 @@ fn upgrade_screens(ctx: &mut SceneCtx, ui: &mut Ui, product: Product) {
     });
 }
 
-// A directory per product, each staging every screen at that display.
-// One module each, because a scene's place in the sidebar tree comes
+// A module of its own, because a scene's place in the sidebar tree comes
 // from the `scene_meta` title of the module it lives in.
 mod upgrade_bmc100 {
     use bmc_gallery::prelude::{SceneCtx, Ui, scene, scene_meta};
@@ -3123,34 +2949,6 @@ mod upgrade_bmc100 {
     #[scene("Upgrade Progress", default)]
     fn bmc100(ctx: &mut SceneCtx, ui: &mut Ui) {
         upgrade_screens(ctx, ui, Product::Bmc100);
-    }
-}
-
-mod upgrade_bmm100 {
-    use bmc_gallery::prelude::{SceneCtx, Ui, scene, scene_meta};
-    use bmc_platform::Product;
-
-    use super::upgrade_screens;
-
-    scene_meta! { title: "Overlays / Upgrade / BMM100" }
-
-    #[scene("Upgrade Progress", default)]
-    fn bmm100(ctx: &mut SceneCtx, ui: &mut Ui) {
-        upgrade_screens(ctx, ui, Product::Bmm100);
-    }
-}
-
-mod upgrade_bmm101 {
-    use bmc_gallery::prelude::{SceneCtx, Ui, scene, scene_meta};
-    use bmc_platform::Product;
-
-    use super::upgrade_screens;
-
-    scene_meta! { title: "Overlays / Upgrade / BMM101" }
-
-    #[scene("Upgrade Progress", default)]
-    fn bmm101(ctx: &mut SceneCtx, ui: &mut Ui) {
-        upgrade_screens(ctx, ui, Product::Bmm101);
     }
 }
 
@@ -3187,31 +2985,5 @@ mod settings_tray_bmc100 {
     #[scene("Scene Editor")]
     fn scene_editor(ctx: &mut SceneCtx, ui: &mut Ui) {
         scene_editor_screens(ctx, ui, BMC100_TRAY);
-    }
-}
-
-mod settings_tray_bmm101 {
-    use bmc_gallery::prelude::{SceneCtx, Ui, scene, scene_meta};
-
-    use super::{BMM101_TRAY, settings_tray_screens};
-
-    scene_meta! { title: "Overlays / Settings Tray / BMM101" }
-
-    #[scene("Settings Tray", default)]
-    fn bmm101(ctx: &mut SceneCtx, ui: &mut Ui) {
-        settings_tray_screens(ctx, ui, BMM101_TRAY);
-    }
-}
-
-mod settings_tray_bfm100 {
-    use bmc_gallery::prelude::{SceneCtx, Ui, scene, scene_meta};
-
-    use super::{BFM100_TRAY, settings_tray_screens};
-
-    scene_meta! { title: "Overlays / Settings Tray / BFM100" }
-
-    #[scene("Settings Tray", default)]
-    fn bfm100(ctx: &mut SceneCtx, ui: &mut Ui) {
-        settings_tray_screens(ctx, ui, BFM100_TRAY);
     }
 }

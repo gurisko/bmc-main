@@ -24,9 +24,8 @@
 //!
 //! [`NetworkInterface`] wraps interface enumeration (IP/MAC/gateway/network
 //! lookups) on top of `pnet`/`get_if_addrs`. The [`wifi`] module defines the
-//! [`WifiDriver`](wifi::WifiDriver) trait and its two backends — `nl80211`
-//! (OpenWrt/`ubus`/`iwinfo`) and `esp32` (ESP32-over-SDIO via `esp32-sdio-cli`)
-//! — selected per platform by the network manager.
+//! [`WifiDriver`](wifi::WifiDriver) trait and its `nl80211` backend
+//! (OpenWrt/`ubus`/`iwinfo`).
 
 use anyhow::{Context, Result, anyhow};
 use bmc_net_types::MacAddr;

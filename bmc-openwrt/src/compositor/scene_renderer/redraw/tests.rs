@@ -18,7 +18,7 @@
 // under any terms, and such a grant shall be considered distinct from
 // the grant above.
 
-use bmc_platform::{DisplayTransform, FrameRedraw};
+use bmc_platform::DisplayTransform;
 use smithay::utils::{Buffer as BufferCoord, Logical, Physical, Rectangle, Size, Transform};
 
 use smithay::reexports::wayland_server::backend::ObjectId;
@@ -415,21 +415,14 @@ fn widgets_drawn_in_another_order_keep_the_layout() {
     );
 }
 
-/// A frame with no extras on a board that redraws only what changed.
+/// A frame with no extras.
 fn plan(
     damage: &OutputDamage,
     last: Option<LastFrame>,
     layout: FrameLayout,
     change: Vec<Rectangle<i32, Physical>>,
 ) -> (Redraw, Option<LastFrame>) {
-    plan_frame(
-        FrameRedraw::Changed,
-        FrameExtras::default(),
-        damage,
-        last,
-        || layout,
-        || change,
-    )
+    plan_frame(FrameExtras::default(), damage, last, || layout, || change)
 }
 
 #[test]
@@ -455,7 +448,6 @@ fn every_extra_redraws_everything_and_leaves_nothing_to_build_on() {
     for extras in extras {
         assert_eq!(
             plan_frame(
-                FrameRedraw::Changed,
                 extras,
                 &OutputDamage::default(),
                 Some(known(rect(0, 5))),
@@ -466,21 +458,6 @@ fn every_extra_redraws_everything_and_leaves_nothing_to_build_on() {
             "{extras:?}"
         );
     }
-}
-
-#[test]
-fn a_board_that_redraws_whole_frames_never_lays_one_out() {
-    assert_eq!(
-        plan_frame(
-            FrameRedraw::Whole,
-            FrameExtras::default(),
-            &OutputDamage::default(),
-            Some(known(rect(0, 5))),
-            || panic!("a whole-frame board planned a layout"),
-            || vec![rect(0, 5)],
-        ),
-        (Redraw::Everything, None)
-    );
 }
 
 #[test]

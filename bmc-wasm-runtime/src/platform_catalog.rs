@@ -87,8 +87,7 @@ pub fn manifest_viewport_shape(shape: DisplayShape) -> bmc_widget_manifest::View
 pub struct Platform {
     /// Slug used in target strings, config keys and output paths.
     pub id: &'static str,
-    /// Short name for the UI — [`Product::display_name`] is not unique,
-    /// since BMM100 and BMM101 share "Mini Miner".
+    /// Short name for the UI.
     pub label: &'static str,
     pub product: Product,
     pub viewports: &'static [Viewport],
@@ -182,59 +181,12 @@ const BMC100_VIEWPORTS: &[Viewport] = &[
     },
 ];
 
-const BMM100_VIEWPORTS: &[Viewport] = &[Viewport {
-    id: "full",
-    label: "Fullscreen",
-    placement: Placement::Fullscreen,
-    shape: DisplayShape::Rectangular,
-    width: 320,
-    height: 240,
+pub static PLATFORMS: &[Platform] = &[Platform {
+    id: "bmc100",
+    label: "Deck",
+    product: Product::Bmc100,
+    viewports: BMC100_VIEWPORTS,
 }];
-
-const BMM101_VIEWPORTS: &[Viewport] = &[Viewport {
-    id: "full",
-    label: "Fullscreen",
-    placement: Placement::Fullscreen,
-    shape: DisplayShape::Rectangular,
-    width: 480,
-    height: 320,
-}];
-
-const BFM100_VIEWPORTS: &[Viewport] = &[Viewport {
-    id: "full",
-    label: "Fullscreen",
-    placement: Placement::Fullscreen,
-    shape: DisplayShape::Round,
-    width: 480,
-    height: 480,
-}];
-
-pub static PLATFORMS: &[Platform] = &[
-    Platform {
-        id: "bmc100",
-        label: "Deck",
-        product: Product::Bmc100,
-        viewports: BMC100_VIEWPORTS,
-    },
-    Platform {
-        id: "bmm100",
-        label: "BMM Narrow",
-        product: Product::Bmm100,
-        viewports: BMM100_VIEWPORTS,
-    },
-    Platform {
-        id: "bmm101",
-        label: "BMM",
-        product: Product::Bmm101,
-        viewports: BMM101_VIEWPORTS,
-    },
-    Platform {
-        id: "bfm100",
-        label: "BFM",
-        product: Product::Bfm100,
-        viewports: BFM100_VIEWPORTS,
-    },
-];
 
 /// The platform the host tools open when none is requested.
 #[must_use]
@@ -461,46 +413,6 @@ mod tests {
     }
 
     #[test]
-    fn stripless_platforms_have_no_grid_or_strip() {
-        for id in ["bmm100", "bmm101", "bfm100"] {
-            let p = platform(id).expect("BUG: platform must exist");
-            assert_eq!(p.slot_grid(), None, "{id} must have no slot grid");
-            assert_eq!(p.led_count(), None, "{id} must have no LED strip");
-            assert_eq!(p.viewports.len(), 1, "{id} must offer one viewport");
-        }
-    }
-
-    #[test]
-    fn bfm100_is_round_end_to_end() {
-        let bfm = platform("bfm100").expect("BUG: BFM100 must exist");
-        let display = bfm.runtime_display_info();
-        assert_eq!(
-            (display.width, display.height, display.dpi),
-            (480, 480, 229)
-        );
-        assert_eq!(display.shape, bmc_ui::DisplayShape::Round);
-        assert_eq!(
-            bfm.viewports[0].runtime_viewport_shape(),
-            bmc_ui::ViewportShape::Round
-        );
-    }
-
-    #[test]
-    fn bmm101_is_rectangular_end_to_end() {
-        let bmm = platform("bmm101").expect("BUG: BMM101 must exist");
-        let display = bmm.runtime_display_info();
-        assert_eq!(
-            (display.width, display.height, display.dpi),
-            (480, 320, 165)
-        );
-        assert_eq!(display.shape, bmc_ui::DisplayShape::Rectangular);
-        assert_eq!(
-            bmm.viewports[0].runtime_viewport_shape(),
-            bmc_ui::ViewportShape::Rectangular
-        );
-    }
-
-    #[test]
     fn select_defaults_to_bmc100_and_accepts_any_case() {
         assert_eq!(
             select(None).expect("BUG: default must resolve").id,
@@ -518,16 +430,16 @@ mod tests {
     fn unknown_ids_list_what_is_available() {
         let err = select(Some("NOPE")).expect_err("BUG: unknown platform must fail");
         let message = err.to_string();
-        for id in ["NOPE", "bmc100", "bmm100", "bmm101", "bfm100"] {
+        for id in ["NOPE", "bmc100"] {
             assert!(message.contains(id), "{message}");
         }
 
-        let err = "bmm100:small"
+        let err = "bmc100:tiny"
             .parse::<Target>()
-            .expect_err("BUG: BMM100 has no Small viewport");
+            .expect_err("BUG: BMC100 has no Tiny viewport");
         let message = err.to_string();
         assert!(
-            message.contains("small") && message.contains("full"),
+            message.contains("tiny") && message.contains("small"),
             "{message}"
         );
 

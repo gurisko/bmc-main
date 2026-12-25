@@ -20,7 +20,7 @@
 
 use bmc_ui::{Node, ViewportShape, col, interaction_keys, props, touchable};
 
-use super::{Dialog, DialogBody, DialogSize, Viewport, is_inert};
+use super::{Dialog, DialogBody, DialogSize, REGULAR_MIN_VIEWPORT, Viewport, is_inert};
 use crate::pill_button::Emphasis;
 use crate::test_support::row_props;
 use crate::{PillButton, Theme};
@@ -231,11 +231,9 @@ fn the_sizes_table_picks_its_size_for_every_viewport_it_names() {
     let sizes = [
         ("Deck Fullscreen", DECK),
         ("Deck Large", rectangle(638.0, 480.0)),
-        ("BMM101", rectangle(480.0, 320.0)),
         ("Deck Medium", rectangle(638.0, 238.0)),
-        ("BFM100", round),
+        ("Round", round),
         ("Deck Small", rectangle(317.0, 238.0)),
-        ("BMM100", rectangle(320.0, 240.0)),
     ]
     .map(|(name, viewport)| (name, DialogSize::from_viewport(viewport)));
     assert_eq!(
@@ -243,11 +241,9 @@ fn the_sizes_table_picks_its_size_for_every_viewport_it_names() {
         [
             ("Deck Fullscreen", DialogSize::Regular),
             ("Deck Large", DialogSize::Regular),
-            ("BMM101", DialogSize::Regular),
             ("Deck Medium", DialogSize::Compact),
-            ("BFM100", DialogSize::Compact),
+            ("Round", DialogSize::Compact),
             ("Deck Small", DialogSize::Fill),
-            ("BMM100", DialogSize::Fill),
         ]
     );
 }
@@ -375,7 +371,8 @@ fn a_text_and_control_dialog_sizes_its_panel_as_text_does() {
 #[test]
 fn a_viewport_too_short_for_a_control_fills() {
     let deck_medium = rectangle(638.0, 238.0);
-    let sizes = [DECK, rectangle(480.0, 320.0), deck_medium].map(DialogSize::with_control);
+    let shortest_regular = rectangle(REGULAR_MIN_VIEWPORT.0, REGULAR_MIN_VIEWPORT.1);
+    let sizes = [DECK, shortest_regular, deck_medium].map(DialogSize::with_control);
     assert_eq!(
         sizes,
         [DialogSize::Regular, DialogSize::Fill, DialogSize::Fill]

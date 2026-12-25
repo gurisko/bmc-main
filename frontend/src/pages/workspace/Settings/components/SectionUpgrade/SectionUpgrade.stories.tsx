@@ -67,7 +67,7 @@ const upgradeInfo: pb.CheckForUpgradeResponse = {
                 $typeName: 'braiins.bmc.web.ReleaseInfo',
                 version: '2024-07-12-0-fc9fe388-24.06-plus',
                 description:
-                    'Introducing Braiins OS version 24.06, featuring significantly improved tuning time, a few features for Braiins Mini Miner, and more.\n\n## Antminer Family\n\n- Improved tuning time for 1366BM/1368BM chips\n- Better DNS caching to reduce network bandwidth\n',
+                    'Introducing Braiins OS version 24.06, featuring significantly improved tuning time and more.\n\n## Antminer Family\n\n- Improved tuning time for 1366BM/1368BM chips\n- Better DNS caching to reduce network bandwidth\n',
             },
         ],
     },

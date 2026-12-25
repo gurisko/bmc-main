@@ -344,10 +344,10 @@ fn reveal_repaints_when_reset_discards_transient_ui() {
         "resetting clean state must not invent a content change"
     );
 
-    overlay.button = ButtonState::Holding { since: t0 };
+    overlay.button = ButtonState::Pending { since: t0 };
     overlay.on_reveal();
     assert!(
         overlay.content_dirty(),
-        "discarding mid-hold UI must repaint the previously rendered content"
+        "discarding a request's UI must repaint the previously rendered content"
     );
 }

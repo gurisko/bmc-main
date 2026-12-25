@@ -152,33 +152,23 @@ async fn run(args: Args, linear_pe: LinearPe) -> Result<()> {
                 "cannot resolve platform for WiFi path; pass --hardware-profile"
             );
         })?;
-        if let Some(chip) =
-            HardwareProfile::for_product(platform.product()).locate_wifi_chip(board_serial.as_ref())
-        {
-            info!(?chip, "located WiFi chip");
-            // The ESP32 companion radio needs its own driver: only that one
-            // knows the setup AP and the firmware swap it needs.
-            match chip {
-                bmc_platform::WifiChip::SdioEsp32 { .. } => WifiChip::Esp32,
-                bmc_platform::WifiChip::UsbNl80211 { syspath } => WifiChip::Nl80211 {
-                    syspath: syspath.to_string_lossy().into_owned(),
-                },
-            }
-        } else {
-            info!(?platform, "board carries no WiFi radio");
-            WifiChip::None
+        let chip = HardwareProfile::for_product(platform.product())
+            .locate_wifi_chip(board_serial.as_ref());
+        info!(?chip, "located WiFi chip");
+        match chip {
+            bmc_platform::WifiChip::UsbNl80211 { syspath } => WifiChip::Nl80211 {
+                syspath: syspath.to_string_lossy().into_owned(),
+            },
         }
     };
 
-    // `None` on a board without a radio; the manager runs WiFi-less there.
     let wifi_manager = bmc_net_drv::wifi::wifi_driver(wifi_chip)
-        .await
         .inspect_err(|err| error!(?err, "Failed to initialize WiFi Manager"))?;
 
     let manager = Manager::new(
         OpenwrtSessionManager,
         current_timezone,
-        wifi_manager,
+        Some(wifi_manager),
         platform_override,
         board_serial,
     )

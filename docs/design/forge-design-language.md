@@ -2,10 +2,10 @@
 
 One design language for Braiins Forge products, in two layers:
 
-- **Forge foundations**: colour, type, icons, corner radii, tone of voice and imagery. They apply to the Deck and BMM
-  screens, the web app and the manuals.
-- **Forge Material**: interaction and components on Material 3, for the interactive UIs only (the Deck, the BMM boards
-  and the web app). Where this definition says nothing, Material 3 applies.
+- **Forge foundations**: colour, type, icons, corner radii, tone of voice and imagery. They apply to the Deck's screen,
+  the web app and the manuals.
+- **Forge Material**: interaction and components on Material 3, for the interactive UIs only (the Deck and the web app).
+  Where this definition says nothing, Material 3 applies.
 
 It records what is decided. It starts with the device UI, the first place the language is used, and the component
 library that implements it, [`bmc-forge-ui`](../../bmc-render/forge-ui/). Where the definition and the library disagree,
@@ -584,8 +584,7 @@ What the hardware and the platform allow shapes every rule above. These are the 
 
 - **The Deck:** 1280 × 480, landscape. The components are sized for it.
 - **A widget draws inside its own viewport:** the whole screen or one tile of the Deck's widget grid, down to 638 px
-  wide for a medium tile. The same widget also runs on the BMM boards, BMM101 at 480 × 320 and the narrower BMM100, and
-  on the round BFM100.
+  wide for a medium tile.
 - **A component that adapts picks its size from the viewport alone**, as the dialog does, since a widget cannot measure
   its text.
 
@@ -627,7 +626,6 @@ What the hardware and the platform allow shapes every rule above. These are the 
 
 ### Not decided yet
 
-- **The components' sizes on BMM101** and the other smaller screens.
 - **The switch's touch target.** Its 36 px track is its whole touch area, under the 48 px the rule asks; either the
   switch reaches further than it draws, or the row around it takes the touch.
 
@@ -877,7 +875,7 @@ viewport leaves no outside to tap.
 
 | Size    | When                                           | Padding | From the edges           | Corner | Title / text              |
 | ------- | ---------------------------------------------- | ------- | ------------------------ | ------ | ------------------------- |
-| Regular | at least 480 × 320, such as the Deck or BMM101 | 40 px   | 24 px, at most 560 wide  | 28 px  | `headline` / `body_small` |
+| Regular | at least 480 × 320, such as the Deck           | 40 px   | 24 px, at most 560 wide  | 28 px  | `headline` / `body_small` |
 | Compact | at least 400 px wide, and every round viewport | 24 px   | 12 px                    | 20 px  | `title` / `caption`       |
 | Fill    | anything smaller                               | 20 px   | none: the whole viewport | none   | `title` / `caption`       |
 
@@ -1029,8 +1027,7 @@ Everything not decided yet, by section. Each is answered in its own section once
 - **Tone of voice and imagery:** the voice as a whole and the imagery; how seconds and durations are written
   ([Tone of voice and imagery](#tone-of-voice-and-imagery)).
 - **Tokens:** the token file's format, parser and place, and what else reads it ([Tokens](#tokens)).
-- **Device constraints:** the components' sizes on BMM101; the switch's touch target
-  ([Device constraints](#device-constraints)).
+- **Device constraints:** the switch's touch target ([Device constraints](#device-constraints)).
 - **States and motion:** a loading indicator; the time wheel's feel on the Deck; the slider while dragged
   ([States and motion](#states-and-motion)).
 - **Where the design lives:** how the guide is published, and whether it moves to a brand repository; a tidy step for

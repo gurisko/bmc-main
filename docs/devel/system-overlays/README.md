@@ -42,9 +42,8 @@ compositor configured, which is the authoritative one. `HardwareProfile::for_pro
 *expects* the display to be.
 
 Prefer the configured size. Reach for the profile only where the configured size does not exist yet: `layer_config()` is
-read before any configure arrives, so an overlay asking for a concrete surface size has to state one up front.
-`bmc_overlay_upgrade::packages()` does exactly that and nothing more — it reads the profile's display once, hands the
-numbers to `SurfaceTier::for_package_display`, and never consults the product again.
+read before any configure arrives, so an overlay asking for a concrete surface size has to state one up front. The
+upgrade overlay's package card states a fixed `PACKAGE_CARD_SURFACE_SIZE` there.
 
 An overlay that anchors to all four edges avoids the problem entirely by passing `size: (0, 0)` and taking whatever the
 compositor gives it. The settings tray does that in `layer_config`. Its layout, touch targets and slide travel all read

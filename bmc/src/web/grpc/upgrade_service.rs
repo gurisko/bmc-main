@@ -469,11 +469,6 @@ fn firmware_check_failed(intl: &Intl, download: &FirmwareDownloadError) -> Strin
             default_message: "Cannot check for upgrade: the current system version is not recognized.",
             description: "Error when checking for an upgrade and the device's own firmware version number cannot be read",
         ),
-        FirmwareDownloadError::UnsupportedPlatform => format_message!(
-            intl,
-            default_message: "Cannot check for upgrade: no firmware is published for this device.",
-            description: "Error when checking for an upgrade on hardware no firmware image is published for",
-        ),
     }
 }
 
@@ -617,7 +612,6 @@ mod tests {
                     FirmwareDownloadError::IndexDownloadFailed,
                     FirmwareDownloadError::FetchUpgradeDetails,
                     FirmwareDownloadError::InvalidVersion,
-                    FirmwareDownloadError::UnsupportedPlatform,
                 ]
                 .iter()
                 .map(|download| firmware_check_failed(intl, download)),

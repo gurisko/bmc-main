@@ -303,25 +303,6 @@ pub fn prompt_body(prompt: &Prompt, name_chars: usize, intl: &Intl) -> String {
 /// and an unbounded one could push the buttons off the screen.
 pub const NAME_CHARS: usize = 24;
 
-/// [`NAME_CHARS`] on a panel too short for a dialog's margins, such as the BMM101's 320 px,
-/// where the title, the text, a two-line switch label and the actions share the whole height.
-pub const SMALL_NAME_CHARS: usize = 16;
-
-/// How many characters of a name the prompt shows in `viewport`.
-#[must_use]
-pub fn name_chars(viewport: Viewport) -> usize {
-    if fills_the_panel(viewport) {
-        SMALL_NAME_CHARS
-    } else {
-        NAME_CHARS
-    }
-}
-
-/// Whether `viewport` is too short for a dialog's margins, so the prompt lies over the whole of it.
-fn fills_the_panel(viewport: Viewport) -> bool {
-    DialogSize::with_control(viewport) == DialogSize::Fill
-}
-
 /// `name` as the prompt shows it, cut to `max_chars` with an ellipsis.
 /// A line break or other control character reads as a space,
 /// and a bidi override, isolate or mark is dropped, so a name cannot reorder the sentence around it.
@@ -382,8 +363,7 @@ pub fn build_prompt_tree(
         height: viewport.height as f32,
         shape: ViewportShape::Rectangular,
     };
-    let name_chars = name_chars(viewport);
-    let name = shown_name(&prompt.name, name_chars);
+    let name = shown_name(&prompt.name, NAME_CHARS);
     let title = match prompt.kind {
         ConfirmKind::Install { .. } => format_message!(
             intl,
@@ -398,7 +378,7 @@ pub fn build_prompt_tree(
             values: { name: name.as_str() },
         ),
     };
-    let wording = prompt_body(prompt, name_chars, intl);
+    let wording = prompt_body(prompt, NAME_CHARS, intl);
     let cancel = format_message!(
         intl,
         default_message: "Cancel",
@@ -420,19 +400,12 @@ pub fn build_prompt_tree(
     let body = if prompt.offer_block {
         block_form(
             &wording,
-            &shown_name(&prompt.requester, name_chars),
+            &shown_name(&prompt.requester, NAME_CHARS),
             block,
             &theme,
             viewport,
             intl,
         )
-    } else if fills_the_panel(viewport) {
-        // A text-only dialog keeps Regular's margins on the BMM101 and runs its actions off the panel;
-        // an empty control gives the text the whole panel, as a switch would.
-        DialogBody::TextAndControl {
-            text: &wording,
-            control: col(props!(), []),
-        }
     } else {
         DialogBody::Text(&wording)
     };

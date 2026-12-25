@@ -113,8 +113,7 @@ Drop these and list them under "Not worth chasing", one line each with the reaso
   `git grep -n '<field or type>' $(git branch -r --list 'origin/bmc/stable-*' 'origin/bmcpkgs/stable-*')` finds nothing;
 - an integer width set by an external API, a wire format or hardware;
 - behaviour the ticket explicitly specifies;
-- a render that is wrong only on a viewport the change does not target. The Deck viewports set the bar, and BMM100 is
-  not one of them;
+- a render that is wrong only on a viewport the change does not target;
 - coverage for its own sake: a missing test is a finding only when it leaves behaviour or a claim unproven.
 
 ## 7. Report

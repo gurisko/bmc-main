@@ -56,9 +56,9 @@ use crate::{Advertisement, MdnsAdvertiser, TxtValues};
 /// (loopback included) down for ~5 s; a rename issued in that window fails.
 const NETWORK_SETTLE_DELAY: Duration = Duration::from_secs(8);
 
-/// One cadence for every transient failure: hostname unreadable (on BMM the
-/// read hits the network manager, which is down during network restarts),
-/// responder start failed, rename failed.
+/// One cadence for every transient failure:
+/// hostname unreadable (the read hits the network manager,
+/// which is down during network restarts), responder start failed, rename failed.
 const RETRY_DELAY: Duration = Duration::from_secs(5);
 
 /// The hostname read runs inside the reconcile step, ahead of the select

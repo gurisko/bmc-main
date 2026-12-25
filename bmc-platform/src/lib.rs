@@ -53,12 +53,6 @@ pub enum LoadError {
 pub enum BosPlatform {
     #[strum(serialize = "stm32mp157c-ii3-bmc1")]
     Bmc1,
-    #[strum(serialize = "stm32mp157c-ii1-am2")]
-    Am2,
-    #[strum(serialize = "stm32mp157c-ii2-bmm1")]
-    Bmm1,
-    #[strum(serialize = "stm32mp157c-ii4-bfm1")]
-    Bfm1,
 }
 
 impl Display for BosPlatform {
@@ -73,17 +67,10 @@ impl Display for BosPlatform {
     }
 }
 
-#[derive(Error, Debug)]
-#[error("no upgrade asset for platform {0}")]
-pub struct NoUpgradeAsset(BosPlatform);
-
-impl TryFrom<BosPlatform> for IndexBmcPlatform {
-    type Error = NoUpgradeAsset;
-
-    fn try_from(value: BosPlatform) -> Result<Self, Self::Error> {
+impl From<BosPlatform> for IndexBmcPlatform {
+    fn from(value: BosPlatform) -> Self {
         match value {
-            BosPlatform::Bmc1 => Ok(IndexBmcPlatform::Stm32mp157cIi3Bmc1),
-            BosPlatform::Am2 | BosPlatform::Bmm1 | BosPlatform::Bfm1 => Err(NoUpgradeAsset(value)),
+            BosPlatform::Bmc1 => IndexBmcPlatform::Stm32mp157cIi3Bmc1,
         }
     }
 }
@@ -91,9 +78,6 @@ impl TryFrom<BosPlatform> for IndexBmcPlatform {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Product {
     Bmc100,
-    Bmm100,
-    Bmm101,
-    Bfm100,
 }
 
 impl Product {
@@ -101,8 +85,6 @@ impl Product {
     pub fn display_name(self) -> &'static str {
         match self {
             Self::Bmc100 => "Braiins Deck",
-            Self::Bmm100 | Self::Bmm101 => "Braiins Mini Miner",
-            Self::Bfm100 => "Femto Miner",
         }
     }
 }
@@ -112,9 +94,6 @@ impl BosPlatform {
     pub fn product(self) -> Product {
         match self {
             Self::Bmc1 => Product::Bmc100,
-            Self::Am2 => Product::Bmm100,
-            Self::Bmm1 => Product::Bmm101,
-            Self::Bfm1 => Product::Bfm100,
         }
     }
 }
@@ -134,9 +113,6 @@ impl FromStr for HardwareProfileSelection {
         match value.to_ascii_uppercase().as_str() {
             "AUTO" => Ok(Self::Auto),
             "BMC100" => Ok(Self::Platform(BosPlatform::Bmc1)),
-            "BMM100" => Ok(Self::Platform(BosPlatform::Am2)),
-            "BMM101" => Ok(Self::Platform(BosPlatform::Bmm1)),
-            "BFM100" => Ok(Self::Platform(BosPlatform::Bfm1)),
             _ => Err(UnknownProfile(value.to_owned())),
         }
     }
@@ -175,50 +151,8 @@ pub enum TouchTransform {
     Deg270,
 }
 
-/// Byte order the compositor must write to the scanout buffer.
-///
-/// `Bgr565` means the produced pixels carry red and blue swapped (`B<<11 | G<<5 | R`).
-/// The DRM scanout buffer is still tagged `Rgb565`, because that is the only 565 format
-/// the ST7365P plane advertises; the swap lives in the pixels, not the fourcc.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DisplayPixelFormat {
-    Xrgb8888,
-    Bgr565,
-}
-
-impl DisplayPixelFormat {
-    #[must_use]
-    pub const fn bytes_per_pixel(self) -> usize {
-        match self {
-            Self::Xrgb8888 => 4,
-            Self::Bgr565 => 2,
-        }
-    }
-}
-
-/// How much of each frame the compositor sends to the panel.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PanelTransfer {
-    /// Every flip carries the whole frame.
-    FullFrame,
-    /// Only the regions that differ from the frame the panel last received.
-    /// Pays off when the panel keeps the frame in its own memory and takes partial writes,
-    /// and its bus is slow enough that a whole frame costs tens of milliseconds
-    /// (about 81 ms on `BMM101`).
-    ChangedRegions,
-}
-
 /// Mesa's etnaviv debug flags, which the compositor sets for itself and keeps from its clients.
 pub const ETNA_MESA_DEBUG_ENV: &str = "ETNA_MESA_DEBUG";
-
-/// How much of the output each compositor frame redraws.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum FrameRedraw {
-    Whole,
-    /// Only what changed since the frame the back buffer holds, which assumes the back buffer
-    /// holds the frame flipped two before; a panel that skips flips breaks that.
-    Changed,
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct VisibleArea {
@@ -238,55 +172,6 @@ pub struct DisplayInfo {
     pub dpi: u32,
 }
 
-/// Concave brightening with normalized anchors, rising with luma and falling with the peak channel.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ColorAdjustment {
-    shadow_floor: f32,
-    input_anchor: f32,
-    output_anchor: f32,
-}
-
-impl ColorAdjustment {
-    /// # Panics
-    ///
-    /// On an ill-ordered curve, so a profile `const` fails the build rather than the panel.
-    #[must_use]
-    pub const fn new(shadow_floor: f32, input_anchor: f32, output_anchor: f32) -> Self {
-        let adjustment = Self {
-            shadow_floor,
-            input_anchor,
-            output_anchor,
-        };
-        assert!(
-            adjustment.is_well_ordered(),
-            "panel color adjustment requires 0 < floor < input <= output < 1"
-        );
-        adjustment
-    }
-
-    #[must_use]
-    pub const fn shadow_floor(&self) -> f32 {
-        self.shadow_floor
-    }
-
-    #[must_use]
-    pub const fn input_anchor(&self) -> f32 {
-        self.input_anchor
-    }
-
-    #[must_use]
-    pub const fn output_anchor(&self) -> f32 {
-        self.output_anchor
-    }
-
-    const fn is_well_ordered(&self) -> bool {
-        0.0 < self.shadow_floor
-            && self.shadow_floor < self.input_anchor
-            && self.input_anchor <= self.output_anchor
-            && self.output_anchor < 1.0
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DisplayProfile {
     pub logical_width: u32,
@@ -300,10 +185,6 @@ pub struct DisplayProfile {
     pub visible_area: VisibleArea,
     /// Scene-transition overlap compensating for GC400 edge-sampling under rotated scanout.
     pub seam_overlap_px: i32,
-    pub pixel_format: DisplayPixelFormat,
-    pub color_adjustment: Option<ColorAdjustment>,
-    pub panel_transfer: PanelTransfer,
-    pub frame_redraw: FrameRedraw,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -349,10 +230,7 @@ impl HardwareCapabilities {
     }
 }
 
-/// ESP32 WiFi over SDIO (BMM101): a mac80211 device on the STM32 SD/MMC controller.
-const WIFI_SDIO_ESP32: &str =
-    "/sys/devices/platform/soc/48004000.sdmmc/mmc_host/mmc2/mmc2:0001/mmc2:0001:1";
-/// Realtek USB WiFi behind the on-board USB hub (BMC100 hubbed revision and BFM100).
+/// Realtek USB WiFi behind the on-board USB hub (BMC100 hubbed revision).
 const WIFI_USB_HUBBED: &str =
     "/sys/devices/platform/soc/5800d000.usbh-ehci/usb3/3-1/3-1.1/3-1.1:1.0";
 /// Realtek USB WiFi wired directly to the EHCI root port (BMC100 hubless revision).
@@ -365,10 +243,8 @@ const BMC100_FIRST_HUBBED_VERSION: PcbVersion = PcbVersion::new(0, 0x02, 0);
 /// The WiFi radio a board carries and where it sits on the bus.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WifiChip {
-    /// USB-attached nl80211 radio (BMC100, BFM100).
+    /// USB-attached nl80211 radio.
     UsbNl80211 { syspath: PathBuf },
-    /// ESP32 companion radio on SDIO (BMM101).
-    SdioEsp32 { syspath: PathBuf },
 }
 
 impl WifiChip {
@@ -381,7 +257,7 @@ impl WifiChip {
     #[must_use]
     pub fn syspath(&self) -> &Path {
         match self {
-            Self::UsbNl80211 { syspath } | Self::SdioEsp32 { syspath } => syspath,
+            Self::UsbNl80211 { syspath } => syspath,
         }
     }
 }
@@ -421,13 +297,8 @@ pub struct HardwareProfile {
     pub paths: PlatformPaths,
 }
 
-/// Preserves 15% ticker fills (#42BE65 and #FA4D56) and maps Gray 60 to Gray 30.
-const BMM101_COLOR_ADJUSTMENT: ColorAdjustment =
-    ColorAdjustment::new(38.0 / 255.0, 111.0 / 255.0, 198.0 / 255.0);
-
 impl HardwareProfile {
     #[must_use]
-    #[expect(clippy::too_many_lines)]
     pub fn for_product(product: Product) -> Self {
         let paths = PlatformPaths {
             backlight: Some(PathBuf::from("/sys/class/backlight/display-bl")),
@@ -453,12 +324,6 @@ impl HardwareProfile {
                         height: 1_280,
                     },
                     seam_overlap_px: 4,
-                    pixel_format: DisplayPixelFormat::Xrgb8888,
-                    color_adjustment: None,
-                    // The LTDC scans the whole frame out to the video-mode DSI panel every refresh,
-                    // and its plane has no FB_DAMAGE_CLIPS, so partial transfers would save nothing.
-                    panel_transfer: PanelTransfer::FullFrame,
-                    frame_redraw: FrameRedraw::Changed,
                 },
                 slot_grid: Some(SlotGrid {
                     columns: 4,
@@ -471,110 +336,27 @@ impl HardwareProfile {
                 }),
                 paths,
             },
-            Product::Bmm100 => Self {
-                product,
-                display: DisplayProfile {
-                    logical_width: 320,
-                    logical_height: 240,
-                    advertised_width: 320,
-                    advertised_height: 240,
-                    shape: DisplayShape::Rectangular,
-                    dpi: 141,
-                    scanout_transform: DisplayTransform::Deg0,
-                    touch_transform: TouchTransform::Deg0,
-                    visible_area: VisibleArea {
-                        x: 0,
-                        y: 0,
-                        width: 320,
-                        height: 240,
-                    },
-                    seam_overlap_px: 0,
-                    pixel_format: DisplayPixelFormat::Bgr565,
-                    color_adjustment: Some(BMM101_COLOR_ADJUSTMENT),
-                    panel_transfer: PanelTransfer::ChangedRegions,
-                    frame_redraw: FrameRedraw::Whole,
-                },
-                slot_grid: None,
-                led_strip: None,
-                paths,
-            },
-            Product::Bmm101 => Self {
-                product,
-                display: DisplayProfile {
-                    logical_width: 480,
-                    logical_height: 320,
-                    advertised_width: 480,
-                    advertised_height: 320,
-                    shape: DisplayShape::Rectangular,
-                    dpi: 165,
-                    scanout_transform: DisplayTransform::Deg0,
-                    touch_transform: TouchTransform::Deg0,
-                    visible_area: VisibleArea {
-                        x: 0,
-                        y: 0,
-                        width: 480,
-                        height: 320,
-                    },
-                    seam_overlap_px: 0,
-                    pixel_format: DisplayPixelFormat::Bgr565,
-                    color_adjustment: Some(BMM101_COLOR_ADJUSTMENT),
-                    panel_transfer: PanelTransfer::ChangedRegions,
-                    frame_redraw: FrameRedraw::Whole,
-                },
-                slot_grid: None,
-                led_strip: None,
-                paths,
-            },
-            Product::Bfm100 => Self {
-                product,
-                display: DisplayProfile {
-                    logical_width: 480,
-                    logical_height: 480,
-                    advertised_width: 480,
-                    advertised_height: 480,
-                    shape: DisplayShape::Round,
-                    dpi: 229,
-                    scanout_transform: DisplayTransform::Deg90,
-                    touch_transform: TouchTransform::Deg90,
-                    visible_area: VisibleArea {
-                        x: 0,
-                        y: 0,
-                        width: 480,
-                        height: 480,
-                    },
-                    seam_overlap_px: 0,
-                    pixel_format: DisplayPixelFormat::Xrgb8888,
-                    color_adjustment: None,
-                    // Nobody has measured whether partial transfers pay off on this panel.
-                    panel_transfer: PanelTransfer::FullFrame,
-                    frame_redraw: FrameRedraw::Changed,
-                },
-                slot_grid: None,
-                led_strip: None,
-                paths,
-            },
         }
     }
 
-    /// The board's WiFi radio, or `None` when the board carries no radio at all —
-    /// not merely one that has yet to enumerate.
+    /// The board's WiFi radio.
     ///
     /// A Deck serial pins BMC100 to the hubbed or hubless syspath
     /// by PCB revision; without one the candidates are probed for existence,
     /// falling back to the primary when the radio has not enumerated yet;
     /// the syspath is opened lazily.
     #[must_use]
-    pub fn locate_wifi_chip(&self, serial: Option<&BoardSerial>) -> Option<WifiChip> {
-        Some(self.wifi_location(serial)?.locate_with(Path::exists))
+    pub fn locate_wifi_chip(&self, serial: Option<&BoardSerial>) -> WifiChip {
+        self.wifi_location(serial).locate_with(Path::exists)
     }
 
-    fn wifi_location(&self, serial: Option<&BoardSerial>) -> Option<WifiLocation> {
+    fn wifi_location(&self, serial: Option<&BoardSerial>) -> WifiLocation {
         match self.product {
             Product::Bmc100 => {
                 let deck_version = serial
                     .filter(|serial| serial.product() == serial_number::PRODUCT_DECK)
                     .map(BoardSerial::pcb_version);
-                Some(match deck_version {
+                match deck_version {
                     Some(version) if version >= BMC100_FIRST_HUBBED_VERSION => {
                         WifiLocation::Fixed(WifiChip::usb(WIFI_USB_HUBBED))
                     }
@@ -583,13 +365,8 @@ impl HardwareProfile {
                         WifiChip::usb(WIFI_USB_HUBBED),
                         WifiChip::usb(WIFI_USB_HUBLESS),
                     ]),
-                })
+                }
             }
-            Product::Bmm100 => None,
-            Product::Bmm101 => Some(WifiLocation::Fixed(WifiChip::SdioEsp32 {
-                syspath: PathBuf::from(WIFI_SDIO_ESP32),
-            })),
-            Product::Bfm100 => Some(WifiLocation::Fixed(WifiChip::usb(WIFI_USB_HUBBED))),
         }
     }
 
@@ -597,8 +374,6 @@ impl HardwareProfile {
     pub fn capabilities(&self) -> HardwareCapabilities {
         let (sound_supported, wifi_supported, ethernet_supported) = match self.product {
             Product::Bmc100 => (true, true, false),
-            Product::Bmm100 => (false, false, true),
-            Product::Bmm101 | Product::Bfm100 => (false, true, true),
         };
         let led_supported = self.led_strip.is_some();
         HardwareCapabilities {

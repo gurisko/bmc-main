@@ -190,7 +190,7 @@ pub struct TxtValues {
     pub bos_version: Option<String>,
     /// Exact BOS API version implemented by the device, e.g. `1.6.0`.
     pub bos_api_version: Option<String>,
-    /// Human-readable device model, e.g. `Braiins Mini Miner BMM101`.
+    /// Human-readable device model, e.g. `Braiins Deck`.
     pub miner: Option<String>,
 }
 

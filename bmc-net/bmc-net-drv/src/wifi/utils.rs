@@ -20,7 +20,6 @@
 // of such proprietary license or if you have any other questions, please
 // contact us at opensource@braiins.com.
 
-use std::future::Future;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Error, Result, anyhow, bail};
@@ -32,7 +31,6 @@ use strum::{Display, EnumString};
 use tokio::process::Command;
 use tokio::time::{self, Duration, Instant, MissedTickBehavior};
 
-use crate::wifi::supplicant::JoinDiagnosis;
 use crate::{NetworkInterface, WIRELESS_CONFIG_FILE_PATH};
 
 /// Polls netifd until `interface` (a `network` section name such as `wifi_ap`)
@@ -104,99 +102,6 @@ pub(crate) async fn wait_for_network_ip_address(device: &str, attempts: u8) -> R
         }
     }
     Err(anyhow!("IP cannot be assigned. Failed to setup wifi"))
-}
-
-/// Wait until the station named by `resolve_device` is associated with `ssid`
-/// and holds an IPv4 address, resolving the netdev name on every poll.
-///
-/// A module that re-registers its netdev while joining would otherwise be
-/// watched under a name that no longer exists, reporting a successful join as a
-/// failure. Each phase keeps the same `attempts` budget as its fixed-name
-/// counterpart.
-pub(crate) async fn wait_for_station_ready<F, Fut>(
-    resolve_device: F,
-    ssid: &str,
-    attempts: u8,
-) -> Result<()>
-where
-    F: Fn() -> Fut,
-    Fut: Future<Output = Result<String>>,
-{
-    let mut interval = time::interval(IP_CHECK_INTERVAL);
-    interval.set_missed_tick_behavior(MissedTickBehavior::Skip);
-    let mut associated = false;
-    // The supplicant is subscribed to as soon as it manages the netdev: it
-    // only streams live events, so attaching after the timeout would miss the
-    // reason the join failed.
-    let mut diagnosis = JoinDiagnosis::default();
-    for i in 0..attempts {
-        interval.tick().await;
-        let device = match resolve_device().await {
-            Ok(device) => device,
-            Err(e) => {
-                debug!("{i}/{attempts}: no station netdev to watch yet: {e}");
-                continue;
-            }
-        };
-        diagnosis.poll(&device).await;
-        debug!("{i}/{attempts} attempt to see {device} associated with {ssid}");
-        match CommandUtils::call_iw_cmd(&["dev", &device, "link"]).await {
-            Ok(output)
-                if parse_iw_link_ssid(&output).is_some_and(|joined| joined == ssid.as_bytes()) =>
-            {
-                debug!("{device} is associated with {ssid}");
-                diagnosis.associated();
-                associated = true;
-                break;
-            }
-            Ok(_) => {}
-            Err(e) => debug!("Unable to query the {device} link: {e}"),
-        }
-    }
-    if !associated {
-        return Err(join_failure(
-            &mut diagnosis,
-            ssid,
-            anyhow!("the station did not associate with {ssid}"),
-        )
-        .await);
-    }
-    for i in 0..attempts {
-        interval.tick().await;
-        let device = match resolve_device().await {
-            Ok(device) => device,
-            Err(e) => {
-                debug!("{i}/{attempts}: no station netdev to watch yet: {e}");
-                continue;
-            }
-        };
-        diagnosis.poll(&device).await;
-        debug!("{i}/{attempts} attempt to get IP address from {device}");
-        let ip = tokio::task::spawn_blocking(move || {
-            NetworkInterface::get_by_substr(&device).and_then(|network| network.ipv4_address())
-        })
-        .await
-        .map_err(|e| anyhow!("interface walk task panicked: {e}"))?;
-        if let Some(ip) = ip {
-            debug!("IP is assigned: {ip}, connection is complete");
-            return Ok(());
-        }
-    }
-    // A wrong passphrase shows up here rather than above: the station
-    // associates first and only the 4-way handshake fails, so it can look
-    // joined for a moment and then never reach an address.
-    Err(join_failure(
-        &mut diagnosis,
-        ssid,
-        anyhow!("the station joined {ssid} but got no IPv4 address"),
-    )
-    .await)
-}
-
-/// Prefers the supplicant's own reason for a failed join over what the poll
-/// loop could observe.
-async fn join_failure(diagnosis: &mut JoinDiagnosis, ssid: &str, fallback: Error) -> Error {
-    diagnosis.verdict(ssid).await.map_or(fallback, Into::into)
 }
 
 /// SSID of the association `iw dev <device> link` reports, as the bytes iw

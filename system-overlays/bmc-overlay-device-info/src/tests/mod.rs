@@ -195,8 +195,8 @@ fn the_platform_events_name_the_board_and_its_uplinks() {
         ethernet: true,
         cable_parks_setup_ap: true,
     });
-    overlay.on_platform_product_name("Braiins Mini Miner");
-    assert_eq!(overlay.device_name, "Braiins Mini Miner");
+    overlay.on_platform_product_name("Workshop Deck");
+    assert_eq!(overlay.device_name, "Workshop Deck");
     assert_eq!(overlay.uplinks, CABLE_ONLY);
     assert!(overlay.dirty, "a change of wording is a change of content");
 }
@@ -242,7 +242,7 @@ const PANEL: OverlayViewport = OverlayViewport {
     shape: bmc_system_overlay::DisplayShape::Rectangular,
 };
 
-const BMM101_PANEL: OverlayViewport = OverlayViewport {
+const SMALL_PANEL: OverlayViewport = OverlayViewport {
     width: 480,
     height: 320,
     shape: bmc_system_overlay::DisplayShape::Rectangular,

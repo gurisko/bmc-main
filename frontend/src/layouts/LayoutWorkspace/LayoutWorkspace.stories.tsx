@@ -50,19 +50,3 @@ type Story = StoryObj<typeof Component>;
 export const Deck: Story = {
     decorators: [onDevice(deckCapabilities())],
 };
-
-// The flags `bmc-platform` reports for BMM101.
-export const Bmm101: Story = {
-    decorators: [
-        onDevice(
-            deckCapabilities({
-                combinedScenesSupported: false,
-                ethernetSupported: true,
-                soundSupported: false,
-                ledSupported: false,
-                alarmSupported: false,
-                productName: 'Braiins Mini Miner',
-            }),
-        ),
-    ],
-};

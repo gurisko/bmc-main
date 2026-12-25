@@ -121,29 +121,6 @@ fn every_example_manifest_validates_against_schema_and_parser() {
 }
 
 #[test]
-fn shipping_manifests_support_bmm_rectangular_fullscreen_viewports() {
-    for path in manifest_paths() {
-        let manifest = load_manifest(&path);
-        let reaches_small_screens = manifest.supported_viewports.iter().any(|viewport| {
-            viewport.viewport_shape == ViewportShape::Rectangular
-                && viewport.min_width.is_none_or(|minimum| minimum <= 480)
-        });
-        if reaches_small_screens {
-            assert!(
-                manifest.supports_viewport(ViewportShape::Rectangular, 320, 240),
-                "BUG: {} must support BMM100 fullscreen viewport",
-                path.display()
-            );
-            assert!(
-                manifest.supports_viewport(ViewportShape::Rectangular, 480, 320),
-                "BUG: {} must support BMM101 fullscreen viewport",
-                path.display()
-            );
-        }
-    }
-}
-
-#[test]
 fn round_viewport_support_is_limited_to_the_expected_widgets() {
     let workspace = workspace_root();
     let mut round_paths: Vec<_> = manifest_paths()
@@ -167,8 +144,8 @@ fn round_viewport_support_is_limited_to_the_expected_widgets() {
             "widgets-wasm/clock/manifest.json",
             // Last because a `PathBuf` sort compares components,
             // and `widgets-wasm` is a prefix of `widgets-wasm-examples`.
-            // The SDK's demo widget lays out for the round BFM100 so
-            // the testbed has something to show on every catalog platform.
+            // The SDK's demo widget keeps a round layout as the example
+            // for widget authors targeting a round viewport.
             "widgets-wasm-examples/hello-widget/manifest.json",
         ]
         .map(PathBuf::from)

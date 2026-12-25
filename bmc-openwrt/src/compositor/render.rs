@@ -25,13 +25,9 @@ mod drm_output;
 mod egl_context;
 #[cfg(any(test, feature = "profiling"))]
 mod flip_stats;
-mod frame_diff;
 #[cfg(test)]
 pub(crate) mod headless_egl;
-mod scanout_swizzle;
 
-pub use buffer_pool::{BufferPool, ScanoutFormat};
+pub use buffer_pool::BufferPool;
 pub use drm_output::DrmOutput;
 pub use egl_context::EglContext;
-pub use frame_diff::{Flip, FrameDiffer, Transfer, flip_and_advance, next_transfer};
-pub use scanout_swizzle::ScanoutSwizzler;

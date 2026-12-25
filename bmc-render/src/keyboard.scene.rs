@@ -309,7 +309,7 @@ fn typing(ctx: &mut SceneCtx, ui: &mut Ui) {
     publish_text(ui, 0);
 }
 
-/// The number pad on a stage the BMM101's size.
+/// The number pad on a 480×320 stage.
 #[scene]
 fn number_pad(ctx: &mut SceneCtx, ui: &mut Ui) {
     let labels = Labels::knobs(ctx);
@@ -331,7 +331,7 @@ fn number_pad(ctx: &mut SceneCtx, ui: &mut Ui) {
 }
 
 /// The phone pad, typing letters by repeated
-/// presses, on a stage the BMM101's size.
+/// presses, on a 480×320 stage.
 #[scene]
 fn phone_pad(ctx: &mut SceneCtx, ui: &mut Ui) {
     let labels = Labels::knobs(ctx);

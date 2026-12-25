@@ -1,7 +1,7 @@
 # Default Scenes
 
-Every device ships with a factory default scene set matched to the product it runs on. The defaults give a freshly
-provisioned or factory-reset device meaningful content out of the box, before the user configures anything.
+Every Deck ships with a factory default scene set. The defaults give a freshly provisioned or factory-reset device
+meaningful content out of the box, before the user configures anything.
 
 ## User stories
 
@@ -10,12 +10,10 @@ provisioned or factory-reset device meaningful content out of the box, before th
 > As a user, I want a freshly provisioned device to show useful scenes immediately so I don't have to configure it
 > before it does anything.
 
-- The factory default scene set is built from the detected product instead of a single shared configuration.
 - The Deck (BMC100) defaults to three scenes: a digital clock, the weather, and a combined scene of an analog clock
   beside the weather.
 - The default weather widgets show Prague until the user sets a location, with forecast times in the location's
   timezone.
-- The other products (BMM100, BMM101, BFM100) default to a single clock scene.
 
 ### See the default scenes rotate automatically
 

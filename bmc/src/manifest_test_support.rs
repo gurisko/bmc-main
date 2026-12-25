@@ -35,27 +35,22 @@ pub struct DefaultWidget {
 
 #[must_use]
 pub fn default_widgets() -> Vec<DefaultWidget> {
-    [
-        Product::Bmc100,
-        Product::Bmm100,
-        Product::Bmm101,
-        Product::Bfm100,
-    ]
-    .into_iter()
-    .flat_map(|product| {
-        crate::config::Config::platform_default(product)
-            .scenes()
-            .values()
-            .flat_map(move |scene| {
-                scene.widgets.values().map(move |widget| DefaultWidget {
-                    product,
-                    widget_type_id: widget.widget_type_id,
-                    params: widget.params.clone(),
+    [Product::Bmc100]
+        .into_iter()
+        .flat_map(|product| {
+            crate::config::Config::platform_default(product)
+                .scenes()
+                .values()
+                .flat_map(move |scene| {
+                    scene.widgets.values().map(move |widget| DefaultWidget {
+                        product,
+                        widget_type_id: widget.widget_type_id,
+                        params: widget.params.clone(),
+                    })
                 })
-            })
-            .collect::<Vec<_>>()
-    })
-    .collect()
+                .collect::<Vec<_>>()
+        })
+        .collect()
 }
 
 #[must_use]

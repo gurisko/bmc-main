@@ -26,8 +26,6 @@ failure screen, including after the restart that finishes an upgrade.
 
 - A package-only upgrade shows a small card in the bottom-right corner naming the current stage — downloading,
   verifying, building, or activating packages.
-- On the BMM100 the same content takes the whole display: 320×240 has no room for a card beside a widget. The board has
-  no touchscreen, so covering the widget costs no interaction.
 - The package surface takes no input; touches go to the scene as usual and widgets stay live throughout.
 
 ### Recognize success and failure

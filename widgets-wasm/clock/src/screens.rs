@@ -92,7 +92,6 @@ mod tests {
     use super::*;
     use crate::model::SizeBucket;
     use crate::screens::analog::{HAND_HOUR, HAND_MINUTE};
-    use crate::screens::digital::BMM101_CAPTION_LINE_HEIGHT;
     use crate::screens::fixtures::{self, SEPTEMBER_NOON};
 
     /// 04:30 UTC on the 15th of September 2026 — 06:30 in Prague.
@@ -231,39 +230,6 @@ mod tests {
         );
     }
 
-    /// The frame BMM101 was designed for: the zone above the digits,
-    /// the numeric date below, the day period beside them — and no weekday, no alarm.
-    #[wasm_test]
-    fn the_bmm101_face_splits_the_captions_around_the_digits() {
-        system::set_current(
-            SnapshotBuilder::new()
-                .timezone("Europe/Prague")
-                .time_format(TimeFormat::Hour12)
-                .next_alarm_some(ALARM_UTC_MS, "Wake up")
-                .build(),
-        );
-        let view = fixtures::at_bucket(
-            SizeBucket::Bmm101,
-            fixtures::DESIGN_MOMENT,
-            fixtures::default_params(),
-        );
-        let root = clock_view(&view, &mut HandAngles::default());
-        let Node::Column(_, slots) = &root else {
-            panic!("BUG: the digital face is a column of slots");
-        };
-        let caption_slot = |slot: &Node| {
-            let Node::Column(props, lines) = slot else {
-                panic!("BUG: a caption slot is a fixed-height column");
-            };
-            assert_eq!((props.height, lines.len()), (BMM101_CAPTION_LINE_HEIGHT, 1));
-            lines.iter().flat_map(texts).collect::<Vec<_>>()
-        };
-        assert_eq!(caption_slot(&slots[1]), ["Prague (+1)"]);
-        assert_eq!(caption_slot(&slots[5]), ["24.12.2025"]);
-        assert_eq!(texts(&slots[3]), ["12:39:30", "am"]);
-        assert!(!texts(&root).contains(&"06:30".to_owned()), "no alarm row");
-    }
-
     #[wasm_test]
     fn without_seconds_the_digits_stop_at_the_minute() {
         system::set_current(
@@ -276,7 +242,7 @@ mod tests {
             show_seconds: false,
             ..fixtures::default_params()
         };
-        let view = fixtures::at_bucket(SizeBucket::Bmm101, fixtures::DESIGN_MOMENT, params);
+        let view = fixtures::at_bucket(SizeBucket::Full, fixtures::DESIGN_MOMENT, params);
         let Node::Column(_, slots) = clock_view(&view, &mut HandAngles::default()) else {
             panic!("BUG: the digital face is a column of slots");
         };
@@ -343,51 +309,6 @@ mod tests {
             "{:?}",
             texts(&face)
         );
-    }
-
-    /// A hidden readout leaves its slot in place, so the digits do not move.
-    #[wasm_test]
-    fn a_hidden_bmm101_readout_keeps_its_slot() {
-        install_prague(false);
-        let params = Params {
-            show_timezone: false,
-            show_date: false,
-            ..fixtures::default_params()
-        };
-        let view = fixtures::at_bucket(SizeBucket::Bmm101, fixtures::DESIGN_MOMENT, params);
-        let Node::Column(_, slots) = clock_view(&view, &mut HandAngles::default()) else {
-            panic!("BUG: the digital face is a column of slots");
-        };
-        for slot in [&slots[1], &slots[5]] {
-            let Node::Column(props, lines) = slot else {
-                panic!("BUG: a caption slot is a fixed-height column");
-            };
-            assert_eq!((props.height, lines.len()), (BMM101_CAPTION_LINE_HEIGHT, 0));
-        }
-    }
-
-    /// Without seconds the digits are shorter, so they grow to fill the width.
-    #[wasm_test]
-    fn the_bmm101_digits_grow_when_the_seconds_are_hidden() {
-        install_prague(false);
-        let digits_size = |show_seconds| {
-            let params = Params {
-                show_seconds,
-                ..fixtures::default_params()
-            };
-            let view = fixtures::at_bucket(SizeBucket::Bmm101, fixtures::DESIGN_MOMENT, params);
-            let Node::Column(_, slots) = clock_view(&view, &mut HandAngles::default()) else {
-                panic!("BUG: the digital face is a column of slots");
-            };
-            let Node::Center(_, row) = &slots[3] else {
-                panic!("BUG: the time row is centred");
-            };
-            let [Node::Paragraph { base_style, .. }] = row.as_slice() else {
-                panic!("BUG: a 24-hour time row is the digits alone");
-            };
-            base_style.size
-        };
-        assert_eq!((digits_size(true), digits_size(false)), (80, 120));
     }
 
     #[wasm_test]

@@ -303,20 +303,6 @@ The design intent is:
 `--next-boot` is the mechanism the firmware-upgrade path uses (see [Firmware Upgrades](#firmware-upgrades)), but it is
 not exclusive to it: any caller that needs to synchronise activation with a reboot can request it.
 
-## BOS Downgrade
-
-On platforms that allow the user to downgrade BOS (currently BMM101), the same firmware-tarball mechanism is reused with
-a different resolution outcome. The older firmware's feed-resolved index will typically advertise lower application
-versions than what is currently installed.
-
-Nothing special is needed for this case — the no-downgrade filter drops those lower-version entries and the installed
-versions are kept as-is. In practice:
-
-- Installed applications keep their current, newer versions across a BOS downgrade.
-- The older firmware's index acts as a floor / compatibility hint only for packages that would otherwise be missing.
-- No Nix-level rollback of application packages happens as a side effect. If the user also wants to downgrade an
-  application, that is a separate action: profile rollback, or an explicit install pinned to a specific version.
-
 ## Rollback
 
 Every generation is a complete profile view; rollback is an atomic swap of `current` back to a previous generation

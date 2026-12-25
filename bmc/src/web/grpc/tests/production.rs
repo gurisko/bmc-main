@@ -171,7 +171,7 @@ impl BmcManager for StubBmcManager {
     }
 
     fn platform(&self) -> BosPlatform {
-        BosPlatform::Bfm1
+        BosPlatform::Bmc1
     }
 
     fn network_manager(&self) -> &dyn bmc_net::NetworkManager {
@@ -364,12 +364,11 @@ async fn production_app_with_languages(
 async fn timezone_changes_reach_widgets_without_alarm_support() {
     let manager = Arc::new(StubBmcManager::default());
     let compositor = Arc::new(RecordingCompositor::with_hardware_capabilities(
-        capabilities(Product::Bmm101),
+        HardwareCapabilities {
+            alarm_supported: false,
+            ..capabilities(Product::Bmc100)
+        },
     ));
-    assert!(
-        !capabilities(Product::Bmm101).alarm_supported,
-        "the test needs a product whose alarm backend is unsupported"
-    );
     let (_tempdir, app) = production_app(Arc::clone(&manager), Arc::clone(&compositor)).await;
     let next_alarm = app.subscribe_next_alarm();
     let _server = app.into_idle_server();

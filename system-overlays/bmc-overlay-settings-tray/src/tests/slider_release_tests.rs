@@ -21,26 +21,23 @@
 //! The slider driven through real frames: the touch events queue on the tree,
 //! and the resolve before the next frame reports what the finger did.
 
-use bmc_render::renderer::test_support::{DrawnRect, ShapingRecorder};
+use bmc_render::interaction::Rect;
+use bmc_render::renderer::test_support::ShapingRecorder;
 
 use super::*;
 use crate::*;
 
-fn bmm101() -> OverlayViewport {
-    OverlayViewport::rectangular(480, 320)
+fn deck() -> OverlayViewport {
+    OverlayViewport::rectangular(1_280, 480)
 }
 
-fn frame(
-    state: &mut SettingsTrayRenderState,
-    view: &SettingsTrayView,
-    now: Instant,
-) -> (TrayInput, ShapingRecorder) {
+fn frame(state: &mut SettingsTrayRenderState, view: &SettingsTrayView, now: Instant) -> TrayInput {
     let input = TrayInput::from_touches(&state.tree.resolve_input());
-    let mut recorder = ShapingRecorder::new(480.0, 320.0);
+    let mut recorder = ShapingRecorder::new(1_280.0, 480.0);
     let english = english();
     let _ = render_settings_tray(
         &mut recorder,
-        bmm101(),
+        deck(),
         state,
         view,
         &english,
@@ -50,33 +47,24 @@ fn frame(
             now,
         },
     );
-    (input, recorder)
-}
-
-/// The slider's track: the widest bar no taller than a track the frame drew.
-/// The fill drawn over it is narrower, and the panel's own fills are taller.
-fn track(recorder: &ShapingRecorder) -> DrawnRect {
-    const TRACK_H: f32 = 8.0;
-    recorder
-        .rects
-        .iter()
-        .copied()
-        .filter(|rect| rect.h <= TRACK_H)
-        .max_by(|a, b| a.w.total_cmp(&b.w))
-        .expect("BUG: the BMM101 tray draws its slider track")
+    input
 }
 
 fn point(x: f32, y: f32) -> (f64, f64) {
     (f64::from(x), f64::from(y))
 }
 
-/// A warmed-up tray at `t0`, and where its slider's track lies.
-fn warmed_up(t0: Instant) -> (SettingsTrayRenderState, SettingsTrayView, DrawnRect) {
+/// A warmed-up tray at `t0`, and where its brightness slider lies.
+fn warmed_up(t0: Instant) -> (SettingsTrayRenderState, SettingsTrayView, Rect) {
     let mut state = SettingsTrayRenderState::new(t0);
     let view = SettingsTrayView::resting();
     // Hit regions are the previous frame's, so a touch needs one frame drawn before it.
-    let (_, recorder) = frame(&mut state, &view, t0);
-    (state, view, track(&recorder))
+    let _ = frame(&mut state, &view, t0);
+    let track = state
+        .tree
+        .element_bounds(ui::BRIGHTNESS_SLIDER_KEY)
+        .expect("BUG: the Deck's main page lays out its brightness slider");
+    (state, view, track)
 }
 
 #[test]
@@ -97,7 +85,7 @@ fn a_release_drained_with_its_last_move_keeps_the_stop_it_left_on() {
         y: up_y,
     });
     state.tree.push_touch(TouchEvent::Up { id: 0 });
-    let (output, _) = frame(&mut state, &view, t0 + FRAME);
+    let output = frame(&mut state, &view, t0 + FRAME);
     let fraction = output
         .brightness_drag
         .expect("the release reports where the finger came up");
@@ -114,7 +102,7 @@ fn a_tap_drained_in_one_frame_still_sets_the_slider() {
     let (x, y) = point(track.x + track.w * 0.3, track.y + track.h / 2.0);
     state.tree.push_touch(TouchEvent::Down { id: 0, x, y });
     state.tree.push_touch(TouchEvent::Up { id: 0 });
-    let (output, _) = frame(&mut state, &view, t0 + FRAME);
+    let output = frame(&mut state, &view, t0 + FRAME);
     let fraction = output
         .brightness_drag
         .expect("a tap on the track sets the slider");

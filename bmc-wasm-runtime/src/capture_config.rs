@@ -420,15 +420,15 @@ mod tests {
         let toml = r#"
             settle_delay = 5
 
-            [fixtures.bmm100-full-mining]
-            path = "fixtures/bmm100-full-mining.jsonl.gz"
-            target = "bmm100:full"
+            [fixtures.bmc100-small-mining]
+            path = "fixtures/bmc100-small-mining.jsonl.gz"
+            target = "bmc100:small"
             settle_delay = 40
             kv = { theme = "dark" }
         "#;
         let cfg = parse_capture_config(toml).expect("BUG: all known keys should be accepted");
-        assert_eq!(cfg.settle_delay_for("bmm100-full-mining"), 40);
-        assert_eq!(cfg.fixtures["bmm100-full-mining"].kv["theme"], "dark");
+        assert_eq!(cfg.settle_delay_for("bmc100-small-mining"), 40);
+        assert_eq!(cfg.fixtures["bmc100-small-mining"].kv["theme"], "dark");
     }
 
     #[test]
@@ -517,20 +517,20 @@ mod tests {
     #[test]
     fn one_target_takes_many_datasets() {
         let toml = r#"
-            [fixtures.bfm100-full-mining]
-            path = "fixtures/bfm100-full-mining.jsonl.gz"
-            target = "bfm100:full"
+            [fixtures.bmc100-full-mining]
+            path = "fixtures/bmc100-full-mining.jsonl.gz"
+            target = "bmc100:full"
 
-            [fixtures.bfm100-full-idle]
-            path = "fixtures/bfm100-full-idle.jsonl.gz"
-            target = "bfm100:full"
+            [fixtures.bmc100-full-idle]
+            path = "fixtures/bmc100-full-idle.jsonl.gz"
+            target = "bmc100:full"
         "#;
         let cfg = parse_capture_config(toml).expect("BUG: multi-dataset config should parse");
         let matrix = cfg.capture_matrix();
         assert_eq!(matrix.len(), 2);
         assert_eq!(
             matrix.iter().map(|(d, _)| *d).collect::<Vec<_>>(),
-            ["bfm100-full-idle", "bfm100-full-mining"],
+            ["bmc100-full-idle", "bmc100-full-mining"],
             "datasets iterate in name order so a run is reproducible",
         );
     }
@@ -578,9 +578,9 @@ mod tests {
                 r#"
                 [fixtures.mining]
                 path = "f.jsonl.gz"
-                target = "bmm100:small"
+                target = "bmc100:tiny"
                 "#,
-                "full",
+                "small",
             ),
             (
                 r#"
@@ -649,22 +649,6 @@ mod tests {
             parse_capture_config(toml).expect_err("BUG: invalid capture config must fail to parse");
         let msg = format!("{err:#}");
         assert!(msg.contains("[fixtures]"), "{msg}");
-    }
-
-    #[test]
-    fn a_round_target_keeps_its_shape_through_the_config() {
-        let toml = r#"
-            [fixtures.bfm100-full]
-            path = "fixtures/bfm100-full.jsonl.gz"
-            target = "bfm100:full"
-        "#;
-        let cfg = parse_capture_config(toml).expect("BUG: round config should parse");
-        let (_, target) = cfg.capture_matrix()[0];
-        assert_eq!(
-            target.viewport.shape,
-            crate::platform_catalog::DisplayShape::Round
-        );
-        assert_eq!((target.viewport.width, target.viewport.height), (480, 480));
     }
 
     #[test]

@@ -103,7 +103,7 @@ pub struct Config {
     #[clap(long)]
     pub package_index: Option<PathBuf>,
 
-    /// Hardware profile to use: BMC100|BMM100|BMM101|BFM100.
+    /// Hardware profile to use: `AUTO` or `BMC100`.
     /// Defaults to `BMC100`.
     #[clap(long = "hardware-profile", default_value = "BMC100")]
     pub hardware_profile: String,
