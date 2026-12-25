@@ -434,11 +434,11 @@ mod tests {
 
     #[test]
     fn a_recording_writes_an_entry_the_loader_accepts() {
-        let config = round_trip("", "bfm100-full", "bfm100:full");
+        let config = round_trip("", "bmc100-small", "bmc100:small");
 
-        let entry = &config.fixtures["bfm100-full"];
-        assert_eq!(entry.path, PathBuf::from("fixtures/bfm100-full.jsonl.gz"));
-        assert_eq!(entry.target.to_string(), "bfm100:full");
+        let entry = &config.fixtures["bmc100-small"];
+        assert_eq!(entry.path, PathBuf::from("fixtures/bmc100-small.jsonl.gz"));
+        assert_eq!(entry.target.to_string(), "bmc100:small");
     }
 
     /// A binding left pointing elsewhere would send the next capture
@@ -474,9 +474,9 @@ mod tests {
 
         update_config_toml_fixtures(
             &config_path,
-            "bfm100-full",
-            "fixtures/bfm100-full.jsonl.gz",
-            target("bfm100:full"),
+            "bmc100-small",
+            "fixtures/bmc100-small.jsonl.gz",
+            target("bmc100:small"),
         )
         .expect("BUG: write");
 
@@ -486,7 +486,7 @@ mod tests {
         assert!(written.contains("[fixtures.bmc100-full]"), "{written}");
 
         assert!(
-            written.contains("[fixtures.bfm100-full]"),
+            written.contains("[fixtures.bmc100-small]"),
             "a new dataset must land as a sub-table, not an inline one: {written}"
         );
     }

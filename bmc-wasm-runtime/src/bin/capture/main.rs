@@ -199,7 +199,7 @@ enum Command {
         /// Cargo workspace containing widget crates (repeatable).
         #[arg(long, required = true)]
         workspace: Vec<PathBuf>,
-        /// Sweep only this platform (e.g. "bmm101") instead of the whole catalog.
+        /// Sweep only this platform (e.g. "bmc100") instead of the whole catalog.
         #[arg(long)]
         platform: Option<String>,
         /// How to write the grid out.

@@ -24,17 +24,13 @@ mod branding;
 mod probe;
 mod redraw;
 
-pub use branding::Branding;
-
 use std::collections::HashMap;
 use std::time::Instant;
 
 use anyhow::{Context, Result};
 use bmc::compositor::ScenePlaceholder;
 use bmc::scene::WidgetPosition;
-use bmc_platform::{
-    DisplayPixelFormat, DisplayProfile, DisplayTransform, FrameRedraw, PanelTransfer,
-};
+use bmc_platform::{DisplayProfile, DisplayTransform};
 use smithay::{
     backend::allocator::Fourcc,
     backend::renderer::{
@@ -54,13 +50,10 @@ use smithay::{
 
 use super::layer_surface::LayerRenderItem;
 use super::output_damage::OutputDamage;
-use super::render::{
-    BufferPool, DrmOutput, EglContext, Flip, FrameDiffer, ScanoutFormat, ScanoutSwizzler, Transfer,
-    flip_and_advance, next_transfer,
-};
+use super::render::{BufferPool, DrmOutput, EglContext};
 use super::scene_cycling::TransitionFrame;
 use super::widget_tracker::WidgetTracker;
-use branding::{BrandingOverlay, LogoCaption, LogoScene};
+use branding::{BrandingOverlay, LogoScene};
 use probe::Probe;
 #[cfg(feature = "profiling")]
 use redraw::covered_px;
@@ -104,8 +97,8 @@ fn compose_fence() -> bool {
 /// whatever transform we pass at draw time. Folding the flip into the transform
 /// routes it through `build_texture_mat`, as display rotation already does.
 ///
-/// Only `Deg270` (Bmc100) has been seen on hardware; `Deg0` (Bmm100, Bmm101)
-/// and `Deg90` (Bfm100) follow from the same derivation.
+/// Only `Deg270` has been seen on hardware; `Deg0` and `Deg90` follow from the
+/// same derivation.
 fn bottom_up_transform(profile: DisplayTransform) -> Transform {
     with_row_flip(scanout_transform(profile))
 }
@@ -470,19 +463,11 @@ pub struct SceneRenderer {
     egl: EglContext,
     output: DrmOutput,
     buffers: BufferPool,
-    /// Present `XRGB8888` directly (`None`) or run a BGR565 swizzle output pass
-    /// over a separate `RG16` scanout buffer before page-flip (`Some`).
-    swizzler: Option<ScanoutSwizzler>,
-    /// Limits each flip to the regions that changed since the last one
-    /// (`Some`), or sends whole frames (`None`).
-    frame_differ: Option<FrameDiffer>,
     /// Texture cache: maps WlBuffer ObjectId to cached GlesTexture
     texture_cache: HashMap<ObjectId, GlesTexture>,
-    /// Logo and captions for scenes with no rendered content;
-    /// `None` keeps the plain cleared background.
-    branding_overlay: Option<BrandingOverlay>,
+    /// Logo and caption for scenes with no rendered content.
+    branding_overlay: BrandingOverlay,
     probe: Probe,
-    frame_redraw: FrameRedraw,
     /// The last flipped frame, `None` when it was structural or its render failed before the flip.
     last_frame: Option<LastFrame>,
     /// Cached pixels from the last inline capture readback.
@@ -496,12 +481,6 @@ pub struct SceneRenderer {
     compose_w: ii_stopwatch::StopWatch,
     #[cfg(feature = "profiling")]
     finish_w: ii_stopwatch::StopWatch,
-    #[cfg(feature = "profiling")]
-    swizzle_w: ii_stopwatch::StopWatch,
-    #[cfg(feature = "profiling")]
-    diff_w: ii_stopwatch::StopWatch,
-    #[cfg(feature = "profiling")]
-    unchanged_frames: usize,
     #[cfg(feature = "profiling")]
     flip_w: ii_stopwatch::StopWatch,
     #[cfg(feature = "profiling")]
@@ -533,20 +512,8 @@ impl CaptureCache {
 }
 
 impl SceneRenderer {
-    pub fn new(
-        mut egl: EglContext,
-        output: DrmOutput,
-        display: &DisplayProfile,
-        branding: Option<Branding>,
-    ) -> Result<Self> {
-        let DisplayProfile {
-            scanout_transform,
-            pixel_format,
-            color_adjustment,
-            panel_transfer,
-            frame_redraw,
-            ..
-        } = *display;
+    pub fn new(egl: EglContext, output: DrmOutput, display: &DisplayProfile) -> Self {
+        let scanout_transform = display.scanout_transform;
         let (width, height) = (output.width(), output.height());
         let (logical_w, logical_h) = output.logical_size();
         tracing::info!(
@@ -556,50 +523,14 @@ impl SceneRenderer {
             logical_w,
             logical_h
         );
-        let mut swizzler = match pixel_format {
-            DisplayPixelFormat::Xrgb8888 => {
-                anyhow::ensure!(
-                    color_adjustment.is_none(),
-                    "Panel color adjustment needs the BGR565 scanout pass"
-                );
-                None
-            }
-            DisplayPixelFormat::Bgr565 => Some(
-                ScanoutSwizzler::new(egl.renderer(), width, height, color_adjustment)
-                    .context("Failed to set up BGR565 swizzle output pass")?,
-            ),
-        };
-        let mut buffers = BufferPool::new(width, height, ScanoutFormat::Xrgb8888);
-        let frame_differ = match panel_transfer {
-            PanelTransfer::FullFrame => None,
-            // Whole frames still reach the panel without the differ,
-            // so one that cannot set up must not keep the compositor down.
-            PanelTransfer::ChangedRegions => {
-                let scanout = match swizzler.as_mut() {
-                    Some(swizzler) => swizzler.allocate(&output),
-                    None => buffers.allocate(&output),
-                };
-                scanout
-                    .context("Failed to allocate the scanout buffers")
-                    .and_then(|scanout| {
-                        FrameDiffer::checked(egl.renderer(), width, height, scanout)
-                    })
-                    .inspect_err(|e| {
-                        tracing::error!("Frame diff unavailable, sending whole frames: {e:#}");
-                    })
-                    .ok()
-            }
-        };
-        Ok(Self {
+        let buffers = BufferPool::new(width, height);
+        Self {
             egl,
             output,
             buffers,
-            swizzler,
-            frame_differ,
             texture_cache: HashMap::new(),
-            branding_overlay: branding.map(BrandingOverlay::new),
+            branding_overlay: BrandingOverlay::new(),
             probe: Probe::from_env(),
-            frame_redraw,
             last_frame: None,
             capture_cache: CaptureCache::empty(),
             scanout_transform,
@@ -610,12 +541,6 @@ impl SceneRenderer {
             #[cfg(feature = "profiling")]
             finish_w: ii_stopwatch::StopWatch::default(),
             #[cfg(feature = "profiling")]
-            swizzle_w: ii_stopwatch::StopWatch::default(),
-            #[cfg(feature = "profiling")]
-            diff_w: ii_stopwatch::StopWatch::default(),
-            #[cfg(feature = "profiling")]
-            unchanged_frames: 0,
-            #[cfg(feature = "profiling")]
             flip_w: ii_stopwatch::StopWatch::default(),
             #[cfg(feature = "profiling")]
             render_every: ii_stopwatch::Every::new(std::time::Duration::from_secs(5)),
@@ -623,7 +548,7 @@ impl SceneRenderer {
             partial_frames: 0,
             #[cfg(feature = "profiling")]
             partial_redrawn_px: 0,
-        })
+        }
     }
 
     /// Invalidate cached textures for the given buffer IDs.
@@ -816,23 +741,22 @@ impl SceneRenderer {
                         logo_scenes.push(LogoScene {
                             x_offset: rendered.x_offset,
                             alpha: rendered.alpha,
-                            caption: LogoCaption::Empty,
+                            loading: false,
                         });
                     }
                     ScenePlaceholder::Loading => {
                         logo_scenes.push(LogoScene {
                             x_offset: rendered.x_offset,
                             alpha: rendered.alpha,
-                            caption: LogoCaption::Loading,
+                            loading: true,
                         });
                     }
                 }
             }
         }
 
-        if let Some(overlay) = &mut self.branding_overlay {
-            overlay.sync(self.egl.renderer(), &logo_scenes);
-        }
+        self.branding_overlay
+            .sync(self.egl.renderer(), &logo_scenes);
 
         let buffer = self.buffers.back_buffer(&self.output)?;
         let fb = buffer.fb;
@@ -938,7 +862,6 @@ impl SceneRenderer {
             probe: !probe.is_normal(),
         };
         let (redraw, next_frame) = plan_frame(
-            self.frame_redraw,
             extras,
             damage,
             last_frame,
@@ -979,14 +902,12 @@ impl SceneRenderer {
             layer_items.clear();
         }
 
-        if let Some(overlay) = &self.branding_overlay {
-            overlay.draw(
-                &mut frame,
-                &self.output,
-                self.scanout_transform,
-                &logo_scenes,
-            );
-        }
+        self.branding_overlay.draw(
+            &mut frame,
+            &self.output,
+            self.scanout_transform,
+            &logo_scenes,
+        );
 
         // Drawn over the cleared background and before the widgets, for the
         // same reason as the clear above.
@@ -1092,10 +1013,6 @@ impl SceneRenderer {
         }
 
         drop(framebuffer);
-        // Clone the rendered buffer for the swizzler before `buffer`'s pool
-        // borrow ends; only the BGR565 path needs it, so skip the clone
-        // otherwise. Paired with the swizzler in the match below.
-        let intermediate = self.swizzler.is_some().then(|| buffer.dmabuf.clone());
 
         // Fulfill any pending captures from the fresh cache (after dropping
         // the framebuffer borrow so self is available).
@@ -1104,60 +1021,18 @@ impl SceneRenderer {
         }
         ii_stopwatch::stopwatch_stop!(self.finish_w);
 
-        // For BGR565 panels the page-flipped buffer is the swizzler's RG16
-        // scanout, produced from the natural-RGB intermediate. Otherwise the
-        // intermediate is itself the scanout buffer.
-        let scanout_fb = match (self.swizzler.as_mut(), intermediate) {
-            (Some(swizzler), Some(intermediate)) => {
-                ii_stopwatch::stopwatch_start!(self.swizzle_w);
-                let scanout_fb =
-                    swizzler.present(self.egl.renderer(), &self.output, &intermediate)?;
-                ii_stopwatch::stopwatch_stop!(self.swizzle_w);
-                scanout_fb
-            }
-            _ => fb,
-        };
-        ii_stopwatch::stopwatch_start!(self.diff_w);
-        let transfer = self.transfer();
-        ii_stopwatch::stopwatch_stop!(self.diff_w);
-
         // Each pass submits its GL work as it finishes,
         // and the kernel fences the buffer it writes, so the flip needs no wait.
-        let flip = flip_and_advance(
-            &transfer,
-            |clips| {
-                ii_stopwatch::stopwatch_start!(self.flip_w);
-                let flipped = self.output.page_flip(scanout_fb, clips);
-                ii_stopwatch::stopwatch_stop!(self.flip_w);
-                flipped
-            },
-            || {
-                self.buffers.swap();
-                if let Some(swizzler) = self.swizzler.as_mut() {
-                    swizzler.swap();
-                }
-            },
-        )?;
-        let skipped = matches!(flip, Flip::Skipped);
-        #[cfg(feature = "profiling")]
-        if skipped {
-            self.unchanged_frames += 1;
-            self.output.render_skipped();
-        }
-        if let Flip::ClipsRefused(e) = flip {
-            tracing::error!(
-                "Page flip failed with damage clips and went through without them; \
-                 sending whole frames until restart: {e:#}"
-            );
-            self.frame_differ = None;
-        }
+        ii_stopwatch::stopwatch_start!(self.flip_w);
+        self.output.page_flip(fb)?;
+        ii_stopwatch::stopwatch_stop!(self.flip_w);
+        self.buffers.swap();
         #[cfg(feature = "profiling")]
         if let Redraw::Only(redraw) = &redraw {
             self.partial_frames += 1;
             self.partial_redrawn_px += covered_px(redraw, output_rect);
         }
-        // A skipped flip leaves the back buffer holding this frame, not the one before last.
-        self.last_frame = if skipped { None } else { next_frame };
+        self.last_frame = next_frame;
 
         #[cfg(feature = "profiling")]
         if ii_stopwatch::every_expired!(self.render_every) {
@@ -1171,56 +1046,24 @@ impl SceneRenderer {
                 )
                 .unwrap_or(0);
             tracing::info!(
-                "render_scene: bind={} compose={} finish={} swizzle={} diff={} \
-                 unchanged={} partial={}:{partial_pct}% flip={} {}",
+                "render_scene: bind={} compose={} finish={} \
+                 partial={}:{partial_pct}% flip={} {}",
                 self.bind_w,
                 self.compose_w,
                 self.finish_w,
-                self.swizzle_w,
-                self.diff_w,
-                self.unchanged_frames,
                 self.partial_frames,
                 self.flip_w,
                 self.output.take_transfer_report()
             );
-            self.unchanged_frames = 0;
             self.partial_frames = 0;
             self.partial_redrawn_px = 0;
-            ii_stopwatch::stopwatch_reset!(self.diff_w);
             ii_stopwatch::stopwatch_reset!(self.bind_w);
             ii_stopwatch::stopwatch_reset!(self.compose_w);
             ii_stopwatch::stopwatch_reset!(self.finish_w);
-            ii_stopwatch::stopwatch_reset!(self.swizzle_w);
             ii_stopwatch::stopwatch_reset!(self.flip_w);
         }
 
         Ok((true, Vec::new(), false))
-    }
-
-    /// What the flip of the frame just rendered into the scanout back buffer has to send.
-    fn transfer(&mut self) -> Transfer {
-        let takes_clips = self.output.takes_damage_clips();
-        let pool = self
-            .swizzler
-            .as_ref()
-            .map_or(&self.buffers, ScanoutSwizzler::buffers);
-        let renderer = self.egl.renderer();
-        let transfer = next_transfer(&mut self.frame_differ, |differ| {
-            let new = pool
-                .back()
-                .expect("BUG: the frame was just rendered into the scanout back buffer");
-            // No flip has gone through yet, so the panel holds no known frame.
-            let Some(previous) = pool.front() else {
-                return Ok(None);
-            };
-            let mask = differ.diff(renderer, &new.dmabuf, &previous.dmabuf)?;
-            Ok(Some(mask))
-        });
-        if takes_clips {
-            transfer
-        } else {
-            transfer.without_clips()
-        }
     }
 
     /// Whether the capture cache holds valid pixel data from at least one
@@ -1301,7 +1144,7 @@ impl SceneRenderer {
 /// Pixels arrive in `GL_RGBA` byte order (R, G, B, A). The Wayland SHM buffer
 /// is labelled `Xrgb8888`/`Argb8888` (BGRA byte order), so the bytes don't
 /// match the label — consumers must honour that mismatch. We do this rather
-/// than CPU-swizzling here because downstream consumers (e.g. the console's
+/// than byte-swapping on the CPU here because downstream consumers (e.g. the console's
 /// `FbTexture`) can pass the source format to GPU `glTexSubImage2D` at no
 /// cost, while a per-frame CPU swap costs ~90 MB/s of memory bandwidth on
 /// the guest.

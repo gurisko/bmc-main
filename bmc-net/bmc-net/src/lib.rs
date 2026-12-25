@@ -181,7 +181,7 @@ pub enum SetupApClient {
     /// Nobody is on the AP, or the radio answers in station mode.
     Absent,
     /// No answer: the radio did not give one, as while it reloads,
-    /// or the backend cannot tell, as the ESP32's cannot.
+    /// or the backend cannot tell.
     Unknown,
 }
 
@@ -484,7 +484,7 @@ mod tests {
     #[test]
     fn the_setup_ap_is_up_while_some_interface_holds_its_address() {
         let ap = Ipv4Addr::new(10, 0, 0, 21);
-        let interfaces = [v4(ETH, Ipv4Addr::new(10, 33, 50, 103)), v4("ethap0", ap)];
+        let interfaces = [v4(ETH, Ipv4Addr::new(10, 33, 50, 103)), v4("wlan0", ap)];
         assert!(holds_address(&interfaces, ap));
     }
 

@@ -132,13 +132,13 @@ fn typing_a_password_and_connecting_asks_to_join_with_it() {
 }
 
 #[test]
-fn a_bmm101_types_a_password_on_the_phone_pad() {
+fn a_small_panel_types_a_password_on_the_phone_pad() {
     use bmc_render_keyboard::{KeyCode, multi_tap_touch_key};
     let phone_key = |code| {
         multi_tap_touch_key(|key| key == code)
             .unwrap_or_else(|| panic!("{code:?} is on the phone pad"))
     };
-    let mut overlay = typing_for_home_net_on(BMM101_PANEL);
+    let mut overlay = typing_for_home_net_on(SMALL_PANEL);
     let two = keyboard_key(
         &overlay,
         &phone_key(KeyCode::MultiTap(
@@ -146,10 +146,10 @@ fn a_bmm101_types_a_password_on_the_phone_pad() {
         )),
     );
     for _ in 0..2 {
-        let _ = tap_on(&mut overlay, BMM101_PANEL, two);
+        let _ = tap_on(&mut overlay, SMALL_PANEL, two);
     }
     let connect = keyboard_key(&overlay, &phone_key(KeyCode::Enter));
-    let _ = tap_on(&mut overlay, BMM101_PANEL, connect);
+    let _ = tap_on(&mut overlay, SMALL_PANEL, connect);
     assert_eq!(
         overlay.drain_wifi_setup_requests(),
         [WifiSetupRequest::Connect {

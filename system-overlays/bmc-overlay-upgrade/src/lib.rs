@@ -26,7 +26,6 @@ mod ui;
 use std::time::Instant;
 
 use bmc_intl::Intl;
-use bmc_platform::{BmcInfo, HardwareProfile};
 use bmc_render::renderer::Renderer;
 use bmc_system_overlay::{
     Anchor, DownloadProgress, FrameKind, InputRegion, Layer, LayerConfig, OverlayFrame,
@@ -41,92 +40,25 @@ pub use crate::ui::Surface;
 // the indeterminate bar at 10 fps.
 const ANIMATION_FRAME_MS: u32 = 100;
 
-/// Package card size on a wide display, rendered by `CARD_LARGE`.
-pub const PACKAGE_CARD_SURFACE_SIZE_LARGE: (u32, u32) = (384, 192);
+/// Package card size, rendered by `CARD`.
+pub const PACKAGE_CARD_SURFACE_SIZE: (u32, u32) = (384, 192);
 
-/// Package card size on a compact display, rendered by `CARD_SMALL`.
-pub const PACKAGE_CARD_SURFACE_SIZE_SMALL: (u32, u32) = (240, 120);
-
-/// Narrowest display that still leaves room beside the large card.
-const LARGE_CARD_MIN_DISPLAY_WIDTH: u32 = 960;
-
-/// Narrowest display that still leaves room beside the small card.
-const SMALL_CARD_MIN_DISPLAY_WIDTH: u32 = 400;
-
-/// Narrowest fullscreen surface that carries the largest type and icon.
-const FULLSCREEN_LARGE_MIN_WIDTH: u32 = 960;
-
-/// Narrowest fullscreen surface whose safety warning still fits on one line.
-/// Below it the type steps down and the warning wraps.
-const FULLSCREEN_MEDIUM_MIN_WIDTH: u32 = 400;
-
-/// One of the five upgrade surfaces: two corner-card sizes, and three scales
-/// for a fullscreen surface.
-///
-/// Every width cut lives on this type, so nothing downstream re-derives
-/// a tier from a size.
+/// The two upgrade surfaces: a fullscreen one for firmware,
+/// and a corner card for packages that leaves the widget beside it visible.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SurfaceTier {
-    FullscreenLarge,
-    FullscreenMedium,
-    FullscreenSmall,
-    CardLarge,
-    CardSmall,
+    Fullscreen,
+    Card,
 }
 
 impl SurfaceTier {
-    /// The tier for a surface `width` px across that takes the whole display.
-    ///
-    /// This cut asks whether the type stays legible;
-    /// [`Self::for_package_display`] asks whether a card leaves its widget
-    /// visible. Both sit in the gaps between the widths that exist (320, 480
-    /// and 1280), so they agree today and neither is derived from the other.
     #[must_use]
-    pub fn fullscreen_for_width(width: u32) -> Self {
-        if width >= FULLSCREEN_LARGE_MIN_WIDTH {
-            Self::FullscreenLarge
-        } else if width >= FULLSCREEN_MEDIUM_MIN_WIDTH {
-            Self::FullscreenMedium
+    pub fn for_kind(kind: UpgradeKind) -> Self {
+        if kind == UpgradeKind::Packages {
+            Self::Card
         } else {
-            Self::FullscreenSmall
+            Self::Fullscreen
         }
-    }
-
-    /// The tier the package overlay takes on a `display` of this size.
-    ///
-    /// Keyed on the display, never on the product: a card has to leave its widget
-    /// visible beside it, and that is a question about pixels.
-    /// Width alone decides it, because the card is wider than it is tall
-    /// and no display is taller than it is wide.
-    /// Where no card fits, the surface takes the display and stays passive:
-    /// it covers the widget without becoming modal,
-    /// so nothing about a package upgrade blocks the device.
-    #[must_use]
-    pub fn for_package_display(display: (u32, u32)) -> Self {
-        let width = display.0;
-        if width >= LARGE_CARD_MIN_DISPLAY_WIDTH {
-            Self::CardLarge
-        } else if width >= SMALL_CARD_MIN_DISPLAY_WIDTH {
-            Self::CardSmall
-        } else {
-            Self::fullscreen_for_width(width)
-        }
-    }
-
-    /// The fixed size a card asks for, or `None` when the surface takes
-    /// whatever size the compositor configures.
-    #[must_use]
-    pub fn card_size(self) -> Option<(u32, u32)> {
-        match self {
-            Self::CardLarge => Some(PACKAGE_CARD_SURFACE_SIZE_LARGE),
-            Self::CardSmall => Some(PACKAGE_CARD_SURFACE_SIZE_SMALL),
-            Self::FullscreenLarge | Self::FullscreenMedium | Self::FullscreenSmall => None,
-        }
-    }
-
-    #[must_use]
-    pub fn is_card(self) -> bool {
-        self.card_size().is_some()
     }
 }
 
@@ -214,11 +146,6 @@ pub fn render_upgrade(
 
 struct OverlayState {
     kind: UpgradeKind,
-    /// The tier fixed from the display, because `layer_config` is read
-    /// before the compositor configures a size.
-    /// `None` for a surface that takes the display and reads its tier
-    /// off the size it is configured with.
-    fixed_tier: Option<SurfaceTier>,
     view: Option<UpgradeView>,
     terminal_deadline: Option<Instant>,
     dirty: bool,
@@ -226,10 +153,9 @@ struct OverlayState {
 }
 
 impl OverlayState {
-    fn new(kind: UpgradeKind, fixed_tier: Option<SurfaceTier>) -> Self {
+    fn new(kind: UpgradeKind) -> Self {
         Self {
             kind,
-            fixed_tier,
             view: None,
             terminal_deadline: None,
             dirty: false,
@@ -300,9 +226,7 @@ impl OverlayState {
         let surface = Surface {
             width: size.0,
             height: size.1,
-            tier: self
-                .fixed_tier
-                .unwrap_or_else(|| SurfaceTier::fullscreen_for_width(size.0)),
+            tier: SurfaceTier::for_kind(self.kind),
         };
         render_upgrade(
             renderer,
@@ -327,29 +251,14 @@ impl UpgradeOverlay {
     #[must_use]
     pub fn firmware() -> Self {
         Self {
-            state: OverlayState::new(UpgradeKind::Firmware, None),
+            state: OverlayState::new(UpgradeKind::Firmware),
         }
     }
 
-    /// The package overlay on this device's display. `layer_config` is read
-    /// before the compositor configures a size, so the display has to come from
-    /// the hardware profile rather than from the surface.
     #[must_use]
     pub fn packages() -> Self {
-        let product = BmcInfo::load()
-            .map(|info| info.bmc_platform.product())
-            .expect("BUG: platform detection must succeed for the upgrade overlay");
-        let display = HardwareProfile::for_product(product).display;
-        Self::packages_for_display((display.logical_width, display.logical_height))
-    }
-
-    #[must_use]
-    pub fn packages_for_display(display: (u32, u32)) -> Self {
         Self {
-            state: OverlayState::new(
-                UpgradeKind::Packages,
-                Some(SurfaceTier::for_package_display(display)),
-            ),
+            state: OverlayState::new(UpgradeKind::Packages),
         }
     }
 }
@@ -358,21 +267,12 @@ impl SystemOverlay for UpgradeOverlay {
     fn layer_config(&self) -> LayerConfig {
         match self.state.kind {
             UpgradeKind::Firmware => LayerConfig::fullscreen("bmc-overlay-upgrade-firmware"),
-            // Passive on either placement: `Bottom` with no input region, so the
-            // widget below stays visible where there is room for it and
-            // interactive either way.
+            // Passive: `Bottom` with no input region, so the widget beside it
+            // stays visible and interactive.
             UpgradeKind::Packages => LayerConfig {
                 layer: Layer::Bottom,
-                anchor: if self.state.fixed_tier.is_some_and(SurfaceTier::is_card) {
-                    Anchor::Bottom | Anchor::Right
-                } else {
-                    Anchor::Top | Anchor::Bottom | Anchor::Left | Anchor::Right
-                },
-                size: self
-                    .state
-                    .fixed_tier
-                    .and_then(SurfaceTier::card_size)
-                    .unwrap_or((0, 0)),
+                anchor: Anchor::Bottom | Anchor::Right,
+                size: PACKAGE_CARD_SURFACE_SIZE,
                 margin_top: 0,
                 margin_right: 0,
                 margin_bottom: 0,
@@ -424,38 +324,11 @@ impl SystemOverlay for UpgradeOverlay {
 mod tests {
     use std::time::Duration;
 
-    use bmc_platform::Product;
     use bmc_render::renderer::test_support::ShapingRecorder;
     use bmc_system_overlay::{Language, NextFrame};
 
     use super::*;
     use bmc_system_overlay::layer_check::assert_release_frees_the_layer;
-
-    const DECK: (u32, u32) = (1_280, 480);
-    const BMM101: (u32, u32) = (480, 320);
-    const BMM100: (u32, u32) = (320, 240);
-    const BFM100: (u32, u32) = (480, 480);
-
-    /// Guards the fixtures above against a hardware profile moving under them,
-    /// and `for_package_display`'s width-only key against a display that breaks
-    /// the assumption behind it.
-    #[test]
-    fn every_display_matches_its_fixture_and_is_no_taller_than_it_is_wide() {
-        for (product, expected) in [
-            (Product::Bmc100, DECK),
-            (Product::Bmm101, BMM101),
-            (Product::Bmm100, BMM100),
-            (Product::Bfm100, BFM100),
-        ] {
-            let display = HardwareProfile::for_product(product).display;
-            let (width, height) = (display.logical_width, display.logical_height);
-            assert_eq!((width, height), expected, "{product:?}");
-            assert!(
-                width >= height,
-                "{product:?} is {width}x{height}; the package tier keys on width alone"
-            );
-        }
-    }
 
     fn running(kind: UpgradeKind) -> UpgradeSnapshot {
         UpgradeSnapshot {
@@ -470,7 +343,7 @@ mod tests {
     #[test]
     fn overlays_ignore_the_other_upgrade_kind() {
         let now = Instant::now();
-        let mut firmware = OverlayState::new(UpgradeKind::Firmware, None);
+        let mut firmware = OverlayState::new(UpgradeKind::Firmware);
         firmware.receive(running(UpgradeKind::Packages), now);
         assert!(!firmware.tick(now).visible);
     }
@@ -478,7 +351,7 @@ mod tests {
     #[test]
     fn a_new_opposite_kind_clears_the_previous_terminal_view() {
         let now = Instant::now();
-        let mut package = OverlayState::new(UpgradeKind::Packages, Some(SurfaceTier::CardLarge));
+        let mut package = OverlayState::new(UpgradeKind::Packages);
         package.receive(
             UpgradeSnapshot {
                 kind: UpgradeKind::Packages,
@@ -497,7 +370,7 @@ mod tests {
     #[test]
     fn equal_snapshots_do_not_queue_another_render() {
         let now = Instant::now();
-        let mut state = OverlayState::new(UpgradeKind::Packages, Some(SurfaceTier::CardLarge));
+        let mut state = OverlayState::new(UpgradeKind::Packages);
         let snapshot = running(UpgradeKind::Packages);
         state.receive(snapshot, now);
         assert!(state.tick(now).wants_render);
@@ -508,7 +381,7 @@ mod tests {
     #[test]
     fn terminal_countdown_updates_do_not_redraw_unchanged_content() {
         let now = Instant::now();
-        let mut state = OverlayState::new(UpgradeKind::Packages, Some(SurfaceTier::CardLarge));
+        let mut state = OverlayState::new(UpgradeKind::Packages);
         state.receive(
             UpgradeSnapshot {
                 kind: UpgradeKind::Packages,
@@ -545,16 +418,11 @@ mod tests {
     }
 
     fn render_frame(state: &mut OverlayState, frame: FrameKind) -> RenderOutcome {
-        let (width, height) = PACKAGE_CARD_SURFACE_SIZE_LARGE;
+        let (width, height) = PACKAGE_CARD_SURFACE_SIZE;
         #[expect(clippy::cast_precision_loss, reason = "card sizes are small")]
         let mut recorder = ShapingRecorder::new(width as f32, height as f32);
         let english = bmc_intl::formatter(Language::default());
-        state.render(
-            &mut recorder,
-            PACKAGE_CARD_SURFACE_SIZE_LARGE,
-            &english,
-            frame,
-        )
+        state.render(&mut recorder, PACKAGE_CARD_SURFACE_SIZE, &english, frame)
     }
 
     #[test]
@@ -564,10 +432,10 @@ mod tests {
         let translations = bmc_intl::Translations::load(&[profile]).0;
         let drawn_in = |language| {
             let mut overlay = UpgradeOverlay {
-                state: OverlayState::new(UpgradeKind::Packages, Some(SurfaceTier::CardLarge)),
+                state: OverlayState::new(UpgradeKind::Packages),
             };
             overlay.state.receive(verifying_packages(), Instant::now());
-            let (width, height) = PACKAGE_CARD_SURFACE_SIZE_LARGE;
+            let (width, height) = PACKAGE_CARD_SURFACE_SIZE;
             #[expect(clippy::cast_precision_loss, reason = "card sizes are small")]
             let mut recorder = ShapingRecorder::new(width as f32, height as f32);
             let _ = overlay.render(
@@ -595,7 +463,7 @@ mod tests {
     #[test]
     fn active_progress_leaves_its_frames_to_the_renderer() {
         let now = Instant::now();
-        let mut state = OverlayState::new(UpgradeKind::Packages, Some(SurfaceTier::CardLarge));
+        let mut state = OverlayState::new(UpgradeKind::Packages);
         state.receive(verifying_packages(), now);
 
         assert!(state.tick(now).wants_render, "the new view needs a frame");
@@ -606,7 +474,7 @@ mod tests {
 
     #[test]
     fn an_active_bar_asks_for_animation_frames() {
-        let mut state = OverlayState::new(UpgradeKind::Packages, Some(SurfaceTier::CardLarge));
+        let mut state = OverlayState::new(UpgradeKind::Packages);
         state.receive(verifying_packages(), Instant::now());
         assert_eq!(
             render_frame(&mut state, FrameKind::Fresh).next,
@@ -616,7 +484,7 @@ mod tests {
 
     #[test]
     fn a_known_download_asks_for_no_animation_frames() {
-        let mut state = OverlayState::new(UpgradeKind::Firmware, None);
+        let mut state = OverlayState::new(UpgradeKind::Firmware);
         state.receive(
             UpgradeSnapshot {
                 kind: UpgradeKind::Firmware,
@@ -638,7 +506,7 @@ mod tests {
 
     #[test]
     fn an_animation_only_frame_replays_the_upgrade_tree() {
-        let mut state = OverlayState::new(UpgradeKind::Packages, Some(SurfaceTier::CardLarge));
+        let mut state = OverlayState::new(UpgradeKind::Packages);
         state.receive(verifying_packages(), Instant::now());
         let _ = render_frame(&mut state, FrameKind::Fresh);
         let outcome = render_frame(&mut state, FrameKind::AnimationOnly);
@@ -648,15 +516,15 @@ mod tests {
 
     #[test]
     fn releasing_frees_the_layer_a_card_captured() {
-        let mut overlay = UpgradeOverlay::packages_for_display(DECK);
+        let mut overlay = UpgradeOverlay::packages();
         overlay.state.receive(verifying_packages(), Instant::now());
         assert_release_frees_the_layer(
             &mut overlay,
-            PACKAGE_CARD_SURFACE_SIZE_LARGE,
+            PACKAGE_CARD_SURFACE_SIZE,
             |overlay, layers| {
                 let _ = overlay.state.render(
                     layers,
-                    PACKAGE_CARD_SURFACE_SIZE_LARGE,
+                    PACKAGE_CARD_SURFACE_SIZE,
                     &bmc_intl::formatter(bmc_intl::Language::default()),
                     FrameKind::Fresh,
                 );
@@ -666,7 +534,7 @@ mod tests {
 
     #[test]
     fn hiding_drops_the_upgrade_tree() {
-        let mut overlay = UpgradeOverlay::packages_for_display(DECK);
+        let mut overlay = UpgradeOverlay::packages();
         overlay.state.receive(verifying_packages(), Instant::now());
         let _ = render_frame(&mut overlay.state, FrameKind::Fresh);
         overlay.on_hidden();
@@ -682,7 +550,7 @@ mod tests {
     #[test]
     fn terminal_deadline_hides_the_overlay() {
         let now = Instant::now();
-        let mut state = OverlayState::new(UpgradeKind::Packages, Some(SurfaceTier::CardLarge));
+        let mut state = OverlayState::new(UpgradeKind::Packages);
         state.receive(
             UpgradeSnapshot {
                 kind: UpgradeKind::Packages,
@@ -699,7 +567,7 @@ mod tests {
     #[test]
     fn failure_replaces_running_progress_immediately() {
         let now = Instant::now();
-        let mut state = OverlayState::new(UpgradeKind::Firmware, None);
+        let mut state = OverlayState::new(UpgradeKind::Firmware);
         state.receive(running(UpgradeKind::Firmware), now);
         assert!(state.tick(now).wants_render);
 
@@ -757,7 +625,7 @@ mod tests {
     #[test]
     fn clear_hides_an_active_upgrade_presentation() {
         let now = Instant::now();
-        let mut overlay = UpgradeOverlay::packages_for_display(DECK);
+        let mut overlay = UpgradeOverlay::packages();
         overlay.on_upgrade_state(running(UpgradeKind::Packages));
         assert!(overlay.tick(now).visible);
 
@@ -788,10 +656,10 @@ mod tests {
         assert_eq!(firmware.namespace, "bmc-overlay-upgrade-firmware");
         assert_eq!(firmware.input, InputRegion::Full);
 
-        let packages = UpgradeOverlay::packages_for_display(DECK).layer_config();
+        let packages = UpgradeOverlay::packages().layer_config();
         assert_eq!(packages.layer, Layer::Bottom);
         assert_eq!(packages.anchor, Anchor::Bottom | Anchor::Right);
-        assert_eq!(packages.size, PACKAGE_CARD_SURFACE_SIZE_LARGE);
+        assert_eq!(packages.size, PACKAGE_CARD_SURFACE_SIZE);
         assert_eq!(
             (
                 packages.margin_top,
@@ -804,45 +672,6 @@ mod tests {
         assert_eq!(packages.exclusive_zone, 0);
         assert_eq!(packages.namespace, "bmc-overlay-upgrade-packages");
         assert_eq!(packages.input, InputRegion::None);
-    }
-
-    /// A 480-wide display gets a smaller card than the Deck's; 320 has no room
-    /// for a card at all and takes the display. Neither may pick up an input
-    /// region on the way: a package upgrade stays passive on every display.
-    #[test]
-    fn the_package_surface_follows_the_display_without_gaining_input() {
-        let narrow_card = UpgradeOverlay::packages_for_display(BMM101).layer_config();
-        assert_eq!(narrow_card.anchor, Anchor::Bottom | Anchor::Right);
-        assert_eq!(narrow_card.size, PACKAGE_CARD_SURFACE_SIZE_SMALL);
-
-        let no_card = UpgradeOverlay::packages_for_display(BMM100).layer_config();
-        assert_eq!(
-            no_card.anchor,
-            Anchor::Top | Anchor::Bottom | Anchor::Left | Anchor::Right
-        );
-        assert_eq!(
-            no_card.size,
-            (0, 0),
-            "a fullscreen surface takes the size the compositor configures"
-        );
-
-        for config in [&narrow_card, &no_card] {
-            assert_eq!(config.layer, Layer::Bottom);
-            assert_eq!(config.input, InputRegion::None);
-            assert_eq!(config.exclusive_zone, 0);
-        }
-    }
-
-    /// The round panel is as wide as the BMM101, so it takes the same card. A
-    /// corner card on a circle is wrong by construction either way, and the
-    /// BFM100 has no upgrade design of its own yet; the smaller one at least
-    /// loses less of itself off the edge.
-    #[test]
-    fn the_round_panel_takes_the_same_card_as_a_display_of_its_width() {
-        assert_eq!(
-            SurfaceTier::for_package_display(BFM100),
-            SurfaceTier::CardSmall
-        );
     }
 }
 

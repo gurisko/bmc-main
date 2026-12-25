@@ -29,8 +29,7 @@ use bmc_grpc::web::{
 use bmc_intl::Language;
 use bmc_net::mock::MockNetworkManager;
 use bmc_net_types::wifi::{
-    EncryptionType as WifiEncryption, WifiConfiguration, WifiJoinError, WifiLinkState, WifiMode,
-    WifiStatus,
+    EncryptionType as WifiEncryption, WifiConfiguration, WifiLinkState, WifiMode, WifiStatus,
 };
 use buffa::EnumValue;
 use buffa_types::google::protobuf::Empty;
@@ -46,7 +45,7 @@ use super::{
 };
 use crate::initial_setup::{InitSetupState, StateService, Uplink, WifiJoins, WifiSetupError};
 use crate::web::grpc::network::{
-    NetworkService, WifiJoinFailure, failed_wifi_status, into_grpc_wifi_status,
+    NetworkService, failed_wifi_join, failed_wifi_status, into_grpc_wifi_status,
     parse_network_config, try_into_encryption_type, try_into_wifi_network_config,
 };
 use crate::web::grpc::shared::ToStatus as _;
@@ -132,13 +131,10 @@ fn a_nul_in_the_name_or_the_password_is_refused_on_its_field() {
 #[test]
 fn every_wifi_status_is_worded() {
     assert_worded(|intl| {
-        let join = |error: anyhow::Error| status_text(&WifiJoinFailure(error).to_status(intl));
         vec![
             status_text(&failed_wifi_status(intl)),
             status_text(&WifiSetupError::InProgress.to_status(intl)),
-            join(WifiJoinError::WrongKey("1".to_owned()).into()),
-            join(WifiJoinError::NetworkNotFound("1".to_owned()).into()),
-            join(anyhow::anyhow!("1")),
+            status_text(&failed_wifi_join(intl)),
         ]
     });
 }
@@ -275,70 +271,6 @@ async fn a_second_join_is_refused_until_the_first_ends() {
     assert!(
         join_home_net(&service).await.is_ok(),
         "the first join released the guard"
-    );
-}
-
-fn join_message(error: anyhow::Error) -> Option<String> {
-    WifiJoinFailure(error)
-        .to_status(&bmc_intl::shared_formatter(Language::EN))
-        .message
-}
-
-#[test]
-fn a_refused_join_tells_the_users_part_from_the_devices() {
-    let code = |error: anyhow::Error| {
-        WifiJoinFailure(error)
-            .to_status(&bmc_intl::shared_formatter(Language::EN))
-            .code
-    };
-    assert_eq!(
-        code(WifiJoinError::WrongKey("HomeNet".to_owned()).into()),
-        ErrorCode::InvalidArgument,
-        "another password may work"
-    );
-    assert_eq!(
-        code(WifiJoinError::NetworkNotFound("HomeNet".to_owned()).into()),
-        ErrorCode::FailedPrecondition,
-        "the network may come back in range"
-    );
-    assert_eq!(
-        code(anyhow::anyhow!("driver crashed")),
-        ErrorCode::Internal,
-        "nothing the user typed explains it"
-    );
-}
-
-#[test]
-fn a_rejected_password_names_the_network() {
-    assert_eq!(
-        join_message(WifiJoinError::WrongKey("HomeNet".to_owned()).into()).as_deref(),
-        Some("The password for HomeNet was rejected.")
-    );
-}
-
-#[test]
-fn a_missing_network_is_named() {
-    assert_eq!(
-        join_message(WifiJoinError::NetworkNotFound("HomeNet".to_owned()).into()).as_deref(),
-        Some("No Wi-Fi network named HomeNet was found.")
-    );
-}
-
-#[test]
-fn a_reason_wrapped_in_context_still_names_the_network() {
-    let wrapped =
-        anyhow::Error::from(WifiJoinError::WrongKey("HomeNet".to_owned())).context("joining");
-    assert_eq!(
-        join_message(wrapped).as_deref(),
-        Some("The password for HomeNet was rejected.")
-    );
-}
-
-#[test]
-fn a_join_failing_for_another_reason_keeps_its_cause_out_of_the_answer() {
-    assert_eq!(
-        join_message(anyhow::anyhow!("wpa_cli exited with 3")).as_deref(),
-        Some("Failed to join the Wi-Fi network!")
     );
 }
 

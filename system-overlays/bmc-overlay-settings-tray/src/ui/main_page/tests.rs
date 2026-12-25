@@ -80,7 +80,10 @@ fn every_control_answers_a_touch() {
 #[test]
 fn restart_and_reconfigure_live_in_settings_not_here() {
     let tree = page(|_| {});
-    for key in [crate::ui::RESTART_KEY, crate::ui::WIFI_RECONFIG_KEY] {
+    for key in [
+        crate::ui::settings::system::RESTART_KEY,
+        crate::ui::settings::RECONFIGURE_KEY,
+    ] {
         assert!(!answers(&tree, key), "{key} on the main page");
     }
 }

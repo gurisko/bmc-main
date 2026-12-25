@@ -3,9 +3,8 @@
 ## Getting started
 
 This repository provides the display application, widgets, and web UI for the
-[Braiins Deck](https://braiinsforge.com/hardware/braiins-deck) starting with firmware 26.09 and the Braiins Mini Miner
-101 (BMM101) starting with firmware 26.10. The Deck is a standalone display; on BMM101, the application shows widgets
-alongside Braiins OS. See the [changelog](CHANGELOG.md) for package release notes.
+[Braiins Deck](https://braiinsforge.com/hardware/braiins-deck) starting with firmware 26.09. See the
+[changelog](CHANGELOG.md) for package release notes.
 
 Update your device through its normal software upgrade flow before deploying a development build.
 
@@ -155,8 +154,8 @@ and archive commands.
 
 ### Deploy to a device
 
-On a Deck running firmware 26.09 or later, or a BMM101 running firmware 26.10 or later, deploy the packages built from
-your checkout to the address set in `DEVICE_IP`:
+On a Deck running firmware 26.09 or later, deploy the packages built from your checkout to the address set in
+`DEVICE_IP`:
 
 ```shell
 nix run .#bmc-tui -- deploy --device "$DEVICE_IP"

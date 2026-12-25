@@ -206,14 +206,6 @@ Once `nix` is in place, the initial profile shipped inside the tarball is availa
 Activation itself is not part of `init` — the boot-time service handles it, the same way it would after a firmware
 upgrade.
 
-## BOS Downgrade
-
-On platforms that allow downgrading BOS (currently BMM101), the feed keeps its entry for the older `bos_version`, so the
-older firmware's `--firmware` scope resolves to its own release index. The mechanism is unchanged: `bmc-nix-cli` runs
-against that older index, the no-downgrade filter drops any lower-version entries, and the currently installed
-applications stay at their current versions. No separate downgrade code path is needed — this falls out of the
-resolution algorithm. See [`upgrades.md`](upgrades.md#bos-downgrade).
-
 ## Contributor Checklist
 
 - The firmware-upgrade code path scopes every feed-linked server to the `--firmware` target. Keep the Forge release

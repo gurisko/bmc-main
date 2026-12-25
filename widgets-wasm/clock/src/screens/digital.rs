@@ -20,15 +20,13 @@
 
 //! Digital clock render mode — big numerals with an optional header
 //! (date + timezone) and a fixed-height footer (day period or alarm).
-//! BMM101's frame instead carries the timezone alone above the numerals
-//! and the numeric date alone below, with the day period beside them.
 
 use bmc_wasm_sdk::prelude::*;
 use bmc_wasm_sdk::*;
 use clocks::alarm;
 
 use crate::manifest_params::Params;
-use crate::model::{Frame, SizeBucket};
+use crate::model::Frame;
 use crate::screens::parts::{
     ClockPalette, TzLabel, font_weight, push_tz_caption, resolve_tz_for_label, time_font_family,
 };
@@ -164,9 +162,6 @@ pub(crate) fn render(
     tz: Option<&Tz>,
     palette: &ClockPalette,
 ) -> Node {
-    if frame.bucket == SizeBucket::Bmm101 {
-        return bmm101(now, params, tz, palette);
-    }
     let size = pick_size(frame.bucket.variant()).scaled(frame.size.fit());
     let size = &size;
     let time = time_at(now, params, tz);
@@ -227,76 +222,6 @@ pub(crate) fn render(
             spacer(1.0),
             footer_slot,
             spacer_px(size.bottom_padding),
-        ],
-    )
-}
-
-// ── BMM101 ─────────────────────────────────────────────────────────────
-
-const BMM101_CAPTION_FONT_SIZE: u16 = 20;
-/// The line box the frame draws each caption in.
-pub(super) const BMM101_CAPTION_LINE_HEIGHT: f32 = 26.0;
-const BMM101_TIME_FONT_SIZE: u16 = 80;
-const BMM101_TIME_FONT_SIZE_NO_SECONDS: u16 = 120;
-const BMM101_EDGE_PADDING: f32 = 16.0;
-const BMM101_AMPM_GAP: f32 = 8.0;
-
-fn bmm101(now: SystemTime, params: &Params, tz: Option<&Tz>, palette: &ClockPalette) -> Node {
-    let label = resolve_tz_for_label(tz, now.unix_secs);
-
-    let caption = |line: String, color: Color| {
-        text(
-            line,
-            style!(
-                size: u32::from(BMM101_CAPTION_FONT_SIZE),
-                weight: FontWeight::REGULAR,
-                color: color,
-            ),
-        )
-    };
-    let timezone = params.show_timezone.then(|| {
-        let (line, color) = compose_timezone(&label, palette);
-        caption(line, color)
-    });
-    let date = params.show_date.then(|| {
-        let line = now
-            .format_date(tz, DateShape::Numeric, NameWidth::Abbreviated)
-            .unwrap_or_default();
-        caption(line, palette.text)
-    });
-    let metrics = TimeRow {
-        font_size: if params.show_seconds {
-            BMM101_TIME_FONT_SIZE
-        } else {
-            BMM101_TIME_FONT_SIZE_NO_SECONDS
-        },
-        inline_ampm: Some(InlineAmPm {
-            font_size: BMM101_CAPTION_FONT_SIZE,
-            gap: BMM101_AMPM_GAP,
-        }),
-    };
-    let time = time_row(params, metrics, time_at(now, params, tz), palette);
-
-    // Fixed-height caption slots either side of the flex-spaced time row,
-    // so the digits stay centred as the readouts toggle.
-    let slot = |line: Option<Node>| {
-        col(
-            props!(height: BMM101_CAPTION_LINE_HEIGHT),
-            line.map(|line| center(props!(), [line]))
-                .into_iter()
-                .collect::<Vec<_>>(),
-        )
-    };
-    col(
-        props!(flex: 1.0),
-        [
-            spacer_px(BMM101_EDGE_PADDING),
-            slot(timezone),
-            spacer(1.0),
-            time,
-            spacer(1.0),
-            slot(date),
-            spacer_px(BMM101_EDGE_PADDING),
         ],
     )
 }

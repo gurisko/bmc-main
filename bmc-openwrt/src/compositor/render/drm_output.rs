@@ -24,7 +24,7 @@ use anyhow::{Context, Result};
 #[cfg(feature = "profiling")]
 use smithay::utils::{Clock, Monotonic};
 use smithay::{
-    backend::drm::{DrmDevice, DrmDeviceFd, DrmSurface, PlaneConfig, PlaneDamageClips, PlaneState},
+    backend::drm::{DrmDevice, DrmDeviceFd, DrmSurface, PlaneConfig, PlaneState},
     reexports::drm::control::{Device as ControlDevice, Mode, connector, crtc, framebuffer, plane},
     utils::{Buffer as BufferCoord, Physical, Rectangle, Size, Transform},
 };
@@ -53,21 +53,14 @@ pub struct DrmOutput {
     /// own clock at fire time and more accurate (it's the real presentation
     /// time, not an approximation). `None` until the first vblank.
     last_vblank_ms: Option<u32>,
-    damage_clips_supported: bool,
     #[cfg(feature = "profiling")]
     flip_stats: FlipStats,
     /// When the pending flip was committed, on the clock of the kernel's event timestamps.
     #[cfg(feature = "profiling")]
     committed_at: Option<Duration>,
     /// Commit to the kernel's flip-complete timestamp.
-    /// MIPI DBI panels send that event once the SPI write ends,
-    /// so there it times the panel transfer, without the event loop's latency.
     #[cfg(feature = "profiling")]
     transfer: ii_stopwatch::Jitter,
-    #[cfg(feature = "profiling")]
-    sent_bytes: usize,
-    #[cfg(feature = "profiling")]
-    pixel_format: bmc_platform::DisplayPixelFormat,
     /// Start of the window the next [`Self::take_transfer_report`] covers.
     /// Reports come with renders, so an idle window runs long.
     #[cfg(feature = "profiling")]
@@ -103,12 +96,6 @@ impl DrmOutput {
 
         let planes = surface.planes();
         let primary_plane = planes.primary.first().context("No primary plane")?.handle;
-        let damage_clips_supported = plane_has_property(&drm, primary_plane, "FB_DAMAGE_CLIPS")
-            .unwrap_or_else(|e| {
-                tracing::warn!("Failed to read the primary plane's properties: {e:#}");
-                false
-            });
-        tracing::info!("Primary plane takes damage clips: {damage_clips_supported}");
 
         let mode_width = u32::from(mode.size().0);
         let mode_height = u32::from(mode.size().1);
@@ -155,17 +142,12 @@ impl DrmOutput {
             frame_count: 0,
             flip_pending: false,
             last_vblank_ms: None,
-            damage_clips_supported,
             #[cfg(feature = "profiling")]
             flip_stats: FlipStats::new(vblank_period(&mode)),
             #[cfg(feature = "profiling")]
             committed_at: None,
             #[cfg(feature = "profiling")]
             transfer: ii_stopwatch::Jitter::new(),
-            #[cfg(feature = "profiling")]
-            sent_bytes: 0,
-            #[cfg(feature = "profiling")]
-            pixel_format: display_profile.pixel_format,
             #[cfg(feature = "profiling")]
             report_since: std::time::Instant::now(),
         })
@@ -238,12 +220,6 @@ impl DrmOutput {
         self.flip_pending
     }
 
-    /// Whether the primary plane has `FB_DAMAGE_CLIPS`,
-    /// without which the driver ignores the clips [`Self::page_flip`] takes and sends whole frames.
-    pub fn takes_damage_clips(&self) -> bool {
-        self.damage_clips_supported
-    }
-
     /// Marks the start of a frame,
     /// and whether the compositor animates it itself (a transition or a drag).
     #[cfg(feature = "profiling")]
@@ -297,15 +273,7 @@ impl DrmOutput {
     }
 
     /// Put `fb` on the panel.
-    /// `clips` limits the transfer to those regions,
-    /// which must cover every pixel that differs from the frame the panel holds;
-    /// `None` sends the whole frame.
-    /// MIPI DBI drivers send the bounding box of all clips as one window.
-    pub fn page_flip(
-        &mut self,
-        fb: framebuffer::Handle,
-        clips: Option<&[Rectangle<i32, Physical>]>,
-    ) -> Result<()> {
+    pub fn page_flip(&mut self, fb: framebuffer::Handle) -> Result<()> {
         let src_size: Size<f64, BufferCoord> =
             Size::from((f64::from(self.width), f64::from(self.height)));
         let src_rect = Rectangle::from_size(src_size);
@@ -313,25 +281,13 @@ impl DrmOutput {
         #[expect(clippy::cast_possible_wrap)]
         let dst_size: Size<i32, Physical> = Size::from((self.width as i32, self.height as i32));
         let dst_rect = Rectangle::from_size(dst_size);
-        let damage_clips = clips
-            .map(|rects| {
-                PlaneDamageClips::from_damage(
-                    self.surface.device_fd(),
-                    src_rect,
-                    dst_rect,
-                    rects.iter().copied(),
-                )
-            })
-            .transpose()
-            .context("Failed to build plane damage clips")?
-            .flatten();
 
         let plane_config = PlaneConfig {
             src: src_rect,
             dst: dst_rect,
             transform: Transform::Normal,
             alpha: 1.0,
-            damage_clips: damage_clips.as_ref().map(PlaneDamageClips::blob),
+            damage_clips: None,
             fb,
             fence: None,
         };
@@ -359,47 +315,26 @@ impl DrmOutput {
         #[cfg(feature = "profiling")]
         {
             self.committed_at = Some(committed_at);
-            self.sent_bytes += self.transferred_pixels(clips) * self.pixel_format.bytes_per_pixel();
         }
 
         Ok(())
     }
 
-    /// Pixels a MIPI DBI driver sends for `clips`: their bounding box.
-    #[cfg(feature = "profiling")]
-    fn transferred_pixels(&self, clips: Option<&[Rectangle<i32, Physical>]>) -> usize {
-        let full = self.width as usize * self.height as usize;
-        let Some(bounds) = clips.and_then(|rects| rects.iter().copied().reduce(Rectangle::merge))
-        else {
-            return full;
-        };
-        usize::try_from(bounds.size.w).unwrap_or(0) * usize::try_from(bounds.size.h).unwrap_or(0)
-    }
-
     /// Panel transfers since the last call, then reset.
-    /// Format: `transfer=<flips>:<avg>/<max> sent=<bytes>B window=<elapsed>`.
+    /// Format: `transfer=<flips>:<avg>/<max> window=<elapsed>`.
     #[cfg(feature = "profiling")]
     pub fn take_transfer_report(&mut self) -> String {
         let report = format!(
-            "transfer={}:{:?}/{:?} sent={}B window={:.1?}",
+            "transfer={}:{:?}/{:?} window={:.1?}",
             self.transfer.n,
             self.transfer.avg(),
             self.transfer.max,
-            self.sent_bytes,
             self.report_since.elapsed()
         );
         self.transfer.reset();
-        self.sent_bytes = 0;
         self.report_since = std::time::Instant::now();
         report
     }
-}
-
-fn plane_has_property(drm: &DrmDevice, plane: plane::Handle, name: &str) -> Result<bool> {
-    Ok(drm
-        .get_properties(plane)?
-        .as_hashmap(drm)?
-        .contains_key(name))
 }
 
 /// The nominal scanout period from the mode timings; `vrefresh` is rounded to whole hertz.
@@ -423,27 +358,4 @@ fn logical_size_from_profile(display_profile: &bmc_platform::DisplayProfile) -> 
         display_profile.logical_width,
         display_profile.logical_height,
     )
-}
-
-#[cfg(test)]
-mod tests {
-    use super::logical_size_from_profile;
-    use bmc_platform::{HardwareProfile, Product};
-
-    #[test]
-    fn logical_size_uses_profile_values_without_forcing_axis_swap() {
-        let bmm100 = HardwareProfile::for_product(Product::Bmm100);
-        assert_eq!(
-            logical_size_from_profile(&bmm100.display),
-            (320, 240),
-            "BMM100 has a Deg0 scanout transform, so logical size must not be swapped",
-        );
-
-        let bmm101 = HardwareProfile::for_product(Product::Bmm101);
-        assert_eq!(
-            logical_size_from_profile(&bmm101.display),
-            (480, 320),
-            "BMM101 has a Deg0 scanout transform, so logical size must not be swapped",
-        );
-    }
 }

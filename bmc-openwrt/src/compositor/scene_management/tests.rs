@@ -191,26 +191,18 @@ struct Server {
 
 impl Server {
     fn deck() -> (Self, Overlay) {
-        let (mut server, mut overlay) = Self::new(Product::Bmc100);
+        let (mut server, mut overlay) = Self::new(&HardwareProfile::for_product(Product::Bmc100));
         server.send_events();
         overlay.read_events();
         overlay.client.heard.clear();
         (server, overlay)
     }
 
-    fn new(product: Product) -> (Self, Overlay) {
+    fn new(profile: &HardwareProfile) -> (Self, Overlay) {
         let display: Display<CompositorState> =
             Display::new().expect("BUG: test Wayland display should initialize");
-        let compositor = CompositorState::new(
-            &display,
-            480,
-            1280,
-            480,
-            1280,
-            60_000,
-            "test-seat",
-            &HardwareProfile::for_product(product),
-        );
+        let compositor =
+            CompositorState::new(&display, 480, 1280, 480, 1280, 60_000, "test-seat", profile);
         let mut server = Self {
             display,
             compositor,
@@ -455,7 +447,7 @@ fn a_conflict_is_answered_under_its_serial() {
 
 #[test]
 fn a_bound_overlay_hears_the_slot_grid_first() {
-    let (mut server, mut overlay) = Server::new(Product::Bmc100);
+    let (mut server, mut overlay) = Server::new(&HardwareProfile::for_product(Product::Bmc100));
     server.send_events();
     overlay.read_events();
 
@@ -495,10 +487,12 @@ fn a_bound_overlay_hears_the_lists_bmc_sent_before() {
 
 #[test]
 fn only_a_display_with_a_slot_grid_offers_scene_management() {
-    let offered = |product| Server::new(product).1.client.offered;
+    let deck = HardwareProfile::for_product(Product::Bmc100);
+    let gridless = HardwareProfile {
+        slot_grid: None,
+        ..deck.clone()
+    };
+    let offered = |profile| Server::new(profile).1.client.offered;
 
-    assert_eq!(
-        (offered(Product::Bmc100), offered(Product::Bmm101)),
-        (true, false)
-    );
+    assert_eq!((offered(&deck), offered(&gridless)), (true, false));
 }

@@ -95,7 +95,7 @@ fn tree(networks: WifiList, page: usize, ways: SetupWays) -> Node {
     tree_at(DECK_PANEL, Uplinks::WIFI_ONLY, networks, page, ways)
 }
 
-/// On the compact panel, since no wide product has an Ethernet port.
+/// On the compact panel.
 fn tree_on(uplinks: Uplinks, networks: WifiList, page: usize, ways: SetupWays) -> Node {
     tree_at(COMPACT_PANEL, uplinks, networks, page, ways)
 }

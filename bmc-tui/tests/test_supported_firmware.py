@@ -33,8 +33,7 @@ from bmc_tui.stage import Abort, dry_run
 from tests import stubs
 
 _BMC100 = "stm32mp157c-ii3-bmc1"
-_BMM101 = "stm32mp157c-ii2-bmm1"
-_BMM100 = "stm32mp157c-ii1-am2"
+_UNLISTED = "unlisted-board"
 
 
 class _Files:
@@ -108,12 +107,6 @@ def test_refusal_tells_the_user_to_upgrade_the_firmware() -> None:
         _check(_BMC100, "2026-06-30-0-06ba61b5-26.06")
 
 
-def test_refusal_tells_a_bmm101_owner_to_pass_the_image() -> None:
-    # `deck sysupgrade` offers only BMC100 images unless given one.
-    with pytest.raises(Abort, match=r"a BMM101 needs its image passed with `--image`"):
-        _check(_BMM101, "2026-08-31-0-06ba61b5-26.08")
-
-
 def test_bmc100_passes_on_exactly_26_07() -> None:
     _check(_BMC100, "2026-07-31-0-06ba61b5-26.07")
 
@@ -135,18 +128,8 @@ def test_bmc100_passes_on_builds_of_26_07(bos_version: str) -> None:
     _check(_BMC100, bos_version)
 
 
-def test_bmm101_is_held_to_its_own_minimum() -> None:
-    # 26.08 passes the BMC100 minimum, so a mixed-up product would let it through.
-    with pytest.raises(Abort, match="older than"):
-        _check(_BMM101, "2026-08-31-0-06ba61b5-26.08-plus")
-
-
-def test_bmm101_passes_on_exactly_26_09() -> None:
-    _check(_BMM101, "2026-09-30-0-06ba61b5-26.09")
-
-
 def test_an_unchecked_product_passes_without_a_version_file() -> None:
-    _check(_BMM100, None)
+    _check(_UNLISTED, None)
 
 
 def test_a_device_without_a_platform_file_is_not_checked() -> None:

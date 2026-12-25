@@ -27,7 +27,7 @@ struct BackendFixture {
 }
 
 async fn backend_fixture() -> BackendFixture {
-    let alarm = AlarmFixture::new(bmc_platform::Product::Bmm101).await;
+    let alarm = AlarmFixture::new(bmc_platform::Product::Bmc100).await;
     {
         let mut config = alarm.config_handle.write().await;
         config.add_alarm(AlarmData::new(

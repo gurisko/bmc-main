@@ -18,15 +18,12 @@
 // under any terms, and such a grant shall be considered distinct from
 // the grant above.
 
-//! Swipe-from-top settings tray. On the Deck: a main page of sliders and quick tiles,
+//! Swipe-from-top settings tray: a main page of sliders and quick tiles,
 //! and a Settings app with the alarms, the network and the system, built from the Forge UI library.
-//! On the BMM101: the station info over a brightness slider and labelled buttons for night mode,
-//! a hold-to-confirm restart and Wi-Fi reconfigure; on the round BFM100, the same as round icon
-//! controls.
 //!
 //! The surface is fullscreen with a full input region so the tray blocks scene
 //! swipes behind it while up. It dismisses via its close button, an inactivity timeout,
-//! or an upward swipe on any screen but the Deck's Settings.
+//! or an upward swipe on any screen but Settings.
 
 mod alarm_editor;
 mod alarm_list;
@@ -64,13 +61,13 @@ use crate::motion::{MotionClock, Press};
 use crate::slide::{Slide, TouchTrack};
 use crate::slider_value::SliderValue;
 pub use crate::tree::render_settings_tray;
+use crate::ui::WifiView;
 use crate::ui::settings::RequestView;
 use crate::ui::settings::alarms::editor::EditorView;
 use crate::ui::settings::alarms::{AlarmData, AlarmListView};
 use crate::ui::settings::confirm::{self, ConfirmView, Question};
 use crate::ui::settings::system::RestartHint;
 use crate::ui::settings::{Category, ReconfigureHint, Screen};
-use crate::ui::{TrayLayout, WifiView};
 
 /// Idle wake cadence for re-reading the connectivity snapshot while up.
 const NETWORK_REFRESH: Duration = Duration::from_secs(2);
@@ -132,18 +129,12 @@ pub struct SettingsTrayView {
     pub show_volume: bool,
     pub night_mode: Option<NightModeView>,
     pub show_restart: bool,
-    /// The hold action in progress, pending or just failed; `None` at rest.
-    pub status: Option<ui::Status>,
     pub hostname: Option<String>,
     pub ip: Option<String>,
-    pub wifi_signal: Option<i32>,
     pub ssid: Option<String>,
     pub setup_ssid: Option<String>,
     pub cable: Cable,
     pub wifi_button: bool,
-    /// Forced pressed key for gallery injection; the runtime leaves this
-    /// `None` and derives the pressed key from the tree's touch state.
-    pub pressed_key: Option<String>,
     pub screen: Screen,
     /// Whether the device has alarms to manage, which gives Settings its Alarms category.
     pub offers_alarms: bool,
@@ -180,15 +171,12 @@ impl SettingsTrayView {
                 until: None,
             }),
             show_restart: true,
-            status: None,
             hostname: None,
             ip: None,
-            wifi_signal: None,
             ssid: None,
             setup_ssid: None,
             cable: Cable::default(),
             wifi_button: true,
-            pressed_key: None,
             screen: Screen::Main,
             offers_alarms: true,
             alarm_data: AlarmData::default(),
@@ -273,7 +261,7 @@ fn wifi_view(view: &SettingsTrayView) -> WifiView<'_> {
 #[expect(missing_debug_implementations, reason = "TreeUi is not Debug")]
 pub struct SettingsTrayRenderState {
     tree: TreeUi,
-    icons: icons::IconCache,
+    icons: Option<icons::DeckIcons>,
 }
 
 impl SettingsTrayRenderState {
@@ -281,25 +269,16 @@ impl SettingsTrayRenderState {
     pub fn new(now: Instant) -> Self {
         Self {
             tree: TreeUi::new(now),
-            icons: icons::IconCache::default(),
+            icons: None,
         }
     }
-}
-
-/// Direction of a ± step tap.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Step {
-    Down,
-    Up,
 }
 
 /// What the touches resolved before a frame mean to the tray.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub(crate) struct TrayInput {
-    pub brightness_step: Option<Step>,
     /// Where along the brightness slider the finger is, while it is down.
     pub brightness_drag: Option<f32>,
-    pub volume_step: Option<Step>,
     /// Where along the volume slider the finger is, while it is down.
     pub volume_drag: Option<f32>,
     pub night_mode_tapped: bool,
@@ -358,12 +337,11 @@ pub(crate) struct Restart {
 }
 
 impl Restart {
-    fn tick(&mut self, pressed: bool, now: Instant) -> RestartAction {
-        let action = self.fsm.tick(pressed, now);
+    fn tick(&mut self, now: Instant) {
+        self.fsm.tick(now);
         if !self.fsm.shows_message() {
             self.declined = None;
         }
-        action
     }
 
     /// Confirms the restart; one that goes out drops the refusal of the one before.
@@ -416,15 +394,6 @@ impl Nav {
 impl TrayInput {
     #[must_use]
     pub(crate) fn from_touches(touches: &TouchInput) -> Self {
-        let step_of = |down: &str, up: &str| {
-            if touches.click(up).is_some() {
-                Some(Step::Up)
-            } else if touches.click(down).is_some() {
-                Some(Step::Down)
-            } else {
-                None
-            }
-        };
         // Positions are reported against the slider the touch began on, so they
         // keep arriving once the finger strays off it, and run past both ends.
         // A release resolved with the last move leaves no held finger,
@@ -437,9 +406,7 @@ impl TrayInput {
                 .map(|hit| (hit.x / hit.width).clamp(0.0, 1.0))
         };
         Self {
-            brightness_step: step_of(ui::BRIGHTNESS_DOWN_KEY, ui::BRIGHTNESS_UP_KEY),
             brightness_drag: drag(ui::BRIGHTNESS_SLIDER_KEY),
-            volume_step: step_of(ui::VOLUME_DOWN_KEY, ui::VOLUME_UP_KEY),
             volume_drag: drag(ui::main_page::VOLUME_SLIDER_KEY),
             night_mode_tapped: touches.click(ui::NIGHT_MODE_KEY).is_some(),
             close_tapped: touches.click(ui::CLOSE_KEY).is_some()
@@ -447,16 +414,6 @@ impl TrayInput {
             nav: Nav::from_touches(touches),
             ask: Ask::from_touches(touches),
         }
-    }
-}
-
-/// Step size for the ± volume/brightness buttons, matching the stable tray.
-const STEP: u8 = 10;
-
-fn step_value(current: u8, step: Step, min: u8, max: u8) -> u8 {
-    match step {
-        Step::Up => current.saturating_add(STEP).min(max),
-        Step::Down => current.saturating_sub(STEP).max(min),
     }
 }
 
@@ -485,7 +442,6 @@ pub struct SettingsTrayOverlay {
     night_until: Option<String>,
     hostname: Option<String>,
     ip: Option<String>,
-    wifi_signal: Option<i32>,
     ssid: Option<String>,
     cable: Cable,
     /// Version of the last connectivity snapshot folded into the fields
@@ -543,8 +499,8 @@ pub struct SettingsTrayOverlay {
     drawn_night_pending: bool,
     /// The Restart hint the last frame drew, so a tick sees when it is out of date.
     drawn_restart: RestartHint,
-    /// The layout the last frame drew, `None` before the first one.
-    drawn_layout: Option<TrayLayout>,
+    /// Whether a frame has been drawn since the overlay was created.
+    drawn: bool,
 
     env: Box<dyn Env>,
 }
@@ -566,7 +522,6 @@ impl SettingsTrayOverlay {
             night_until: None,
             hostname,
             ip: None,
-            wifi_signal: None,
             ssid: None,
             cable: Cable::default(),
             snapshot_version: None,
@@ -600,7 +555,7 @@ impl SettingsTrayOverlay {
             drawn_reconfigure: ReconfigureHint::Rest,
             drawn_night_pending: false,
             drawn_restart: RestartHint::Rest,
-            drawn_layout: None,
+            drawn: false,
             env: Box::new(OsEnv),
         }
     }
@@ -616,10 +571,8 @@ impl SettingsTrayOverlay {
                 .map_or(self.night_active, |request| request.active),
             until: self.night_until.clone(),
         });
-        view.status = self.status(now, intl);
         view.hostname.clone_from(&self.hostname);
         view.ip.clone_from(&self.ip);
-        view.wifi_signal = self.wifi_signal;
         view.ssid.clone_from(&self.ssid);
         view.setup_ssid.clone_from(&self.setup_ssid);
         view.cable = self.cable;
@@ -677,15 +630,13 @@ impl SettingsTrayOverlay {
             RestartState::Pending { since } if now >= since + PENDING_SHOWS_AFTER => {
                 RestartHint::Restarting
             }
-            RestartState::Holding { .. }
-            | RestartState::Pending { .. }
+            RestartState::Pending { .. }
             | RestartState::Idle {
                 message_since: None,
             } => RestartHint::Rest,
             RestartState::Idle {
                 message_since: Some(_),
-            }
-            | RestartState::Cooldown { .. } => match self.restart.declined() {
+            } => match self.restart.declined() {
                 Some(declined @ (RestartDeclined::Reason(_) | RestartDeclined::Worded(_))) => {
                     RestartHint::Declined(declined.clone())
                 }
@@ -707,9 +658,9 @@ impl SettingsTrayOverlay {
             ButtonState::Idle {
                 error_since: Some(_),
             } => ReconfigureHint::Failed,
-            ButtonState::Holding { .. }
-            | ButtonState::Pending { .. }
-            | ButtonState::Idle { error_since: None } => ReconfigureHint::Rest,
+            ButtonState::Pending { .. } | ButtonState::Idle { error_since: None } => {
+                ReconfigureHint::Rest
+            }
         }
     }
 
@@ -728,13 +679,6 @@ impl SettingsTrayOverlay {
         {
             self.press = None;
         }
-    }
-
-    /// Lets go of every ripple: only the Deck's layout draws them,
-    /// and elsewhere they would rebuild every frame for nothing.
-    fn drop_motion(&mut self) {
-        self.press = None;
-        self.dragging = None;
     }
 
     /// Whether the press feedback still moves, so each frame must be built anew.
@@ -807,23 +751,17 @@ impl SettingsTrayOverlay {
                 RestartState::Pending { .. } => return,
                 RestartState::Idle {
                     message_since: Some(_),
-                }
-                | RestartState::Cooldown { .. } => {
-                    Outcome::Failed(self.restart.declined().cloned())
-                }
+                } => Outcome::Failed(self.restart.declined().cloned()),
                 RestartState::Idle {
                     message_since: None,
-                }
-                | RestartState::Holding { .. } => Outcome::Asking,
+                } => Outcome::Asking,
             },
             Question::ReconfigureWifi => match self.button {
                 ButtonState::Pending { .. } => return,
                 ButtonState::Idle {
                     error_since: Some(_),
                 } => Outcome::Failed(None),
-                ButtonState::Idle { error_since: None }
-                | ButtonState::Holding { .. }
-                | ButtonState::Active => Outcome::Asking,
+                ButtonState::Idle { error_since: None } | ButtonState::Active => Outcome::Asking,
             },
         };
         self.content_dirty = true;
@@ -843,65 +781,29 @@ impl SettingsTrayOverlay {
         };
         self.snapshot_version = Some(version);
         let ip = snapshot.ipv4.as_ref().map(Ipv4Addr::to_string);
-        let signal_band_changed =
-            ui::signal_band(snapshot.wifi_signal_dbm) != ui::signal_band(self.wifi_signal);
         let content_changed = ip != self.ip
             || snapshot.station_ssid != self.ssid
-            || signal_band_changed
             || snapshot.cable_uplink != self.cable.carries_uplink;
         self.ip = ip;
-        self.wifi_signal = snapshot.wifi_signal_dbm;
         self.ssid = snapshot.station_ssid;
         self.cable.carries_uplink = snapshot.cable_uplink;
         self.content_dirty |= content_changed;
     }
 
-    /// The action the notice reports on, and its phase; Restart wins a tie.
-    /// The small layouts' holds can't tie, one key being pressed at a time,
-    /// but the Deck's questions can: a restart still out after its question was cancelled,
-    /// then a Wi-Fi setup confirmed.
-    fn notice(&self, now: Instant) -> Option<(ui::Action, ui::Phase)> {
-        self.restart
-            .fsm
-            .phase(now)
-            .map(|phase| (ui::Action::Restart, phase))
-            .or_else(|| {
-                self.button
-                    .phase(now)
-                    .map(|phase| (ui::Action::WifiReconfig, phase))
-            })
+    /// Whether a confirmed request is still out, or its failure still shows.
+    fn awaiting_outcome(&self) -> bool {
+        !self.button.at_rest() || !self.restart.fsm.at_rest()
     }
 
-    /// The notice as the tray draws it, a failed restart's reason worded in `intl`'s language.
-    fn status(&self, now: Instant, intl: &Intl) -> Option<ui::Status> {
-        self.notice(now).map(|(action, phase)| ui::Status {
-            action,
-            phase,
-            reason: (action == ui::Action::Restart && matches!(phase, ui::Phase::Failed))
-                .then(|| declined_words(self.restart.declined()?, intl))
-                .flatten(),
-        })
-    }
-
-    /// Advance both hold FSMs from the tree's press state, queue the
-    /// request each one confirms, and follow the open question.
+    /// Advance both request FSMs and follow the open question.
     fn advance_buttons(&mut self, now: Instant) {
-        let reconfig_pressed =
-            self.reconfigure_answers() && self.render_state.tree.is_pressed(ui::WIFI_RECONFIG_KEY);
         let prev = self.button;
-        if self.button.tick(reconfig_pressed, now) == FsmAction::SendReconfigure {
-            self.pending_requests.push(SettingsRequest::ReconfigureWifi);
-        }
+        self.button.tick(now);
         if self.button != prev {
             self.content_dirty = true;
         }
-
-        let tree = &self.render_state.tree;
-        let restart_pressed = self.restart_offered() && tree.is_pressed(ui::RESTART_KEY);
         let prev_restart = self.restart.clone();
-        if self.restart.tick(restart_pressed, now) == RestartAction::SendRestart {
-            self.pending_requests.push(SettingsRequest::Restart);
-        }
+        self.restart.tick(now);
         if self.restart != prev_restart {
             self.content_dirty = true;
         }
@@ -993,12 +895,6 @@ impl SettingsTrayOverlay {
     /// Apply the touches resolved for the next frame to overlay state, before it is built,
     /// and queue the resulting requests.
     fn apply_input(&mut self, input: TrayInput, now: Instant) {
-        if let Some(step) = input.brightness_step {
-            let b = step_value(self.brightness.value, step, ui::MIN_BRIGHTNESS, 100);
-            self.brightness.take(b, now);
-            let sent = self.brightness.send(now);
-            self.request_sliders(sent, None);
-        }
         // A held finger reports a position every frame; only a new stop is
         // taken, and the request for it is throttled.
         if let Some(fraction) = input.brightness_drag {
@@ -1008,12 +904,6 @@ impl SettingsTrayOverlay {
                 let sent = self.brightness.send_when_due(now);
                 self.request_sliders(sent, None);
             }
-        }
-        if let Some(step) = input.volume_step {
-            let v = step_value(self.volume.value, step, 0, 100);
-            self.volume.take(v, now);
-            let sent = self.volume.send(now);
-            self.request_sliders(None, sent);
         }
         if let Some(fraction) = input.volume_drag {
             let v = ui::volume_from_fraction(fraction);
@@ -1025,9 +915,6 @@ impl SettingsTrayOverlay {
         }
         if input.night_mode_tapped {
             self.pending_requests.push(SettingsRequest::ToggleNightMode);
-        }
-        // The BMM layouts show only what bmc reports.
-        if input.night_mode_tapped && self.draws_deck_pages() {
             let shown = self
                 .night_request
                 .map_or(self.night_active, |request| request.active);
@@ -1137,25 +1024,16 @@ impl SettingsTrayOverlay {
         self.caps.is_some()
     }
 
-    /// Whether Reconfigure Wi-Fi would act, held or asked: setup is offered, and neither starting nor running already.
+    /// Whether Reconfigure Wi-Fi would act: setup is offered, and neither starting nor running already.
     fn reconfigure_answers(&self) -> bool {
         self.reconfigure_offered()
             && !self.setup_running()
             && !matches!(self.button, ButtonState::Pending { .. })
     }
 
-    /// Whether Restart would act, held or asked: the compositor takes it, and no restart is on its way.
+    /// Whether Restart would act: the compositor takes it, and no restart is on its way.
     fn restart_answers(&self) -> bool {
-        self.restart_offered()
-            && !matches!(
-                self.restart.fsm,
-                RestartState::Pending { .. } | RestartState::Cooldown { .. }
-            )
-    }
-
-    /// Whether the last frame drew the Deck's pages rather than a BMM layout.
-    fn draws_deck_pages(&self) -> bool {
-        self.drawn_layout == Some(TrayLayout::Deck)
+        self.restart_offered() && !matches!(self.restart.fsm, RestartState::Pending { .. })
     }
 
     /// Whether Wi-Fi setup is up and its network shows.
@@ -1184,21 +1062,12 @@ impl SettingsTrayOverlay {
         self.alarms.close_editor();
         self.render_state.tree.cancel_touch();
         self.touch_track = None;
-        // The FSMs stop advancing for the slide-out, so a hold can no longer complete.
-        if matches!(self.button, ButtonState::Holding { .. }) {
-            self.button = ButtonState::default();
-            self.content_dirty = true;
-        }
-        if matches!(self.restart.fsm, RestartState::Holding { .. }) {
-            self.restart = Restart::default();
-            self.content_dirty = true;
-        }
         self.question = None;
         // A ripple would rebuild every frame of a slide that only needs moving.
         self.press = None;
     }
 
-    /// When a hold FSM next changes on its own: a hold completing,
+    /// When a request FSM next changes on its own:
     /// a request timing out, or a failure message clearing.
     fn next_fsm_edge(&self) -> Option<Instant> {
         [self.button.next_edge(), self.restart.fsm.next_edge()]
@@ -1238,7 +1107,7 @@ impl SystemOverlay for SettingsTrayOverlay {
     /// Widgets need not render under the Deck's pages, which paint every pixel of the screen.
     /// The compositor counts the cover only once the slide leaves no gap at the screen's edge.
     fn covers_scene(&self) -> bool {
-        self.draws_deck_pages()
+        self.drawn
     }
 
     fn uses_platform(&self) -> bool {
@@ -1421,10 +1290,10 @@ impl SystemOverlay for SettingsTrayOverlay {
         // refresh the activity timer; treat any in-progress touch as activity
         // so the tray never dismisses out from under a held finger. The
         // timeout counts from finger-up.
-        // A notice still waiting for its outcome counts too, mainly so the user sees
-        // a failure: closing mid-wait would hide it, and reopening resets the button.
-        // The timeout then counts from the notice clearing.
-        if self.touch_track.is_some() || self.notice(now).is_some() {
+        // A request still waiting for its outcome counts too, mainly so the user sees
+        // a failure: closing mid-wait would hide it, and reopening resets it.
+        // The timeout then counts from the failure clearing.
+        if self.touch_track.is_some() || self.awaiting_outcome() {
             self.last_interaction = now;
         } else if now.duration_since(self.last_interaction) >= self.inactivity_timeout() {
             self.begin_dismiss();
@@ -1452,19 +1321,13 @@ impl SystemOverlay for SettingsTrayOverlay {
             ButtonState::Pending { since } if now < since + PENDING_SHOWS_AFTER => {
                 Some(since + PENDING_SHOWS_AFTER)
             }
-            ButtonState::Pending { .. }
-            | ButtonState::Idle { .. }
-            | ButtonState::Holding { .. }
-            | ButtonState::Active => None,
+            ButtonState::Pending { .. } | ButtonState::Idle { .. } | ButtonState::Active => None,
         };
         let restart_pending_shows = match self.restart.fsm {
             RestartState::Pending { since } if now < since + PENDING_SHOWS_AFTER => {
                 Some(since + PENDING_SHOWS_AFTER)
             }
-            RestartState::Pending { .. }
-            | RestartState::Idle { .. }
-            | RestartState::Holding { .. }
-            | RestartState::Cooldown { .. } => None,
+            RestartState::Pending { .. } | RestartState::Idle { .. } => None,
         };
         let night_edge = self.night_request.map(|NightRequest { since, .. }| {
             if now < since + PENDING_SHOWS_AFTER {
@@ -1545,11 +1408,6 @@ impl SystemOverlay for SettingsTrayOverlay {
         let now = Instant::now();
         let touches = self.render_state.tree.resolve_input();
         self.apply_input(TrayInput::from_touches(&touches), now);
-        // A press starts its hold in the frame that shows the press. Only a frame
-        // touches arrived for is sure to build; a replay would not draw what changed.
-        if touches.arrived && self.slide.accepts_input() {
-            self.advance_buttons(now);
-        }
         if self.screen == Screen::Settings(Category::Alarms) && self.slide.accepts_input() {
             let alarms = self.alarm_data.alarms.as_deref().unwrap_or_default();
             let request = self.alarms.on_touches(&touches, alarms, now);
@@ -1562,12 +1420,8 @@ impl SystemOverlay for SettingsTrayOverlay {
         {
             self.tap_scenes(key, now);
         }
-        let layout = TrayLayout::from_viewport(viewport);
-        match layout {
-            TrayLayout::Deck => self.advance_motion(&touches, now),
-            TrayLayout::Small => self.drop_motion(),
-        }
-        self.drawn_layout = Some(layout);
+        self.advance_motion(&touches, now);
+        self.drawn = true;
         let view = self.view(now, intl);
         self.drawn_reconfigure = self.reconfigure_hint(now);
         self.drawn_night_pending = view.night_pending;

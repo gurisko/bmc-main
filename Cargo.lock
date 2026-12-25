@@ -1127,7 +1127,6 @@ dependencies = [
  "serde",
  "serde_json",
  "strum",
- "tempfile",
  "tokio",
  "wl-nl80211",
 ]
@@ -1360,7 +1359,6 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "bmc-intl",
- "bmc-platform",
  "bmc-render",
  "bmc-system-overlay",
  "tracing",

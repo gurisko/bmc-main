@@ -196,15 +196,12 @@ mod tests {
     }
 
     #[test]
-    fn ethernet_boards_advertise_their_port() {
-        for product in [Product::Bmm100, Product::Bmm101, Product::Bfm100] {
-            assert!(
-                wire_for(product).contains(Capability::Ethernet),
-                "{product:?}"
-            );
-        }
-        assert!(!wire_for(Product::Bmm100).contains(Capability::Wifi));
-        assert!(wire_for(Product::Bmm101).contains(Capability::Wifi));
+    fn a_board_with_a_port_advertises_it() {
+        let wired = HardwareCapabilities {
+            ethernet_supported: true,
+            ..HardwareProfile::for_product(Product::Bmc100).capabilities()
+        };
+        assert!(caps_wire(wired).contains(Capability::Ethernet));
     }
 }
 
@@ -456,33 +453,13 @@ mod bind_wire_test {
     }
 
     #[test]
-    fn a_v4_bind_learns_whether_a_cable_parks_the_setup_ap() {
-        let parks = |product| {
-            let seen = bind_and_collect(product, 4).seen;
-            Capability::from_bits_truncate(seen[0]).contains(Capability::CableParksSetupAp)
-        };
-        assert_eq!(
-            (parks(Product::Bmm101), parks(Product::Bmc100)),
-            (true, false),
-            "a Mini Miner's cable parks the setup AP, bmc keeps a Deck's up"
-        );
-    }
-
-    #[test]
-    fn a_v3_bind_is_never_told_of_cable_parking() {
-        let seen = bind_and_collect(Product::Bmm101, 3).seen;
-        assert!(
-            !Capability::from_bits_truncate(seen[0]).contains(Capability::CableParksSetupAp),
-            "a client bound before version 4 does not know the bit"
-        );
+    fn a_v4_bind_on_a_deck_learns_that_bmc_keeps_the_setup_ap_up() {
+        let seen = bind_and_collect(Product::Bmc100, 4).seen;
+        assert!(!Capability::from_bits_truncate(seen[0]).contains(Capability::CableParksSetupAp));
     }
 
     #[test]
     fn a_v2_bind_is_told_the_product_name() {
-        assert_eq!(
-            bind_and_collect(Product::Bmm101, 2).product_name.as_deref(),
-            Some("Braiins Mini Miner")
-        );
         assert_eq!(
             bind_and_collect(Product::Bmc100, 2).product_name.as_deref(),
             Some("Braiins Deck")
@@ -491,36 +468,26 @@ mod bind_wire_test {
 
     #[test]
     fn a_v3_bind_is_told_the_display() {
-        let round = client_api::DisplayShape::Round.into();
-        let rectangular = client_api::DisplayShape::Rectangular.into();
         assert_eq!(
-            bind_and_collect(Product::Bfm100, 3).display,
+            bind_and_collect(Product::Bmc100, 3).display,
             Some(SeenDisplay {
-                width: 480,
+                width: 1_280,
                 height: 480,
-                shape: round
-            })
-        );
-        assert_eq!(
-            bind_and_collect(Product::Bmm101, 3).display,
-            Some(SeenDisplay {
-                width: 480,
-                height: 320,
-                shape: rectangular
+                shape: client_api::DisplayShape::Rectangular.into()
             })
         );
     }
 
     #[test]
     fn a_v2_bind_is_not_sent_the_display() {
-        let client = bind_and_collect(Product::Bmm101, 2);
+        let client = bind_and_collect(Product::Bmc100, 2);
         assert!(client.product_name.is_some());
         assert_eq!(client.display, None);
     }
 
     #[test]
     fn a_v1_bind_is_not_sent_the_product_name() {
-        let client = bind_and_collect(Product::Bmm101, 1);
+        let client = bind_and_collect(Product::Bmc100, 1);
         assert_eq!(client.seen.len(), 1);
         assert_eq!(client.product_name, None);
     }

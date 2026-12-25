@@ -2144,9 +2144,9 @@ pub fn write_default_capture_config(dir: &Path) -> Result<()> {
 
 # And a dataset may override the settle delay or seed its own KV:
 #
-# [fixtures.bfm100-full-slow-feed]
-# path = "fixtures/bfm100-full-slow-feed.jsonl.gz"
-# target = "bfm100:full"
+# [fixtures.bmc100-small-slow-feed]
+# path = "fixtures/bmc100-small-slow-feed.jsonl.gz"
+# target = "bmc100:small"
 # settle_delay = 40
 # kv = { theme = "dark" }
 
@@ -2259,25 +2259,6 @@ mod tests {
     }
 
     #[test]
-    fn a_round_target_carries_round_through_to_the_guest() {
-        let round: Target = "bfm100:full".parse().expect("BUG: target must parse");
-        assert_eq!(
-            round.viewport.runtime_viewport_shape(),
-            bmc_ui::ViewportShape::Round
-        );
-        assert_eq!(
-            round.platform.runtime_display_info().shape,
-            bmc_ui::DisplayShape::Round
-        );
-
-        let slot: Target = "bmc100:small".parse().expect("BUG: target must parse");
-        assert_eq!(
-            slot.viewport.runtime_viewport_shape(),
-            bmc_ui::ViewportShape::Rectangular
-        );
-    }
-
-    #[test]
     fn an_online_sweep_names_datasets_as_a_single_target_run_would() {
         let swept = catalog_matrix();
         let offered: usize = bmc_wasm_runtime::platform_catalog::PLATFORMS
@@ -2386,7 +2367,10 @@ mod tests {
             "icon": "assets/icon.svg",
             "category": "utility",
             "settings": [],
-            "supported_viewports": [{ "type": "rectangular", "min_dpi": 200 }],
+            "supported_viewports": [
+                { "type": "rectangular", "min_width": 1280, "min_dpi": 200 },
+                { "type": "rectangular", "max_width": 640, "min_dpi": 300 }
+            ],
             "params": {}
         }"#
         .parse()
@@ -2395,17 +2379,12 @@ mod tests {
         assert_eq!(
             target_admitted(&manifest, "bmc100:full".parse().expect("BUG: parse")),
             Ok(()),
-            "BMC100 is 217 dpi, inside the declared range",
+            "BMC100 is 217 dpi, inside the range declared for its full width",
         );
         assert_eq!(
-            target_admitted(&manifest, "bmm100:full".parse().expect("BUG: parse")),
+            target_admitted(&manifest, "bmc100:small".parse().expect("BUG: parse")),
             Err(bmc_widget_manifest::ViewportDeclined::Dpi),
-            "BMM100 is 141 dpi, below the declared minimum",
-        );
-        assert_eq!(
-            target_admitted(&manifest, "bfm100:full".parse().expect("BUG: parse")),
-            Err(bmc_widget_manifest::ViewportDeclined::Geometry),
-            "BFM100 is round, and only a rectangular viewport is declared",
+            "a Small slot fits the narrow entry, whose minimum is above 217 dpi",
         );
     }
 

@@ -23,71 +23,25 @@ use bmc_intl::Intl;
 use bmc_render::renderer::Renderer;
 use bmc_system_overlay::{OverlayFrame, OverlayViewport, RenderOutcome};
 
+use crate::ui::WifiView;
 use crate::ui::settings::system::{RestartHint, SystemView};
 use crate::ui::settings::{
     Category, Connection, NetworkPage, ReconfigureHint, Screen, SettingsScreen,
 };
-use crate::ui::{Panel, TrayLayout, WifiView};
 use crate::{SettingsTrayRenderState, SettingsTrayView, icons, ui, wifi_view};
 
-const PRESSABLE: [&str; 7] = [
-    ui::VOLUME_DOWN_KEY,
-    ui::VOLUME_UP_KEY,
-    ui::BRIGHTNESS_DOWN_KEY,
-    ui::BRIGHTNESS_UP_KEY,
-    ui::NIGHT_MODE_KEY,
-    ui::RESTART_KEY,
-    ui::WIFI_RECONFIG_KEY,
-];
-
-/// The tree a tray at `viewport` draws for `view`, with `pressed` shown held down.
+/// The tree a tray at `viewport` draws for `view`.
 pub(crate) fn tray_tree(
     view: &SettingsTrayView,
     viewport: OverlayViewport,
-    icons: icons::TrayIcons,
+    icons: icons::DeckIcons,
     intl: &Intl,
-    pressed: Option<&str>,
 ) -> bmc_render::tree::Node {
-    let small = match icons {
-        icons::TrayIcons::Deck(deck) => {
-            let theme = Theme::default();
-            return match view.screen {
-                Screen::Main => main_tree(view, viewport, deck, intl, &theme),
-                Screen::Settings(category) => {
-                    settings_tree(view, viewport, deck, intl, &theme, category)
-                }
-            };
-        }
-        icons::TrayIcons::Small(small) => small,
-    };
-    let controls = ui::Controls {
-        brightness: view.show_brightness.then_some(view.brightness),
-        volume: view.show_volume.then_some(view.volume),
-        night_mode: view.night_mode.as_ref().map(|n| ui::NightMode {
-            active: n.active,
-            until: n.until.as_deref(),
-        }),
-        restart: view.show_restart,
-        pressed,
-    };
-    ui::build_tree(
-        intl,
-        view.hostname.as_deref(),
-        view.ip.as_deref(),
-        view.wifi_signal,
-        view.ssid.as_deref(),
-        small.wifi,
-        Panel {
-            shape: viewport.shape,
-            width: viewport.width,
-            height: viewport.height,
-            wifi_button: view.wifi_button,
-        },
-        wifi_view(view),
-        small.controls,
-        controls,
-        view.status.as_ref(),
-    )
+    let theme = Theme::default();
+    match view.screen {
+        Screen::Main => main_tree(view, viewport, icons, intl, &theme),
+        Screen::Settings(category) => settings_tree(view, viewport, icons, intl, &theme, category),
+    }
 }
 
 /// The Deck's main page.
@@ -201,17 +155,10 @@ pub fn render_settings_tray(
     intl: &Intl,
     frame: OverlayFrame,
 ) -> RenderOutcome {
-    let layout = TrayLayout::from_viewport(viewport);
-    let icons = state
+    let icons = *state
         .icons
-        .get(layout, || icons::register_icons(renderer, layout));
-
-    let pressed = view
-        .pressed_key
-        .as_deref()
-        .or_else(|| PRESSABLE.iter().copied().find(|k| state.tree.is_pressed(k)));
-
-    let build = || tray_tree(view, viewport, icons, intl, pressed);
+        .get_or_insert_with(|| icons::register_icons(renderer));
+    let build = || tray_tree(view, viewport, icons, intl);
 
     match state
         .tree

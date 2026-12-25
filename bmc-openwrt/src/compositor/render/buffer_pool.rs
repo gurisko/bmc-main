@@ -31,42 +31,8 @@ use smithay::{
 
 use super::drm_output::DrmOutput;
 
-/// Pixel format of a scanout/render buffer allocated by the pool.
-#[derive(Clone, Copy)]
-pub enum ScanoutFormat {
-    Xrgb8888,
-    Rgb565,
-}
-
-impl ScanoutFormat {
-    fn drm_fourcc(self) -> DrmFourcc {
-        match self {
-            Self::Xrgb8888 => DrmFourcc::Xrgb8888,
-            Self::Rgb565 => DrmFourcc::Rgb565,
-        }
-    }
-
-    fn alloc_fourcc(self) -> Fourcc {
-        match self {
-            Self::Xrgb8888 => Fourcc::Xrgb8888,
-            Self::Rgb565 => Fourcc::Rgb565,
-        }
-    }
-
-    fn bpp(self) -> u32 {
-        match self {
-            Self::Xrgb8888 => 32,
-            Self::Rgb565 => 16,
-        }
-    }
-
-    fn depth(self) -> u32 {
-        match self {
-            Self::Xrgb8888 => 24,
-            Self::Rgb565 => 16,
-        }
-    }
-}
+const SCANOUT_BPP: u32 = 32;
+const SCANOUT_DEPTH: u32 = 24;
 
 pub struct RenderBuffer {
     // Kept alive for framebuffer lifetime
@@ -82,64 +48,26 @@ pub struct BufferPool {
     front: Option<usize>,
     width: u32,
     height: u32,
-    format: ScanoutFormat,
 }
 
 impl BufferPool {
-    pub fn new(width: u32, height: u32, format: ScanoutFormat) -> Self {
+    pub fn new(width: u32, height: u32) -> Self {
         Self {
             buffers: [None, None],
             front: None,
             width,
             height,
-            format,
         }
-    }
-
-    /// Allocate both buffers now rather than on first use, and return their dmabufs.
-    pub fn allocate(&mut self, output: &DrmOutput) -> Result<[Dmabuf; 2]> {
-        for slot in &mut self.buffers {
-            if slot.is_none() {
-                *slot = Some(Self::allocate_buffer(
-                    output,
-                    self.width,
-                    self.height,
-                    self.format,
-                )?);
-            }
-        }
-        let [first, second] = &self.buffers;
-        Ok([first, second].map(|slot| {
-            slot.as_ref()
-                .expect("BUG: both slots were just allocated")
-                .dmabuf
-                .clone()
-        }))
     }
 
     pub fn back_buffer(&mut self, output: &DrmOutput) -> Result<&mut RenderBuffer> {
         let slot = self.back_slot();
         if self.buffers[slot].is_none() {
-            self.buffers[slot] = Some(Self::allocate_buffer(
-                output,
-                self.width,
-                self.height,
-                self.format,
-            )?);
+            self.buffers[slot] = Some(Self::allocate_buffer(output, self.width, self.height)?);
         }
         Ok(self.buffers[slot]
             .as_mut()
             .expect("BUG: buffer should exist"))
-    }
-
-    /// The buffer the last successful flip handed to the panel, if any.
-    pub fn front(&self) -> Option<&RenderBuffer> {
-        self.front.and_then(|slot| self.buffers[slot].as_ref())
-    }
-
-    /// The buffer [`Self::back_buffer`] hands out, once allocated.
-    pub fn back(&self) -> Option<&RenderBuffer> {
-        self.buffers[self.back_slot()].as_ref()
     }
 
     /// Make the back buffer the front one, once its page flip went through.
@@ -156,12 +84,7 @@ impl BufferPool {
         self.front.map_or(1, |front| 1 - front)
     }
 
-    fn allocate_buffer(
-        output: &DrmOutput,
-        width: u32,
-        height: u32,
-        format: ScanoutFormat,
-    ) -> Result<RenderBuffer> {
+    fn allocate_buffer(output: &DrmOutput, width: u32, height: u32) -> Result<RenderBuffer> {
         tracing::debug!(
             "Allocating {}x{} dumb buffer on display device",
             width,
@@ -170,7 +93,7 @@ impl BufferPool {
 
         let dumb_buffer = output
             .drm()
-            .create_dumb_buffer((width, height), format.drm_fourcc(), format.bpp())
+            .create_dumb_buffer((width, height), DrmFourcc::Xrgb8888, SCANOUT_BPP)
             .context("Failed to create dumb buffer")?;
 
         tracing::debug!(
@@ -192,7 +115,7 @@ impl BufferPool {
 
         let mut builder = Dmabuf::builder(
             size,
-            format.alloc_fourcc(),
+            Fourcc::Xrgb8888,
             modifier,
             smithay::backend::allocator::dmabuf::DmabufFlags::empty(),
         );
@@ -203,7 +126,7 @@ impl BufferPool {
 
         let fb = output
             .drm()
-            .add_framebuffer(&dumb_buffer, format.depth(), format.bpp())
+            .add_framebuffer(&dumb_buffer, SCANOUT_DEPTH, SCANOUT_BPP)
             .context("Failed to create framebuffer")?;
 
         tracing::debug!("Framebuffer created: {:?}", fb);
@@ -218,20 +141,11 @@ impl BufferPool {
 
 #[cfg(test)]
 mod tests {
-    use super::{BufferPool, ScanoutFormat};
-
-    #[test]
-    fn a_fresh_pool_has_no_front_buffer() {
-        let pool = BufferPool::new(480, 320, ScanoutFormat::Rgb565);
-        assert!(
-            pool.front().is_none(),
-            "nothing has been flipped yet, so the first transfer must be the whole frame"
-        );
-    }
+    use super::BufferPool;
 
     #[test]
     fn a_swap_hands_the_back_slot_to_the_front() {
-        let mut pool = BufferPool::new(480, 320, ScanoutFormat::Rgb565);
+        let mut pool = BufferPool::new(480, 1_280);
         let first_back = pool.back_slot();
 
         pool.swap();

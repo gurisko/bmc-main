@@ -263,10 +263,10 @@ impl UciHelper {
         {
             return Ok(radio.clone());
         }
-        // The path recorded in UCI can differ from the live sysfs path (the
-        // ESP32 on its setup firmware, a re-enumerated USB adapter). A board
-        // with exactly one radio has nothing to disambiguate, so use it — the
-        // pre-bmc-net driver always addressed `radio0` and never failed here.
+        // The path recorded in UCI can differ from the live sysfs path
+        // (a re-enumerated USB adapter).
+        // A board with exactly one radio has nothing to disambiguate, so use it:
+        // the pre-bmc-net driver always addressed `radio0` and never failed here.
         match radios.as_slice() {
             [radio] => {
                 debug!(
@@ -329,23 +329,6 @@ impl UciHelper {
         }
 
         Ok(())
-    }
-
-    /// Re-enable the wifi-iface section saved for `mode` and `ssid`, keeping its
-    /// stored key. Returns `false` when no such section exists.
-    pub async fn wifi_iface_enable(&self, mode: WifiMode, ssid: &str) -> Result<bool> {
-        let uci_mode = mode.to_uci_mode();
-        let Some(section) = self
-            .get_all_wifi_ifaces()
-            .await?
-            .into_iter()
-            .find(|iface| iface.ssid == ssid && iface.mode == uci_mode)
-            .map(|iface| iface.name)
-        else {
-            return Ok(false);
-        };
-        UciCommand::set(section, json!({"disabled": "0"})).await?;
-        Ok(true)
     }
 
     /// The enabled station section, kept whole so a failed join can put it back.

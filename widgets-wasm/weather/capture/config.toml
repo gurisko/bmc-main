@@ -19,7 +19,3 @@ target = "bmc100:large"
 [fixtures.bmc100-full]
 path = "fixtures/bmc100-full.jsonl.gz"
 target = "bmc100:full"
-
-[fixtures.bmm101-full]
-path = "fixtures/bmm101-full.jsonl.gz"
-target = "bmm101:full"

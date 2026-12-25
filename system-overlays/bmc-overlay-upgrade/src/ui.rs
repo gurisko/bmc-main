@@ -20,7 +20,7 @@
 
 use bmc_intl::{Intl, Message, format_lazy, format_message, message_descriptor};
 use bmc_render::ui::{
-    AnimProperty, AnimationDef, AutoFit, BLACK, Color, ColorSpace, Draw, Easing, Fill, FontFamily,
+    AnimProperty, AnimationDef, BLACK, Color, ColorSpace, Draw, Easing, Fill, FontFamily,
     FontWeight, GRAY_50, GRAY_70, LoopMode, Node, PropsData, SvgId, TRANSPARENT, TextAlign,
     TextStyle, VIOLET_60, VerticalAlign, WHITE,
 };
@@ -160,17 +160,6 @@ pub struct Surface {
     pub tier: SurfaceTier,
 }
 
-/// How a tier draws the safety text — see [`safety_draw`].
-#[derive(Debug, Clone, Copy)]
-enum SafetyText {
-    SingleLine,
-    /// A box `lines` tall, inset from both surface edges.
-    Wrapped {
-        lines: usize,
-        inset: f32,
-    },
-}
-
 /// Per-surface sizing, one entry per [`SurfaceTier`].
 /// Type and icons do not scale linearly with the display, so each tier states
 /// its own numbers rather than deriving them from a factor.
@@ -191,20 +180,12 @@ struct Tier {
     bar_inset: f32,
     /// Rightward nudge of the determinate caption, which the stable Deck screen
     /// ships with. It predates this table and no reason for it is recorded, so
-    /// the narrower tiers do not repeat it.
+    /// the card does not repeat it.
     caption_nudge: f32,
-    /// Whether the determinate screen draws the transferred/total byte counts.
-    /// The narrow card has no line to spare for them.
-    transfer_line: bool,
-    /// Whether the determinate caption drops its subject noun. It is the longest
-    /// string either surface draws — a phase label, a percentage and an ellipsis
-    /// — so the narrow card asks for [`UpgradePhase::short_title`] instead.
-    short_percent_caption: bool,
-    safety: SafetyText,
 }
 
 /// The Deck's fullscreen firmware surface (1280x480).
-const FULL_LARGE: Tier = Tier {
+const FULLSCREEN: Tier = Tier {
     icon: 80.0,
     icon_top: 176.5,
     icon_bottom_pad: 15.0,
@@ -214,22 +195,10 @@ const FULL_LARGE: Tier = Tier {
     bar_height: 7.0,
     bar_inset: 128.0,
     caption_nudge: 10.0,
-    transfer_line: true,
-    short_percent_caption: false,
-    safety: SafetyText::SingleLine,
-};
-
-/// The BMM101's fullscreen surface (480x320). The Deck's type and icon carry
-/// over; only the bar, sized as a fraction of the display, comes in.
-const FULL_MEDIUM: Tier = Tier {
-    icon_top: 96.5,
-    bar_inset: 48.0,
-    caption_nudge: 0.0,
-    ..FULL_LARGE
 };
 
 /// The Deck's package card (384x192).
-const CARD_LARGE: Tier = Tier {
+const CARD: Tier = Tier {
     icon: 40.0,
     icon_top: 53.5,
     icon_bottom_pad: 0.0,
@@ -239,109 +208,12 @@ const CARD_LARGE: Tier = Tier {
     bar_height: 5.0,
     bar_inset: 16.0,
     caption_nudge: 0.0,
-    transfer_line: true,
-    short_percent_caption: false,
-    safety: SafetyText::SingleLine,
-};
-
-/// The BMM101's package card (240x120). The Deck card's phase labels reach the
-/// edges of this one, so the type steps down and the two longest strings give
-/// way: the byte counts go, and the determinate caption loses its noun.
-const CARD_SMALL: Tier = Tier {
-    icon: 36.0,
-    icon_top: 22.5,
-    title: 18,
-    body: 14,
-    gap: 8.0,
-    bar_inset: 12.0,
-    transfer_line: false,
-    short_percent_caption: true,
-    ..CARD_LARGE
-};
-
-/// The BMM100's fullscreen surface (320x240), which both kinds use: a card small
-/// enough to leave its widget visible would not hold the content. The Deck's
-/// icon and type do not fit across 320 px, and the safety text needs two lines
-/// even after stepping down.
-const FULL_SMALL: Tier = Tier {
-    icon: 64.0,
-    icon_top: 60.0,
-    icon_bottom_pad: 8.0,
-    title: 18,
-    body: 14,
-    gap: 8.0,
-    bar_height: 5.0,
-    bar_inset: 24.0,
-    safety: SafetyText::Wrapped {
-        lines: 2,
-        inset: 12.0,
-    },
-    ..FULL_MEDIUM
 };
 
 fn tier_for(surface: Surface) -> Tier {
     match surface.tier {
-        SurfaceTier::FullscreenLarge => FULL_LARGE,
-        SurfaceTier::FullscreenMedium => FULL_MEDIUM,
-        SurfaceTier::FullscreenSmall => FULL_SMALL,
-        SurfaceTier::CardLarge => CARD_LARGE,
-        SurfaceTier::CardSmall => CARD_SMALL,
-    }
-}
-
-/// The safety text, on one line or wrapped into a box.
-///
-/// It is the longest string the overlay draws, and a canvas text draw is always
-/// a single unwrapped line, so a narrow display needs the paragraph path that
-/// [`Draw::AutofitText`] reaches. `min_size` equal to the style size
-/// makes it wrap without shrinking.
-///
-/// The wide tiers stay on the single-line draw rather than taking the box for
-/// consistency: the two paths anchor differently — glyph centre against line
-/// box — so switching them over would move the stable copy a few pixels for no
-/// gain.
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "type sizes are a couple of dozen pixels"
-)]
-fn safety_draw(intl: &Intl, safety: SafetyText, width: f32, center_y: f32, size: u32) -> Draw {
-    let text = format_lazy(intl, &SAFETY_TEXT);
-    let SafetyText::Wrapped { lines, inset } = safety else {
-        return text_draw(
-            width / 2.0,
-            center_y,
-            text,
-            size,
-            GRAY_50,
-            FontWeight::REGULAR,
-        );
-    };
-
-    let line_height = TextStyle::default().line_height;
-    let box_height = size as f32 * line_height * lines as f32;
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "body type sizes are a couple of dozen pixels"
-    )]
-    let floor = size as u16;
-    Draw::AutofitText {
-        x: inset,
-        y: center_y - size as f32 / 2.0,
-        box_width: width - inset * 2.0,
-        box_height,
-        mode: AutoFit::Shrink,
-        min_size: floor,
-        max_size: floor,
-        text,
-        style: TextStyle {
-            size,
-            color: GRAY_50,
-            weight: FontWeight::REGULAR,
-            align: TextAlign::Center,
-            line_height,
-            family: FontFamily::Sans,
-            ..TextStyle::default()
-        },
+        SurfaceTier::Fullscreen => FULLSCREEN,
+        SurfaceTier::Card => CARD,
     }
 }
 
@@ -419,7 +291,7 @@ pub fn build_upgrade_tree(
         h: height,
         fill: Fill::Solid(BLACK),
     }];
-    if surface.tier.is_card() {
+    if surface.tier == SurfaceTier::Card {
         draws.push(Draw::Rect {
             x: 0.0,
             y: 0.0,
@@ -462,12 +334,6 @@ pub fn build_upgrade_tree(
             match progress_mode(*phase, *progress) {
                 ProgressMode::Determinate(fraction) => {
                     let percent = format!("{:.0}", (fraction * 100.0).round());
-                    // Determinate progress only ever runs under a download
-                    // phase, so a phase is always in hand for the short form.
-                    let label = match (tier.short_percent_caption, phase) {
-                        (true, Some(phase)) => format_lazy(intl, &phase.short_title()),
-                        (true, None) | (false, _) => label,
-                    };
                     let caption = format_message!(
                         intl,
                         default_message: "{label} {percent}%...",
@@ -504,9 +370,8 @@ pub fn build_upgrade_tree(
                         },
                         "download-fill",
                     ));
-                    if let Some(progress) = (*progress)
-                        .filter(|_| tier.transfer_line)
-                        .and_then(|progress| transfer_text(intl, progress))
+                    if let Some(progress) =
+                        (*progress).and_then(|progress| transfer_text(intl, progress))
                     {
                         draws.push(changes_each_report(
                             text_draw(
@@ -544,12 +409,13 @@ pub fn build_upgrade_tree(
                     if packages && phase.is_some() {
                         active_bar(&mut draws, bar_x, below_title_y, bar_w, bar_height);
                     } else if !packages {
-                        draws.push(safety_draw(
-                            intl,
-                            tier.safety,
-                            width,
+                        draws.push(text_draw(
+                            width / 2.0,
                             below_title_y + body_size as f32 / 2.0,
+                            format_lazy(intl, &SAFETY_TEXT),
                             body_size,
+                            GRAY_50,
+                            FontWeight::REGULAR,
                         ));
                     }
                 }
@@ -621,20 +487,9 @@ mod tests {
         }
     }
 
-    /// Draws for a view at `size`, on the surface that kind ships with:
-    /// firmware fullscreen at the display's width, packages on that card size.
-    /// The cases that pair a kind with another tier name it instead.
+    /// Draws for a view at `size`, on the surface that kind ships with.
     fn tree_draws(view: &UpgradeView, size: (u32, u32)) -> Vec<Draw> {
-        let tier = match view.kind() {
-            UpgradeKind::Firmware => SurfaceTier::fullscreen_for_width(size.0),
-            UpgradeKind::Packages => match size {
-                crate::PACKAGE_CARD_SURFACE_SIZE_LARGE => SurfaceTier::CardLarge,
-                crate::PACKAGE_CARD_SURFACE_SIZE_SMALL => SurfaceTier::CardSmall,
-                _ => panic!("BUG: no package card is {size:?}"),
-            },
-            kind => panic!("BUG: unsupported upgrade kind {kind:?}"),
-        };
-        surface_draws(view, size, tier)
+        surface_draws(view, size, SurfaceTier::for_kind(view.kind()))
     }
 
     /// `draw` without a transition-only wrapper, which changes how the draw moves
@@ -673,7 +528,7 @@ mod tests {
     /// so content assertions index from the first content element
     /// and survive a change of chrome.
     fn compact_content_draws(view: &UpgradeView) -> Vec<Draw> {
-        let mut draws = tree_draws(view, crate::PACKAGE_CARD_SURFACE_SIZE_LARGE);
+        let mut draws = tree_draws(view, crate::PACKAGE_CARD_SURFACE_SIZE);
         draws.drain(..3);
         draws
     }
@@ -863,7 +718,7 @@ mod tests {
     fn compact_card_marks_the_edges_that_meet_widget_content() {
         let draws = tree_draws(
             &running_view(UpgradeKind::Packages, None, None),
-            crate::PACKAGE_CARD_SURFACE_SIZE_LARGE,
+            crate::PACKAGE_CARD_SURFACE_SIZE,
         );
 
         assert!(matches!(
@@ -992,29 +847,9 @@ mod tests {
     }
 
     /// Every surface an upgrade shows on: the kind, its tier and the size it is laid out at.
-    const SURFACES: [(UpgradeKind, SurfaceTier, (u32, u32)); 6] = [
-        (
-            UpgradeKind::Firmware,
-            SurfaceTier::FullscreenLarge,
-            (1_280, 480),
-        ),
-        (
-            UpgradeKind::Firmware,
-            SurfaceTier::FullscreenMedium,
-            (480, 320),
-        ),
-        (
-            UpgradeKind::Firmware,
-            SurfaceTier::FullscreenSmall,
-            (320, 240),
-        ),
-        (UpgradeKind::Packages, SurfaceTier::CardLarge, (384, 192)),
-        (UpgradeKind::Packages, SurfaceTier::CardSmall, (240, 120)),
-        (
-            UpgradeKind::Packages,
-            SurfaceTier::FullscreenSmall,
-            (320, 240),
-        ),
+    const SURFACES: [(UpgradeKind, SurfaceTier, (u32, u32)); 2] = [
+        (UpgradeKind::Firmware, SurfaceTier::Fullscreen, (1_280, 480)),
+        (UpgradeKind::Packages, SurfaceTier::Card, (384, 192)),
     ];
 
     /// The phases of one `kind` of run, through to failure.
@@ -1074,39 +909,6 @@ mod tests {
         }
     }
 
-    /// The BMM101 card is the one surface where the determinate caption does not
-    /// fit: the phase noun goes, and the byte counts with it.
-    #[test]
-    fn the_narrow_card_sheds_the_phase_noun_and_the_byte_counts() {
-        let draws = surface_draws(
-            &running_view(
-                UpgradeKind::Packages,
-                Some(UpgradePhase::PackageRealizing),
-                Some(DownloadProgress {
-                    downloaded_bytes: 82_000_000,
-                    total_bytes: Some(151_000_000),
-                }),
-            ),
-            crate::PACKAGE_CARD_SURFACE_SIZE_SMALL,
-            SurfaceTier::CardSmall,
-        );
-
-        assert!(matches!(
-            &draws[5],
-            Draw::Text { text, style, .. }
-                if text == "Downloading 54%..." && style.size == 18
-        ));
-        assert!(
-            !draws.iter().any(|draw| matches!(
-                draw,
-                Draw::Text { text, .. } if text.contains(" MB of ")
-            )),
-            "the byte counts have no line to sit on at 240x120"
-        );
-    }
-
-    /// The Deck card keeps both, so shedding them stays a property of the narrow
-    /// tier rather than of package upgrades.
     #[test]
     fn the_deck_card_keeps_the_phase_noun_and_the_byte_counts() {
         let draws = compact_content_draws(&running_view(
@@ -1128,86 +930,19 @@ mod tests {
         )));
     }
 
-    /// 320 px cannot hold the safety text on one line at any readable size, and
-    /// a canvas text draw never wraps — so that tier alone takes the box.
     #[test]
-    fn the_small_fullscreen_surface_wraps_the_safety_text_into_a_box() {
+    fn the_fullscreen_surface_draws_the_safety_text_on_one_line() {
         let draws = tree_draws(
             &running_view(
                 UpgradeKind::Firmware,
                 Some(UpgradePhase::FirmwareVerifying),
                 None,
             ),
-            (320, 240),
+            (1_280, 480),
         );
-
         assert!(matches!(
             &draws[3],
-            Draw::AutofitText {
-                x: 12.0,
-                box_width: 296.0,
-                box_height,
-                mode: AutoFit::Shrink,
-                min_size: 14,
-                max_size: 14,
-                text,
-                style,
-                ..
-            } if *text == safety_text()
-                && style.size == 14
-                && (*box_height - 39.2).abs() < 0.01
-        ));
-    }
-
-    /// The Deck keeps the single-line draw: the two paths anchor differently, so
-    /// moving it onto the box would shift stable copy for nothing.
-    #[test]
-    fn the_wide_surfaces_keep_the_single_line_safety_draw() {
-        for size in [(1_280, 480), (480, 320)] {
-            let draws = tree_draws(
-                &running_view(
-                    UpgradeKind::Firmware,
-                    Some(UpgradePhase::FirmwareVerifying),
-                    None,
-                ),
-                size,
-            );
-            assert!(matches!(
-                &draws[3],
-                Draw::Text { text, .. } if *text == safety_text()
-            ));
-        }
-    }
-
-    /// The BMM101's fullscreen surface keeps the Deck's type and icon; only the
-    /// bar, which is a fraction of the display, comes in with the display.
-    #[test]
-    fn the_medium_fullscreen_surface_keeps_deck_type_with_its_own_bar() {
-        let draws = tree_draws(
-            &running_view(
-                UpgradeKind::Firmware,
-                Some(UpgradePhase::FirmwareDownloading),
-                Some(DownloadProgress {
-                    downloaded_bytes: 82_000_000,
-                    total_bytes: Some(151_000_000),
-                }),
-            ),
-            (480, 320),
-        );
-
-        assert!(matches!(
-            &draws[3],
-            Draw::Text { x: 240.0, text, style, .. }
-                if text == "Downloading firmware 54%..." && style.size == 24
-        ));
-        assert!(matches!(
-            &draws[2],
-            Draw::Rect {
-                x: 48.0,
-                w: 384.0,
-                h: 7.0,
-                ..
-            }
+            Draw::Text { text, .. } if *text == safety_text()
         ));
     }
 
@@ -1241,7 +976,7 @@ mod tests {
             Surface {
                 width: 1_280,
                 height: 480,
-                tier: SurfaceTier::fullscreen_for_width(1_280),
+                tier: SurfaceTier::Fullscreen,
             },
             test_icons(),
             &english(),

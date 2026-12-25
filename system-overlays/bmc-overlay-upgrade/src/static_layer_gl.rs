@@ -55,7 +55,7 @@ impl Card {
         let surface = Surface {
             width: SIZE.0,
             height: SIZE.1,
-            tier: SurfaceTier::fullscreen_for_width(SIZE.0),
+            tier: SurfaceTier::Fullscreen,
         };
         let state = &mut self.state;
         run.paint(
@@ -141,7 +141,7 @@ fn moving_damage_on_a_progress_card_paints_as_a_full_paint_does() {
     let surface = Surface {
         width: SIZE.0,
         height: SIZE.1,
-        tier: SurfaceTier::fullscreen_for_width(SIZE.0),
+        tier: SurfaceTier::Fullscreen,
     };
     let view = downloading(None, 400);
     let intl = bmc_intl::formatter(bmc_intl::Language::default());

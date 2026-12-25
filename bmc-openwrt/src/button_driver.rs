@@ -71,7 +71,7 @@ impl Buttons for UEventButtons {
 }
 
 /// gpio-button-hotplug names a button after its linux,code, not its device-tree
-/// label, so the BMM ip-report node arrives under the keycode's name.
+/// label, so the ip-report node arrives under the keycode's name.
 fn button_id(uevent_button: &str) -> Option<ButtonId> {
     match uevent_button {
         "reset" => Some(ButtonId::Reset),
@@ -272,9 +272,9 @@ mod tests {
     use gpiod::{Chip, EdgeDetect, Options};
 
     #[test]
-    fn the_captured_bmm_packet_maps_to_the_ip_report_button() {
+    fn the_captured_btn_0_packet_maps_to_the_ip_report_button() {
         let uevent =
-            bmc_kobject::UEvent::from_netlink_packet(bmc_kobject::test_support::BMM_BTN_0_PRESSED)
+            bmc_kobject::UEvent::from_netlink_packet(bmc_kobject::test_support::BTN_0_PRESSED)
                 .expect("BUG: bmc-kobject's own test parses this packet");
         let name = uevent
             .button

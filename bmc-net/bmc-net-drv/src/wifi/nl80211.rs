@@ -238,11 +238,11 @@ impl WifiDriver for OpenwrtWifiManager {
 
     async fn wait_for_ap_active(&self) -> Result<()> {
         wait_for_ap_active(&self.wlan_dev_syspath, ATTEMPTS_TO_ACTIVATE_AP).await?;
-        // hostapd reports the AP enabled about a second before netifd brings
-        // the `wifi_ap` interface up with its address. dnsmasq's DHCP range
-        // for the AP depends on that address (`dhcp_add` returns early
-        // without a device), so the raise is only complete once netifd says
-        // so -- the same contract the ESP32 backend already keeps.
+        // hostapd reports the AP enabled about a second
+        // before netifd brings the `wifi_ap` interface up with its address.
+        // dnsmasq's DHCP range for the AP depends on that address
+        // (`dhcp_add` returns early without a device),
+        // so the raise is only complete once netifd says so.
         wait_for_interface_up(WifiMode::Ap.to_uci_network(), ATTEMPTS_TO_ACTIVATE_AP).await
     }
 

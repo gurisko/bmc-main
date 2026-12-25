@@ -83,7 +83,7 @@ fn parse_scan_result(scan_result: &str) -> anyhow::Result<WifiScanResultJsonCont
 /// Converts the scanned access points, skipping (with a warning) any single
 /// entry that fails to convert rather than failing the whole scan. This keeps
 /// one exotic neighbouring AP (e.g. an unrecognized encryption combination)
-/// from blanking the entire network list, matching the esp32 backend.
+/// from blanking the entire network list.
 fn process_json_entry(container: WifiScanResultJsonContainer) -> Vec<WifiScanItem> {
     container
         .results

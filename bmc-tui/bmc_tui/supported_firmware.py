@@ -35,7 +35,6 @@ VERSION_PATH = "/etc/bos_version"
 # Keyed by the platform file's content; a platform not listed is not checked.
 MINIMUM_FIRMWARE: dict[str, VersionName] = {
     "stm32mp157c-ii3-bmc1": VersionName(year=26, month=7, patch=None),  # BMC100
-    "stm32mp157c-ii2-bmm1": VersionName(year=26, month=9, patch=None),  # BMM101
 }
 
 
@@ -66,6 +65,6 @@ def ensure_supported_firmware(dev: Device) -> str:
         installed >= minimum,
         f"firmware {console.lit(installed)} is older than {console.lit(minimum)}, the oldest "
         + "this BMC application supports; upgrade the firmware first, in the device's web UI "
-        + "or with `deck sysupgrade` (a BMM101 needs its image passed with `--image`)",
+        + "or with `deck sysupgrade`",
     )
     return console.lit(installed)

@@ -47,13 +47,6 @@ fn overlay(t0: Instant) -> SettingsTrayOverlay {
     overlay
 }
 
-/// A tray whose last frame was the Deck's main page.
-fn on_the_deck(t0: Instant) -> SettingsTrayOverlay {
-    let mut overlay = overlay(t0);
-    overlay.drawn_layout = Some(TrayLayout::Deck);
-    overlay
-}
-
 fn tap_night(overlay: &mut SettingsTrayOverlay, now: Instant) {
     overlay.apply_input(
         TrayInput {
@@ -221,7 +214,7 @@ fn a_volume_drag_writes_once_per_stop_it_reaches() {
 #[test]
 fn night_mode_shows_the_state_it_was_turned_to_at_once() {
     let t0 = Instant::now();
-    let mut overlay = on_the_deck(t0);
+    let mut overlay = overlay(t0);
     tap_night(&mut overlay, t0);
     let view = overlay.view(t0, &english());
     assert!(view.night_mode.is_some_and(|night| night.active));
@@ -236,7 +229,7 @@ fn night_mode_shows_the_state_it_was_turned_to_at_once() {
 #[test]
 fn night_mode_confirmed_by_bmc_stops_waiting() {
     let t0 = Instant::now();
-    let mut overlay = on_the_deck(t0);
+    let mut overlay = overlay(t0);
     tap_night(&mut overlay, t0);
     overlay.on_night_mode(true, Some("06:30"));
     assert!(
@@ -249,25 +242,11 @@ fn night_mode_confirmed_by_bmc_stops_waiting() {
 #[test]
 fn night_mode_unanswered_falls_back_to_what_bmc_said() {
     let t0 = Instant::now();
-    let mut overlay = on_the_deck(t0);
+    let mut overlay = overlay(t0);
     tap_night(&mut overlay, t0);
     let late = t0 + NIGHT_REQUEST_TIMEOUT;
     let _ = overlay.tick(late);
     let view = overlay.view(late, &english());
-    assert!(view.night_mode.is_some_and(|night| !night.active));
-}
-
-#[test]
-fn night_mode_on_a_bmm_layout_shows_what_bmc_said() {
-    let t0 = Instant::now();
-    let mut overlay = overlay(t0);
-    overlay.drawn_layout = Some(TrayLayout::Small);
-    tap_night(&mut overlay, t0);
-    let view = overlay.view(t0, &english());
-    assert_eq!(
-        overlay.drain_settings_requests(),
-        vec![SettingsRequest::ToggleNightMode]
-    );
     assert!(view.night_mode.is_some_and(|night| !night.active));
 }
 
@@ -770,7 +749,7 @@ fn setup_running_when_the_tray_reopens_keeps_the_row_from_starting_it_again() {
         &english(),
         FrameKind::Fresh,
     );
-    let _ = overlay.tick(t0 + fsm::WIFI_HOLD + Duration::from_secs(1));
+    let _ = overlay.tick(t0 + Duration::from_secs(10));
     assert!(overlay.drain_settings_requests().is_empty());
 }
 

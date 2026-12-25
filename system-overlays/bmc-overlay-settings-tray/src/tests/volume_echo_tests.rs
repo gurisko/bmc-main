@@ -18,7 +18,7 @@
 // under any terms, and such a grant shall be considered distinct from
 // the grant above.
 
-use crate::slider_value::STEP_ECHO_SETTLE;
+use crate::slider_value::ECHO_SETTLE;
 use crate::*;
 
 fn overlay() -> SettingsTrayOverlay {
@@ -32,19 +32,19 @@ fn echo_is_dropped_within_the_settle_window_and_honored_after() {
     o.volume.value = 40;
     o.apply_input(
         TrayInput {
-            volume_step: Some(Step::Up),
+            volume_drag: Some(0.5),
             ..Default::default()
         },
         t0,
     );
     assert_eq!(o.volume.value, 50);
-    o.on_volume_at(50, t0 + STEP_ECHO_SETTLE / 2);
+    o.on_volume_at(50, t0 + ECHO_SETTLE / 2);
     assert_eq!(
         o.volume.value, 50,
         "echo within the settle window must be dropped"
     );
 
-    o.on_volume_at(70, t0 + STEP_ECHO_SETTLE);
+    o.on_volume_at(70, t0 + ECHO_SETTLE);
     assert_eq!(
         o.volume.value, 70,
         "external changes resume after the window"

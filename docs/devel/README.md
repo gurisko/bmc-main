@@ -12,8 +12,8 @@ Components large enough to grow multiple documents get their own subdirectory he
 ### [Supported Platforms](platforms.md)
 
 How `bmc-openwrt` detects the active hardware platform, how BOS platform strings map to products, and how
-`bmc-platform::HardwareProfile` describes display geometry, slot-grid support, LED strips, and frontend/backend
-capabilities for `BMC100`, `BMM100`, `BMM101`, and `BFM100`, including the browser capability surface in `/system.js`.
+`bmc-platform::HardwareProfile` describes the Deck's (`BMC100`) display geometry, slot-grid support, LED strip, and
+frontend/backend capabilities, including the browser capability surface in `/system.js`.
 
 ### [Config Persistence](config-persistence.md)
 
@@ -22,9 +22,8 @@ reports the failure, so a broken filesystem never pins the user to the last stat
 
 ### [Display Scanout](display-scanout.md)
 
-How the compositor presents a frame on each panel: the `BGR565` swizzle pass the BMM panels need, the panel color
-adjustment it applies, the partial transfers that send their SPI panels only what changed, and why screen captures show
-design colors rather than what the panel receives.
+How the compositor presents a frame on the Deck's panel, why every flip carries the whole frame, and what screen
+captures show.
 
 ### [BMC Profiles](profiles.md)
 
@@ -34,8 +33,8 @@ activation scripts, generated files, and manifests fit into the profile lifecycl
 ### [Upgrades](upgrades.md)
 
 How application and firmware upgrades are resolved and applied: package indexes, feeds, and servers, the no-downgrade
-resolution algorithm, the feed-resolved index used during BOS upgrades, BOS downgrade on BMM101, rollback, garbage
-collection, and store initialization.
+resolution algorithm, the feed-resolved index used during BOS upgrades, rollback, garbage collection, and store
+initialization.
 
 ### [Firmware and Application Upgrade Interlinking](firmware-package-interlinking.md)
 

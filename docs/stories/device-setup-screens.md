@@ -3,8 +3,7 @@
 Full-screen messages the device shows on its own display when it needs to be set up or has just booted: which Wi-Fi
 network to join to configure it, or that the network cable already does, how far the setup has got, and the address the
 web UI is reachable at. A brand-new or factory-reset device can be set up from a phone without knowing anything about it
-in advance. The Deck can also join a Wi-Fi network from its own screen, with no other device at hand. The device is the
-Deck, or the BMC application on a Mini Miner, whose screen is smaller and which has an Ethernet port.
+in advance. The Deck can also join a Wi-Fi network from its own screen, with no other device at hand.
 
 ## User stories
 
@@ -13,9 +12,8 @@ Deck, or the BMC application on a Mini Miner, whose screen is smaller and which 
 > As a new owner, I want the device to tell me on its screen how to reach it so that I can configure it from my phone
 > without hunting for an address.
 
-- A Mini Miner with no configuration shows the name of the Wi-Fi network it is broadcasting, plus a QR code that opens
-  the setup wizard once the phone has joined that network. The Deck opens on its list of networks instead, and offers
-  the phone's way beside it (below).
+- A Deck with no configuration opens on its list of networks, and offers the phone's way beside it: the name of the
+  Wi-Fi network it is broadcasting, plus a QR code that opens the setup wizard once the phone has joined that network.
 - The QR code and the printed address always name the setup network's own address, so scanning it right after joining
   works.
 - The screen stays up as long as the device is waiting, and cannot be tapped away while the setup network is live.
@@ -184,6 +182,5 @@ Deck, or the BMC application on a Mini Miner, whose screen is smaller and which 
   condition holds.
 - The QR codes encode a plain web address, or the setup network to join, so any camera app reads them. No companion app
   is involved.
-- Joining Wi-Fi on the screen is the Deck's alone. The Mini Miner's Wi-Fi setup runs in a browser.
 - A firing alarm, the upgrade screens and the settings tray all draw above these screens. Their timing keeps running
   underneath, so a screen covered for its whole window is missed rather than postponed.

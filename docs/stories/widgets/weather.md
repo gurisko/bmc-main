@@ -44,8 +44,6 @@ timezone or the device timezone.
 > As a user, I want today's low, high, sunrise, and sunset so I can plan around the day.
 
 - The `large` size shows current conditions, today's low and high temperatures, and today's sunrise and sunset times.
-- BMM101 shows the same details in its own 480x320 frame: the current conditions beside today's low, high, sunrise and
-  sunset, over the daily forecast.
 - The `full` size shows sunrise and sunset times alongside the current conditions and hourly strip.
 - Times can follow either the weather location's timezone or the device timezone.
 
@@ -53,7 +51,7 @@ timezone or the device timezone.
 
 > As a user, I want the Deck to show a short forecast so I can compare the next few days quickly.
 
-- The `large` size and BMM101 show up to four daily forecast rows.
+- The `large` size shows up to four daily forecast rows.
 - The `full` size shows up to eight daily forecast rows, split into two columns.
 - Each row shows the day label, condition icon, low temperature, high temperature, and a min-to-max range bar.
 - Today's row is labelled `Today` and can mark the current temperature on the range bar.
@@ -71,9 +69,8 @@ timezone or the device timezone.
 ## Constraints
 
 - The widget renders at the shared `small`, `medium`, `large`, and `full` sizes on rectangular viewports from 317x238 up
-  to 1280x480, and in the BMM101 panel's own frame.
-- Other non-canonical rectangular viewports keep the closest shared size classification; BMM100's 320x240 renders the
-  `small` layout.
+  to 1280x480.
+- Other non-canonical rectangular viewports keep the closest shared size classification.
 - The location label stays on one line at every size and ends in `…` when the API display name is too wide for it.
 - *Location* and *Time zone* are manifest-driven widget parameters, configurable from the web UI.
 - The manifest subscribes to the device `localization` and `timezone` settings. There is no separate `units` setting.

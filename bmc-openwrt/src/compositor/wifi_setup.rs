@@ -32,7 +32,6 @@ use bmc::compositor::{
     WifiConnectDecline, WifiJoinAnswer, WifiJoinId, WifiScanAnswer, WifiSetupCommand,
 };
 use bmc_net_types::wifi::EncryptionType;
-use bmc_platform::{HardwareProfile, Product};
 use smithay::reexports::wayland_server::{
     Client, DataInit, Dispatch, DisplayHandle, GlobalDispatch, New, Resource, WEnum,
 };
@@ -238,16 +237,11 @@ fn encryption_type(encryption: WEnum<deck_wifi_setup_v1::Encryption>) -> Option<
     }
 }
 
-/// Advertise the `deck_wifi_setup_v1` global on the Deck alone,
-/// the one product whose setup was designed to run on its screen,
-/// so a client that binds it knows the setup can run here.
-pub fn create_global(display: &DisplayHandle, profile: &HardwareProfile) {
-    if profile.product == Product::Bmc100 {
-        display.create_global::<CompositorState, DeckWifiSetupV1, ()>(
-            DeckWifiSetupV1::interface().version,
-            (),
-        );
-    }
+pub fn create_global(display: &DisplayHandle) {
+    display.create_global::<CompositorState, DeckWifiSetupV1, ()>(
+        DeckWifiSetupV1::interface().version,
+        (),
+    );
 }
 
 /// Drives a real in-process Wayland client/server pair,
@@ -376,23 +370,22 @@ mod bind_wire_test {
     }
 
     impl Wire {
-        /// A compositor for `product` and a client that has seen its globals
-        /// and bound `deck_wifi_setup_v1` where it is advertised.
-        fn bound(product: Product) -> Self {
-            Self::bound_times(product, 1)
+        /// A compositor and a client that has seen its globals
+        /// and bound `deck_wifi_setup_v1`.
+        fn bound() -> Self {
+            Self::bound_times(1)
         }
 
-        fn bound_times(product: Product, binds: usize) -> Self {
-            let mut wire = Self::advertised(product, binds);
-            // The binds, if there was a global to bind.
-            // What they replay is left for `hear`.
+        fn bound_times(binds: usize) -> Self {
+            let mut wire = Self::advertised(binds);
+            // What the binds replay is left for `hear`.
             wire.send_requests();
             wire
         }
 
         /// As [`Self::bound_times`], with the binds
         /// queued on the client but not yet sent.
-        fn advertised(product: Product, binds: usize) -> Self {
+        fn advertised(binds: usize) -> Self {
             let display: Display<CompositorState> =
                 Display::new().expect("BUG: test Wayland display should initialize");
             let compositor = CompositorState::new(
@@ -403,7 +396,7 @@ mod bind_wire_test {
                 1280,
                 60_000,
                 "test-seat",
-                &HardwareProfile::for_product(product),
+                &HardwareProfile::for_product(Product::Bmc100),
             );
             let (server_stream, client_stream) =
                 UnixStream::pair().expect("BUG: unix socket pair should be creatable");
@@ -489,19 +482,8 @@ mod bind_wire_test {
     }
 
     #[test]
-    fn the_global_is_offered_on_the_deck_alone() {
-        assert!(Wire::bound(Product::Bmc100).client.wifi_setup.is_some());
-        for product in [Product::Bfm100, Product::Bmm100, Product::Bmm101] {
-            assert!(
-                Wire::bound(product).client.wifi_setup.is_none(),
-                "{product:?} was offered the on-screen Wi-Fi setup"
-            );
-        }
-    }
-
-    #[test]
     fn a_bind_learns_whether_a_client_has_joined() {
-        let mut wire = Wire::advertised(Product::Bmc100, 1);
+        let mut wire = Wire::advertised(1);
         wire.compositor.wifi_setup.set_setup_client(true);
         wire.send_requests();
         assert_eq!(wire.hear(), [Heard::SetupClient(1)]);
@@ -509,7 +491,7 @@ mod bind_wire_test {
 
     #[test]
     fn a_client_reported_joined_twice_is_announced_once() {
-        let mut wire = Wire::bound(Product::Bmc100);
+        let mut wire = Wire::bound();
         wire.hear();
         wire.compositor.wifi_setup.set_setup_client(true);
         wire.compositor.wifi_setup.set_setup_client(true);
@@ -518,7 +500,7 @@ mod bind_wire_test {
 
     #[test]
     fn the_overlay_requests_reach_bmc_as_commands() {
-        let mut wire = Wire::bound(Product::Bmc100);
+        let mut wire = Wire::bound();
         wire.wifi_setup().scan();
         wire.connect(0, 7, Some("hunter22"));
         wire.connect(1, 8, None);
@@ -555,7 +537,7 @@ mod bind_wire_test {
             (Encryption::Wpa2, EncryptionType::Wpa2),
             (Encryption::Wpa2Wpa3, EncryptionType::Wpa2_3),
         ];
-        let mut wire = Wire::bound(Product::Bmc100);
+        let mut wire = Wire::bound();
         for (sent, _) in pairs {
             wire.wifi_setup().connect_hidden(
                 "Hidden".to_owned(),
@@ -585,7 +567,7 @@ mod bind_wire_test {
 
     #[test]
     fn a_scan_arrives_entry_by_entry_and_then_closes() {
-        let mut wire = Wire::bound(Product::Bmc100);
+        let mut wire = Wire::bound();
         wire.hear();
         wire.compositor.wifi_setup.scan(&WifiScanAnswer::Found(vec![
             WifiScanEntry {
@@ -623,7 +605,7 @@ mod bind_wire_test {
 
     #[test]
     fn a_failed_scan_closes_with_scan_failed_and_no_scan_done() {
-        let mut wire = Wire::bound(Product::Bmc100);
+        let mut wire = Wire::bound();
         wire.hear();
         wire.compositor.wifi_setup.scan(&WifiScanAnswer::Failed);
         assert_eq!(wire.hear(), [Heard::ScanFailed]);
@@ -631,7 +613,7 @@ mod bind_wire_test {
 
     #[test]
     fn a_declined_join_carries_its_reason() {
-        let mut wire = Wire::bound(Product::Bmc100);
+        let mut wire = Wire::bound();
         wire.hear();
         for (tag, (reason, on_the_wire)) in (0..).zip([
             (WifiConnectDecline::Busy, DeclineReason::Busy),
@@ -662,7 +644,7 @@ mod bind_wire_test {
 
     #[test]
     fn each_answer_reaches_the_join_it_names_alone() {
-        let mut wire = Wire::bound(Product::Bmc100);
+        let mut wire = Wire::bound();
         wire.hear();
         wire.connect(10, 7, None);
         wire.connect(11, 8, None);
@@ -692,7 +674,7 @@ mod bind_wire_test {
 
     #[test]
     fn an_answered_join_is_held_no_longer() {
-        let mut wire = Wire::bound(Product::Bmc100);
+        let mut wire = Wire::bound();
         wire.hear();
         wire.connect(0, 7, None);
         wire.send_requests();
@@ -708,7 +690,7 @@ mod bind_wire_test {
 
     #[test]
     fn a_join_bmc_never_received_is_declined_as_unavailable() {
-        let mut wire = Wire::bound(Product::Bmc100);
+        let mut wire = Wire::bound();
         wire.hear();
         wire.wifi_setup().scan();
         wire.connect(4, 7, None);
@@ -727,7 +709,7 @@ mod bind_wire_test {
 
     #[test]
     fn a_scan_reaches_every_binding() {
-        let mut wire = Wire::bound_times(Product::Bmc100, 2);
+        let mut wire = Wire::bound_times(2);
         wire.hear();
         wire.compositor
             .wifi_setup

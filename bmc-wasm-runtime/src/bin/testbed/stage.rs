@@ -236,18 +236,12 @@ mod tests {
     #[test]
     fn toggling_opens_a_platform_and_toggling_again_closes_it() {
         let mut stage = Stage::default();
-        stage.set_open(vec![platform("bmc100")]);
 
-        assert!(stage.toggle(platform("bmm101")), "opens");
-        assert_eq!(stage.open().len(), 2, "both devices stay open together");
-
-        assert!(!stage.toggle(platform("bmm101")), "closes");
+        assert!(stage.toggle(platform("bmc100")), "opens");
         assert_eq!(stage.open().len(), 1);
-        assert_eq!(
-            stage.open()[0].id,
-            "bmc100",
-            "the other device is untouched"
-        );
+
+        assert!(!stage.toggle(platform("bmc100")), "closes");
+        assert!(stage.open().is_empty());
     }
 
     #[test]

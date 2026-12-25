@@ -99,35 +99,6 @@ impl client::deck_upgrade_v1::Phase {
             ),
         }
     }
-
-    /// [`Self::title`] without its subject noun, for a surface too narrow
-    /// to hold the title beside a percentage.
-    #[must_use]
-    pub fn short_title(self) -> Message {
-        match self {
-            Self::FirmwareDownloading | Self::PackageRealizing => message_descriptor!(
-                default_message: "Downloading",
-                description: "Upgrade overlay, short title before a percentage on a small display: downloading",
-            ),
-            Self::FirmwareVerifying | Self::PackageVerifying => message_descriptor!(
-                default_message: "Verifying",
-                description: "Upgrade overlay, short title before a percentage on a small display: verifying",
-            ),
-            Self::FirmwareApplying => message_descriptor!(
-                default_message: "Applying",
-                description: "Upgrade overlay, short title before a percentage on a small display: applying firmware",
-            ),
-            Self::PackageBuilding => message_descriptor!(
-                default_message: "Building",
-                description: "Upgrade overlay, short title before a percentage on a small display: building packages",
-            ),
-            Self::PackageActivating => message_descriptor!(
-                default_message: "Activating",
-                description: "Upgrade overlay, short title before a percentage on a small display: activating packages",
-            ),
-            Self::Rebooting => self.title(),
-        }
-    }
 }
 
 /// Server-side protocol bindings (for the compositor).
@@ -205,10 +176,6 @@ mod tests {
             assert!(
                 !phase.title().default_message.is_empty(),
                 "{phase:?} must have a title"
-            );
-            assert!(
-                !phase.short_title().default_message.is_empty(),
-                "{phase:?} must have a short title"
             );
         }
     }

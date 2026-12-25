@@ -323,62 +323,68 @@ mod tests {
         json.parse().expect("BUG: the test manifest must parse")
     }
 
-    fn bmm101_full() -> Target {
-        "bmm101:full"
+    fn deck_small() -> Target {
+        "bmc100:small"
             .parse()
-            .expect("BUG: bmm101:full must be in the catalog")
+            .expect("BUG: bmc100:small must be in the catalog")
     }
 
-    /// The Deck size range spans 480x320, so BMM101 is admitted by a widget
-    /// that was only ever laid out for the Deck's four canonical sizes.
     #[test]
-    fn a_deck_size_range_admits_bmm101() {
+    fn a_deck_size_range_admits_the_small_slot() {
         let manifest = manifest_declaring(
             r#"[{ "type": "rectangular", "min_width": 317, "max_width": 1280,
                   "min_height": 238, "max_height": 480 }]"#,
         );
 
-        assert_eq!(verdict(&manifest, bmm101_full()), Support::Admitted);
+        assert_eq!(verdict(&manifest, deck_small()), Support::Admitted);
     }
 
     #[test]
-    fn a_round_only_widget_declines_bmm101_on_geometry() {
+    fn a_round_only_widget_declines_the_small_slot_on_geometry() {
         let manifest = manifest_declaring(
             r#"[{ "type": "round", "min_width": 480, "max_width": 480,
                   "min_height": 480, "max_height": 480 }]"#,
         );
 
-        assert_eq!(verdict(&manifest, bmm101_full()), Support::DeclinedGeometry);
+        assert_eq!(verdict(&manifest, deck_small()), Support::DeclinedGeometry);
     }
 
     #[test]
-    fn a_deck_fullscreen_only_widget_declines_bmm101() {
+    fn a_deck_fullscreen_only_widget_declines_the_small_slot() {
         let manifest = manifest_declaring(
             r#"[{ "type": "rectangular", "min_width": 1280, "max_width": 1280,
                   "min_height": 480, "max_height": 480 }]"#,
         );
 
-        assert_eq!(verdict(&manifest, bmm101_full()), Support::DeclinedGeometry);
+        assert_eq!(verdict(&manifest, deck_small()), Support::DeclinedGeometry);
     }
 
-    /// BMM101 runs at 165 DPI, so a density floor above it declines the size
+    /// The Deck runs at 217 DPI, so a density floor above it declines the size
     /// it otherwise declares.
     #[test]
-    fn a_density_floor_declines_bmm101_on_dpi() {
+    fn a_density_floor_declines_the_small_slot_on_dpi() {
         let manifest = manifest_declaring(
             r#"[{ "type": "rectangular", "min_width": 317, "max_width": 1280,
-                  "min_height": 238, "max_height": 480, "min_dpi": 200 }]"#,
+                  "min_height": 238, "max_height": 480, "min_dpi": 300 }]"#,
         );
 
-        assert_eq!(verdict(&manifest, bmm101_full()), Support::DeclinedDpi);
+        assert_eq!(verdict(&manifest, deck_small()), Support::DeclinedDpi);
     }
 
     #[test]
     fn naming_a_platform_sweeps_only_its_viewports() {
-        let targets = sweep_targets(Some("bmm101")).expect("BUG: bmm101 must be in the catalog");
+        let targets = sweep_targets(Some("bmc100")).expect("BUG: bmc100 must be in the catalog");
 
-        assert_eq!(targets.len(), 1);
-        assert_eq!(targets[0].to_string(), "bmm101:full");
+        let ids: Vec<String> = targets.iter().map(ToString::to_string).collect();
+        assert_eq!(
+            ids,
+            [
+                "bmc100:full",
+                "bmc100:large",
+                "bmc100:medium",
+                "bmc100:small"
+            ]
+        );
     }
 
     #[test]

@@ -25,9 +25,6 @@ tokio = { workspace = true, features = ["fs", "net", "process", "rt", "sync", "t
 [target.'cfg(target_os = "linux")'.dependencies]
 wl-nl80211.workspace = true
 
-[dev-dependencies]
-tempfile.workspace = true
-
 [[example]]
 name = "get_mac_address"
 path = "examples/get_mac_address.rs"

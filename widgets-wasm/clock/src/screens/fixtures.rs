@@ -26,8 +26,8 @@ use crate::manifest_params::{ClockStyle, NumbersFontStyle, Params};
 use crate::model::{ClockHandTransition, SizeBucket};
 use crate::screens::ViewData;
 
-/// Wednesday the 24th of December 2025, 00:39:30 in Prague —
-/// the moment the BMM101 design frame shows, with its short month and its `AM`.
+/// Wednesday the 24th of December 2025, 00:39:30 in Prague,
+/// with its short month and its `AM`.
 pub const DESIGN_MOMENT: SystemTime = SystemTime {
     unix_secs: 1_766_533_170,
 };

@@ -18,8 +18,7 @@
 // under any terms, and such a grant shall be considered distinct from
 // the grant above.
 
-//! The clock's three faces at every design size, and on the two panels
-//! that have no bucket of their own.
+//! The clock's three faces at every design size, and on a round viewport.
 
 use bmc_gallery::prelude::*;
 use clock::model::SizeBucket;
@@ -28,16 +27,14 @@ use clock::{ClockStyle, NumbersFontStyle, Params};
 
 scene_meta! { title: "Widgets / Clock" }
 
-const BUCKETS: [(SizeBucket, &str); 5] = [
+const BUCKETS: [(SizeBucket, &str); 4] = [
     (SizeBucket::Full, "Fullscreen"),
     (SizeBucket::Large, "Large"),
     (SizeBucket::Medium, "Medium"),
     (SizeBucket::Small, "Small"),
-    (SizeBucket::Bmm101, "BMM101"),
 ];
 
-const BMM100_VIEWPORT: (u32, u32) = (320, 240);
-const BFM100_DIAMETER: u32 = 480;
+const ROUND_DIAMETER: u32 = 480;
 
 /// The evening first: its hands stand apart, where noon stacks all three on the caption.
 const MOMENTS: [(SystemTime, &str); 3] = [
@@ -127,34 +124,14 @@ fn analog_round(ctx: &mut SceneCtx, ui: &mut Ui) {
     face_stages(ctx, ui, ClockStyle::AnalogRound);
 }
 
-/// The 320×240 panel, which has no bucket: it draws the Small layout scaled down.
-#[scene("BMM100")]
-fn bmm100(ctx: &mut SceneCtx, ui: &mut Ui) {
-    let style = match ctx
-        .select("Face", &["Digital", "Analog Rect", "Analog Round"], 0)
-        .get()
-    {
-        1 => ClockStyle::AnalogRect,
-        2 => ClockStyle::AnalogRound,
-        _ => ClockStyle::Digital,
-    };
-    let (params, now) = clock_knobs(ctx, style);
-    system_settings(ctx);
-    let (width, height) = BMM100_VIEWPORT;
-    let view = fixtures::rectangular(width, height, now, params);
-    ctx.node_stage(ui, BMM100_VIEWPORT, move || {
-        clock_view(&view, &mut HandAngles::default())
-    });
-}
-
-/// The round panel, which draws the round dial whatever the configured style.
-#[scene("BFM100")]
-fn bfm100(ctx: &mut SceneCtx, ui: &mut Ui) {
+/// A round viewport, which draws the round dial whatever the configured style.
+#[scene("Round")]
+fn round_viewport(ctx: &mut SceneCtx, ui: &mut Ui) {
     let (params, now) = clock_knobs(ctx, ClockStyle::AnalogRound);
     system_settings(ctx);
-    let view = fixtures::round(BFM100_DIAMETER, now, params);
+    let view = fixtures::round(ROUND_DIAMETER, now, params);
     let diameter =
-        usize::try_from(BFM100_DIAMETER).expect("BUG: a round frame is a few hundred pixels");
+        usize::try_from(ROUND_DIAMETER).expect("BUG: a round frame is a few hundred pixels");
     ctx.node_stage(ui, Round(diameter), move || {
         clock_view(&view, &mut HandAngles::default())
     });

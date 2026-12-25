@@ -33,7 +33,7 @@ preview-specific facts; size, shape, DPI, slot grid and LED strip come from
 Docked toolbar, Params / System / Credentials panels, status bar, and one floating window per platform over the canvas.
 
 - **Display states** — a window stacks the states the display can be in, since they are alternatives. BMC100 has
-  *Fullscreen* and *Slots*; other platforms have one. All viewports stay live in every state.
+  *Fullscreen* and *Slots*. All viewports stay live in every state.
 - **LED strips** — one diffuser per view, not per device: a shared strip would hide what the other views drive. The
   enclosure's margin runs on all four sides and doubles as the casing under each strip.
 - **Zoom is the canvas's** — it scales windows and positions; chrome is drawn at natural size. `Fit` binary-searches the

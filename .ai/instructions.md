@@ -39,7 +39,7 @@ The backend is organized as a Cargo workspace with the following main components
   - **`bmc-net`**: the `NetworkManager` facade — network config, provisioning state machine, setup AP and captive portal
     — with the `openwrt` (UCI), `buildroot` and `mock` backends.
   - **`bmc-net-types`**: dependency-light value types (`MacAddr`, network protocol config, WiFi status/scan).
-  - **`bmc-net-drv`**: interface enumeration plus the `WifiDriver` backends (`nl80211`, `esp32`).
+  - **`bmc-net-drv`**: interface enumeration plus the `nl80211` `WifiDriver` backend.
   - **`bmc-net-dns`**: the `IiResolver` DNS/NTP resolver.
   - **`bmc-net-mdns`**: mDNS/DNS-SD advertisement of the device web UI and API.
   - **`bmc-net-observe`**: synchronous, read-only connectivity probes for OS-driven overlays.

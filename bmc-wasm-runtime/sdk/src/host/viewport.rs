@@ -124,7 +124,7 @@ impl SizeVariant {
     }
 }
 
-/// Diameter of the round BFM100 face, in pixels.
+/// Diameter the round face is designed at, in pixels.
 const ROUND_FACE_PX: f32 = 480.0;
 
 /// Widget viewport dimensions and size variant.
@@ -370,9 +370,9 @@ mod size_variant_tests {
     #[wasm_test]
     fn other_fullscreen_viewports_map_to_closest_legacy_variant() {
         assert_eq!(variant_of(320, 240), SizeVariant::Small);
-        // BMM101 (480x320) lands on Large by a thin margin: normalized
+        // 480x320 lands on Large by a thin margin: normalized
         // distance Large 0.581 vs Medium 0.592. This assertion guards that
-        // margin — a change to any canonical variant size that flips BMM101
+        // margin — a change to any canonical variant size that flips it
         // from Large to Medium must update this test deliberately, not
         // silently. If the mapping target is wrong, fix the spec, not the test.
         assert_eq!(variant_of(480, 320), SizeVariant::Large);
@@ -412,7 +412,7 @@ mod fit_and_scale_tests {
     }
 
     #[wasm_test]
-    fn bmm101_large_downscales_by_binding_axis() {
+    fn a_short_large_downscales_by_binding_axis() {
         // 480x320 classifies to Large (638x480); min(480/638, 320/480) = 0.6667,
         // the height (binding) axis wins so neither dimension overflows.
         assert!((fit_of(480, 320) - 0.666_67).abs() < 1e-3);
@@ -442,9 +442,9 @@ mod fit_and_scale_tests {
     }
 
     #[wasm_test]
-    fn rect_numeral_size_shrinks_on_bmm101() {
+    fn rect_numeral_size_shrinks_at_480x320() {
         // Pins the size the rect fix must produce: Large numerals (40px authored)
-        // on BMM101's 480x320 scale to 27px.
+        // at 480x320 scale to 27px.
         let fit = WidgetSize::from_dimensions(480, 320).fit();
         assert_eq!(scale_font(40, fit), 27);
     }

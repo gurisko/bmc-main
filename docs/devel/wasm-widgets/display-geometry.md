@@ -23,12 +23,11 @@ Current platform viewports:
 | `BMC100` | slot `1x1` | rectangular    | `317x238`     |
 | `BMC100` | slot `2x1` | rectangular    | `638x238`     |
 | `BMC100` | slot `2x2` | rectangular    | `638x480`     |
-| `BMM100` | fullscreen | rectangular    | `320x240`     |
-| `BMM101` | fullscreen | rectangular    | `480x320`     |
-| `BFM100` | fullscreen | round          | `480x480`     |
 
-Each platform reports its real display density (`BMC100` 217, `BMM100` 141, `BMM101` 165, `BFM100` 229). Treat DPI as
-advisory.
+The display reports its real density (217 DPI). Treat DPI as advisory.
+
+The SDK and the manifest still model a round viewport and display (`ViewportShape::Round`, `DisplayShape::Round`, a
+`"type": "round"` viewport constraint). No supported platform produces one, but a widget may declare and handle it.
 
 ## SDK APIs
 
@@ -99,7 +98,7 @@ The classifier compares the actual viewport to the canonical BMC100 dimensions:
 | `Full`   | `1280x480`     |
 
 It chooses the closest canonical size by normalized width/height distance. If two variants are equally close, the
-larger-area variant wins so non-BMC100 fullscreen displays do not collapse to the most compact layout.
+larger-area variant wins so a fullscreen viewport of another size does not collapse to the most compact layout.
 
 This fallback is only a layout compatibility shim. New widget code should use `widget_viewport()` and `display_info()`
 as the source of truth. Do not use `SizeVariant` to identify the hardware platform, and do not assume a `Large` variant
@@ -136,14 +135,13 @@ Parameter and system-setting updates are delivered in place.
 ## Testbed
 
 The WASM testbed uses the same geometry model. The platform catalog is `bmc-wasm-runtime/src/platform_catalog.rs` and
-covers `BMC100`, `BMM100`, `BMM101`, and `BFM100`. It names the viewport geometries a widget may occupy on each
-platform; the display size, shape and DPI behind them come from `bmc_platform::HardwareProfile`, the same source the
-device uses.
+covers `BMC100`. It names the viewport geometries a widget may occupy on each platform; the display size, shape and DPI
+behind them come from `bmc_platform::HardwareProfile`, the same source the device uses.
 
 Run a widget against a specific platform with:
 
 ```bash
-just wasm::dev <widget-name> "--platform BMM101"
+just wasm::dev <widget-name> "--platform BMC100"
 ```
 
 Use `params-demo` when checking geometry plumbing. It renders the current viewport and display values on screen.

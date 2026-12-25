@@ -412,8 +412,7 @@ cannot carry one. Which of the rest the list shows, one row per name and lock st
 setup AP itself, is the overlay's call. bmc learns of a joined client by asking the driver for the AP's associated
 clients (`iwinfo assoclist` on nl80211, once `iwinfo info` shows the radio serving as the AP) every two seconds. It asks
 in factory default and reconfiguration, and only while the AP itself is up: an AP that goes down reads as no client. A
-reading that fails, or takes longer than those two seconds, leaves the last one standing. The ESP32 backend cannot list
-the clients, so there `setup_client` stays `false`.
+reading that fails, or takes longer than those two seconds, leaves the last one standing.
 
 ## `deck_alarm_management_v1`
 

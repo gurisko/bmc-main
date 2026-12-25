@@ -196,7 +196,7 @@ impl DeviceViewport {
 /// Held by hand against `bmc-wasm-runtime`'s platform catalog.
 /// Reading that directly would put the wasm runtime in every
 /// scene build, for data that changes when a device ships.
-pub const DEVICE_VIEWPORTS: [DeviceViewport; 7] = [
+pub const DEVICE_VIEWPORTS: [DeviceViewport; 4] = [
     DeviceViewport {
         label: "Deck fullscreen",
         size: DeckSize::Custom(1_280, DivHeight::Px(480)),
@@ -212,17 +212,5 @@ pub const DEVICE_VIEWPORTS: [DeviceViewport; 7] = [
     DeviceViewport {
         label: "Deck small",
         size: DeckSize::Custom(317, DivHeight::Px(238)),
-    },
-    DeviceViewport {
-        label: "BMM",
-        size: DeckSize::Custom(480, DivHeight::Px(320)),
-    },
-    DeviceViewport {
-        label: "BMM Narrow",
-        size: DeckSize::Custom(320, DivHeight::Px(240)),
-    },
-    DeviceViewport {
-        label: "BFM",
-        size: DeckSize::Round(480),
     },
 ];

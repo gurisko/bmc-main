@@ -28,7 +28,7 @@ use super::output_damage::{OutputDamage, SurfaceDamage};
 use super::protocol::{
     DeckWidgetHandler, DeckWidgetProtocolState, WidgetManagerUserData, WidgetSurfaceUserData,
 };
-use super::settings::{SettingsState, caps_for_profile};
+use super::settings::{SettingsState, caps_for};
 use super::widget_tracker::{LifecycleState, WidgetTracker};
 use crate::compositor::layer_surface::{
     LayerEntry, LayerRenderItem, region_covers, replace_buffer,
@@ -274,7 +274,7 @@ fn advertise_deck_globals(display: &DisplayHandle, profile: &bmc_platform::Hardw
     super::device_info::create_global(display);
     super::platform::create_global(display);
     super::localization::create_global(display);
-    super::wifi_setup::create_global(display, profile);
+    super::wifi_setup::create_global(display);
 }
 
 impl CompositorState {
@@ -399,7 +399,7 @@ impl CompositorState {
             layer_shell_state,
             layer_surfaces: Vec::new(),
             screen_edge_sessions: Vec::new(),
-            settings: SettingsState::new(caps_for_profile(profile, &profile.capabilities())),
+            settings: SettingsState::new(caps_for(&profile.capabilities())),
             wifi_setup: crate::compositor::wifi_setup::WifiSetupState::default(),
             alarm: crate::compositor::alarm::AlarmState::default(),
             alarm_management: crate::compositor::alarm_management::AlarmManagementState::default(),

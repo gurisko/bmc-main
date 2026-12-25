@@ -35,7 +35,6 @@ fn view_contains_runtime_state_and_setup_ap_status() {
     });
     overlay.brightness.value = 70;
     overlay.ip = Some("192.168.1.42".to_owned());
-    overlay.wifi_signal = Some(-52);
     overlay.ssid = Some("Braiins-WiFi".to_owned());
     overlay.on_wifi_ap(Some("Deck setup"));
 
@@ -44,13 +43,13 @@ fn view_contains_runtime_state_and_setup_ap_status() {
     assert_eq!(view.brightness, 70);
     assert_eq!(view.hostname.as_deref(), Some("braiins-deck"));
     assert_eq!(view.ip.as_deref(), Some("192.168.1.42"));
-    assert_eq!(view.wifi_signal, Some(-52));
     assert_eq!(view.ssid.as_deref(), Some("Braiins-WiFi"));
     assert_eq!(view.setup_ssid.as_deref(), Some("Deck setup"));
     assert!(view.wifi_button);
     assert_eq!(
-        view.status, None,
-        "an active setup AP silences the reconfigure notice"
+        view.reconfigure,
+        ReconfigureHint::SetupRunning,
+        "an active setup AP stands in for the reconfigure hint"
     );
 }
 
@@ -66,22 +65,6 @@ fn the_compositors_product_name_reaches_the_view() {
 }
 
 #[test]
-fn a_decline_reaches_the_status_with_its_reason() {
-    let now = Instant::now();
-    let mut overlay = SettingsTrayOverlay::new(None, now);
-    overlay.on_restart_declined(RestartDeclined::Reason(DeclineReason::UpgradeInProgress));
-    let english = english();
-    assert_eq!(
-        overlay.view(Instant::now(), &english).status,
-        Some(ui::Status {
-            action: ui::Action::Restart,
-            phase: ui::Phase::Failed,
-            reason: Some("An upgrade is in progress".to_owned()),
-        })
-    );
-}
-
-#[test]
 fn a_shown_decline_reason_follows_a_language_switch() {
     let profile = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../assets/intl/profile-languages");
@@ -91,10 +74,16 @@ fn a_shown_decline_reason_follows_a_language_switch() {
     overlay.on_restart_declined(RestartDeclined::Reason(DeclineReason::UpgradeInProgress));
 
     let reason = |language| {
-        overlay
-            .view(now, &translations.formatter(language))
-            .status
-            .and_then(|status| status.reason)
+        let intl = translations.formatter(language);
+        match overlay.view(now, &intl).restart {
+            RestartHint::Declined(declined) => declined_words(&declined, &intl),
+            other @ (RestartHint::Rest
+            | RestartHint::Restarting
+            | RestartHint::Failed
+            | RestartHint::Unavailable) => {
+                panic!("BUG: the decline must reach the Restart row, got {other:?}")
+            }
+        }
     };
 
     let english = "An upgrade is in progress";
@@ -104,20 +93,6 @@ fn a_shown_decline_reason_follows_a_language_switch() {
         chinese.as_deref().is_some_and(|reason| reason != english),
         "the reason under the title must not stay in the language it was declined in: {chinese:?}"
     );
-}
-
-#[test]
-fn restart_wins_a_tie() {
-    let now = Instant::now();
-    let mut overlay = SettingsTrayOverlay::new(None, now);
-    overlay.restart.fsm.tick(true, now);
-    overlay.button.tick(true, now);
-    let status = overlay
-        .view(now, &english())
-        .status
-        .expect("BUG: two holds are running");
-    assert_eq!(status.action, ui::Action::Restart);
-    assert_eq!(status.reason, None, "a hold carries no reason");
 }
 
 #[test]
@@ -250,7 +225,6 @@ fn tick_reflects_snapshot_into_view() {
 
     assert_eq!(view.ip.as_deref(), Some("192.168.1.42"));
     assert_eq!(view.ssid.as_deref(), Some("Braiins-WiFi"));
-    assert_eq!(view.wifi_signal, Some(-52));
 }
 
 // The versioned read only pays off if the ~30 Hz animation ticks stop
@@ -301,16 +275,14 @@ fn unknown_snapshot_keeps_placeholders() {
 
     assert_eq!(view.ip, None);
     assert_eq!(view.ssid, None);
-    assert_eq!(view.wifi_signal, None);
 }
 
 #[test]
-fn signal_jitter_within_one_icon_band_does_not_dirty_content() {
+fn a_signal_change_alone_does_not_dirty_content() {
     let now = Instant::now();
     let mut overlay = SettingsTrayOverlay::new(None, now);
     overlay.ip = Some("192.168.1.42".to_owned());
     overlay.ssid = Some("Braiins-WiFi".to_owned());
-    overlay.wifi_signal = Some(-52);
     overlay.env = Box::new(StaticEnv {
         snapshot: Some(Snapshot {
             ipv4: Some(Ipv4Addr::new(192, 168, 1, 42)),
@@ -324,10 +296,9 @@ fn signal_jitter_within_one_icon_band_does_not_dirty_content() {
 
     let _ = overlay.tick(now);
 
-    assert_eq!(overlay.wifi_signal, Some(-57), "retain the latest reading");
     assert!(
         !overlay.content_dirty(),
-        "unchanged rendered signal band must preserve the attached content"
+        "the tray draws no signal strength, so the attached content stays"
     );
 }
 
@@ -369,7 +340,6 @@ fn an_ip_change_alone_dirties_content() {
     let mut overlay = SettingsTrayOverlay::new(None, now);
     overlay.ip = Some("192.168.1.42".to_owned());
     overlay.ssid = Some("Braiins-WiFi".to_owned());
-    overlay.wifi_signal = Some(-52);
     overlay.env = Box::new(StaticEnv {
         snapshot: Some(Snapshot {
             ipv4: Some(Ipv4Addr::new(192, 168, 1, 43)),
@@ -385,31 +355,7 @@ fn an_ip_change_alone_dirties_content() {
 
     assert!(
         overlay.content_dirty(),
-        "a new lease must repaint the compact header's IP address"
-    );
-}
-
-#[test]
-fn signal_crossing_into_another_icon_band_dirties_content() {
-    let now = Instant::now();
-    let mut overlay = SettingsTrayOverlay::new(None, now);
-    overlay.wifi_signal = Some(-52);
-    overlay.env = Box::new(StaticEnv {
-        snapshot: Some(Snapshot {
-            ipv4: None,
-            station_ipv4: None,
-            station_ssid: None,
-            wifi_signal_dbm: Some(-76),
-            cable_uplink: false,
-        }),
-    });
-    let _ = overlay.take_content_dirty();
-
-    let _ = overlay.tick(now);
-
-    assert!(
-        overlay.content_dirty(),
-        "a different rendered signal band must invalidate the attached content"
+        "a new lease must repaint the IP address"
     );
 }
 

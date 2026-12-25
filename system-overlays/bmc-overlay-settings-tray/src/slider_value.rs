@@ -22,18 +22,17 @@
 
 use std::time::{Duration, Instant};
 
-/// After a ± step tap, incoming events for that setting stay dropped for this
-/// settle window (extended per tap) so a late in-flight echo of our own write
-/// cannot snap the value back and steal the base of the next tap. External
-/// changes landing inside the window are lost until the next broadcast —
-/// accepted.
-pub(crate) const STEP_ECHO_SETTLE: Duration = Duration::from_millis(300);
+/// After a value is taken, that setting's incoming events stay dropped
+/// for this settle window, extended per value,
+/// so a late echo of our own write cannot snap the thumb back.
+/// An external change inside the window is lost until the next broadcast — accepted.
+pub(crate) const ECHO_SETTLE: Duration = Duration::from_millis(300);
 
 /// Least time between two requests from a drag.
 /// bmc saves the config file to flash on every one, and a finger resting
 /// on a stop boundary would otherwise send one per frame;
 /// the value itself still follows the finger every frame.
-/// Kept under [`STEP_ECHO_SETTLE`], so the echo of a held-back request
+/// Kept under [`ECHO_SETTLE`], so the echo of a held-back request
 /// still lands inside its window.
 pub(crate) const SEND_INTERVAL: Duration = Duration::from_millis(150);
 
@@ -62,7 +61,7 @@ impl SliderValue {
     /// the request itself waits for [`Self::send`].
     pub(crate) fn take(&mut self, value: u8, now: Instant) {
         self.value = value;
-        self.settle_until = Some(now + STEP_ECHO_SETTLE);
+        self.settle_until = Some(now + ECHO_SETTLE);
         self.unsent = Some(value);
     }
 
@@ -70,7 +69,7 @@ impl SliderValue {
     pub(crate) fn send(&mut self, now: Instant) -> Option<u8> {
         let value = self.unsent.take()?;
         self.next_send = now + SEND_INTERVAL;
-        self.settle_until = Some(now + STEP_ECHO_SETTLE);
+        self.settle_until = Some(now + ECHO_SETTLE);
         Some(value)
     }
 

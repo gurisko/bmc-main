@@ -811,32 +811,7 @@ fn the_label_obeys_the_tap_guard() {
     assert_eq!(overlay.block, Toggle::Off);
 }
 
-fn viewport_of(width: f32, height: f32) -> Viewport {
-    Viewport {
-        width,
-        height,
-        shape: ViewportShape::Rectangular,
-    }
-}
-
-#[test]
-fn a_small_panel_shows_shorter_names() {
-    assert_eq!(name_chars(viewport_of(480.0, 320.0)), SMALL_NAME_CHARS);
-}
-
-#[test]
-fn the_deck_shows_names_whole_up_to_the_limit() {
-    assert_eq!(name_chars(viewport_of(1_280.0, 480.0)), NAME_CHARS);
-}
-
-/// The BMM101's panel, the smallest a prompt shows on.
-const SMALL_PANEL: OverlayViewport = OverlayViewport {
-    width: 480,
-    height: 320,
-    shape: bmc_system_overlay::DisplayShape::Rectangular,
-};
-
-/// How far the confirm pill's bottom edge lies above the small panel's,
+/// How far the confirm pill's bottom edge lies above the panel's,
 /// for a prompt of `kind` with names longer than any limit.
 fn room_below_the_actions(kind: ConfirmKind, offer_block: bool) -> f32 {
     let mut overlay = InstallConfirmOverlay::new(Instant::now());
@@ -848,10 +823,10 @@ fn room_below_the_actions(kind: ConfirmKind, offer_block: bool) -> f32 {
         ..weather()
     });
     #[expect(clippy::cast_precision_loss, reason = "the panel fits f32")]
-    let mut recorder = ShapingRecorder::new(SMALL_PANEL.width as f32, SMALL_PANEL.height as f32);
+    let mut recorder = ShapingRecorder::new(PANEL.width as f32, PANEL.height as f32);
     let _ = overlay.render_frame(
         &mut recorder,
-        SMALL_PANEL,
+        PANEL,
         &bmc_intl::formatter(Language::default()),
         OverlayFrame {
             kind: FrameKind::Fresh,
@@ -863,7 +838,7 @@ fn room_below_the_actions(kind: ConfirmKind, offer_block: bool) -> f32 {
         .element_bounds(INSTALL_KEY)
         .expect("BUG: the prompt draws Install");
     #[expect(clippy::cast_precision_loss, reason = "the panel fits f32")]
-    let panel_height = SMALL_PANEL.height as f32;
+    let panel_height = PANEL.height as f32;
     panel_height - (install.y + install.h)
 }
 
@@ -871,21 +846,21 @@ fn room_below_the_actions(kind: ConfirmKind, offer_block: bool) -> f32 {
 const ROOM_BELOW_THE_ACTIONS: f32 = 12.0;
 
 #[test]
-fn the_actions_stay_on_a_small_panel_with_the_block_offered() {
+fn the_actions_stay_on_the_panel_with_the_block_offered() {
     let room = room_below_the_actions(package_file(), true);
 
     assert!(room >= ROOM_BELOW_THE_ACTIONS, "{room} px below Install");
 }
 
 #[test]
-fn the_actions_stay_on_a_small_panel_without_the_block() {
+fn the_actions_stay_on_the_panel_without_the_block() {
     let room = room_below_the_actions(package_file(), false);
 
     assert!(room >= ROOM_BELOW_THE_ACTIONS, "{room} px below Install");
 }
 
 #[test]
-fn the_uninstall_prompt_keeps_its_actions_on_the_bmm101() {
+fn the_uninstall_prompt_keeps_its_actions_on_the_panel() {
     let room = room_below_the_actions(ConfirmKind::Uninstall { scenes: 3 }, true);
 
     assert!(room >= ROOM_BELOW_THE_ACTIONS, "{room} px below Remove");

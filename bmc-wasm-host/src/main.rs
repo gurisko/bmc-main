@@ -36,8 +36,7 @@ static GLOBAL_ALLOCATOR: bmc_render::profile::DeallocationTrackingAllocator =
 #[cfg(feature = "profiling")]
 const GPU_PASS_TIMING_MARKER: &str = "/tmp/bmc-gpu-pass-timing";
 
-// Fixed Deck-maximum staging FBO size. This intentionally stays a process-startup
-// constant for now; BMM/BFM viewports fit inside it and render into a sub-region.
+// Fixed Deck-maximum staging FBO size; smaller viewports render into a sub-region.
 const STAGING_MAX_WIDTH: u32 = 1280;
 const STAGING_MAX_HEIGHT: u32 = 480;
 

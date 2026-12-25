@@ -43,7 +43,7 @@ fn notification_kinds(ctx: &mut SceneCtx, ui: &mut Ui) {
 }
 
 /// What a widget's surface shows once the host stops it for using too many resources,
-/// over a frame the widget can no longer draw, at every widget size, BFM's round face masked.
+/// over a frame the widget can no longer draw, at every widget size.
 #[scene]
 fn stopped_widget(ctx: &mut SceneCtx, ui: &mut Ui) {
     for viewport in DEVICE_VIEWPORTS {

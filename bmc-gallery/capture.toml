@@ -85,83 +85,7 @@ frames = 2
 [shot.knobs]
 Offline = true
 
-# The device-info screens a BMM101 shows over its cable, and the setup-AP
-# screens beside them, at the product's own 480x320 panel. The `Screen` knob
-# stages one card; the size leaves room for the card's heading and caption.
-[[shot]]
-name = "device-info-bmm101-setup-start-cable"
-scene = "bmc_gallery::overlays::device_info_bmm101::Device Info"
-size = "640x480"
-frames = 2
-
-[shot.knobs]
-Screen = "SetupStart (cable)"
-
-[[shot]]
-name = "device-info-bmm101-setup-start-ap"
-scene = "bmc_gallery::overlays::device_info_bmm101::Device Info"
-size = "640x480"
-frames = 2
-
-[shot.knobs]
-Screen = "SetupStart"
-
-[[shot]]
-name = "device-info-bmm101-ap-pending"
-scene = "bmc_gallery::overlays::device_info_bmm101::Device Info"
-size = "640x480"
-frames = 2
-
-[shot.knobs]
-Screen = "SetupStart (AP pending)"
-
-[[shot]]
-name = "device-info-bmm101-turning-ap-off"
-scene = "bmc_gallery::overlays::device_info_bmm101::Device Info"
-size = "640x480"
-frames = 2
-
-[shot.knobs]
-Screen = "TurningApOff"
-
-[[shot]]
-name = "device-info-bmm101-connecting-cable"
-scene = "bmc_gallery::overlays::device_info_bmm101::Device Info"
-size = "640x480"
-frames = 2
-
-[shot.knobs]
-Screen = "SetupConnecting (cable)"
-
-[[shot]]
-name = "device-info-bmm101-connect-info"
-scene = "bmc_gallery::overlays::device_info_bmm101::Device Info"
-size = "640x480"
-frames = 2
-
-[shot.knobs]
-Screen = "SetupConnectInfo"
-
-[[shot]]
-name = "device-info-bmm101-failed-cable"
-scene = "bmc_gallery::overlays::device_info_bmm101::Device Info"
-size = "640x480"
-frames = 2
-
-[shot.knobs]
-Screen = "Failed (cable)"
-
-# A board with no Wi-Fi to offer asks for the cable instead of a setup network.
-[[shot]]
-name = "device-info-bmm100-cable-only"
-scene = "bmc_gallery::overlays::device_info_bmm100::Device Info"
-size = "480x400"
-frames = 2
-
-[shot.knobs]
-Screen = "SetupStart (AP pending)"
-
-# The Deck's setup-start screen, which none of the above may change.
+# The Deck's setup-start screen.
 [[shot]]
 name = "device-info-bmc100-setup-start"
 scene = "bmc_gallery::overlays::device_info_bmc100::Device Info"
@@ -171,8 +95,8 @@ frames = 2
 [shot.knobs]
 Screen = "SetupStart"
 
-# The setup-start screens with the language switch, on a device speaking British English:
-# in the Deck's corner, and after the BMM101's text column.
+# The setup-start screen with the language switch in the Deck's corner,
+# on a device speaking British English.
 [[shot]]
 name = "device-info-bmc100-setup-start-languages"
 scene = "bmc_gallery::overlays::device_info_bmc100::Device Info"
@@ -399,150 +323,7 @@ frames = 2
 [shot.knobs]
 Screen = "Setup ended"
 
-# The same on the BMM101, which adds the cable.
-[[shot]]
-name = "wifi-setup-bmm101-networks"
-scene = "bmc_gallery::overlays::wifi_setup_bmm101::Wi-Fi Setup"
-size = "640x480"
-frames = 2
-
-[shot.knobs]
-Screen = "Networks"
-
-[[shot]]
-name = "wifi-setup-bmm101-browser"
-scene = "bmc_gallery::overlays::wifi_setup_bmm101::Wi-Fi Setup"
-size = "640x480"
-frames = 2
-
-[shot.knobs]
-Screen = "Browser"
-
-[[shot]]
-name = "wifi-setup-bmm101-client-joined"
-scene = "bmc_gallery::overlays::wifi_setup_bmm101::Wi-Fi Setup"
-size = "640x480"
-frames = 2
-
-[shot.knobs]
-Screen = "Client joined"
-
-[[shot]]
-name = "wifi-setup-bmm101-ap-pending"
-scene = "bmc_gallery::overlays::wifi_setup_bmm101::Wi-Fi Setup"
-size = "640x480"
-frames = 2
-
-[shot.knobs]
-Screen = "AP pending"
-
-[[shot]]
-name = "wifi-setup-bmm101-over-the-cable"
-scene = "bmc_gallery::overlays::wifi_setup_bmm101::Wi-Fi Setup"
-size = "640x480"
-frames = 2
-
-[shot.knobs]
-Screen = "Over the cable"
-
-[[shot]]
-name = "wifi-setup-bmm101-languages"
-scene = "bmc_gallery::overlays::wifi_setup_bmm101::Wi-Fi Setup"
-size = "640x480"
-frames = 2
-
-[shot.knobs]
-Screen = "Networks"
-
-[shot.globals]
-Language = "en-GB"
-
-[[shot]]
-name = "wifi-setup-bmm101-password"
-scene = "bmc_gallery::overlays::wifi_setup_bmm101::Wi-Fi Setup"
-size = "640x480"
-frames = 3
-
-[shot.knobs]
-Screen = "Password"
-
-[[shot]]
-name = "wifi-setup-bmm101-other-network"
-scene = "bmc_gallery::overlays::wifi_setup_bmm101::Wi-Fi Setup"
-size = "640x480"
-frames = 2
-
-[shot.knobs]
-Screen = "Other network"
-
-[[shot]]
-name = "wifi-setup-bmm101-ready-to-connect"
-scene = "bmc_gallery::overlays::wifi_setup_bmm101::Wi-Fi Setup"
-size = "640x480"
-frames = 2
-
-[shot.knobs]
-Screen = "Ready to connect"
-
-[[shot]]
-name = "wifi-setup-bmm101-open-network"
-scene = "bmc_gallery::overlays::wifi_setup_bmm101::Wi-Fi Setup"
-size = "640x480"
-frames = 2
-
-[shot.knobs]
-Screen = "Open network"
-
-[[shot]]
-name = "wifi-setup-bmm101-security"
-scene = "bmc_gallery::overlays::wifi_setup_bmm101::Wi-Fi Setup"
-size = "640x480"
-frames = 2
-
-[shot.knobs]
-Screen = "Security"
-
-[[shot]]
-name = "wifi-setup-bmm101-connecting"
-scene = "bmc_gallery::overlays::wifi_setup_bmm101::Wi-Fi Setup"
-size = "640x480"
-frames = 2
-
-[shot.knobs]
-Screen = "Connecting"
-
-[[shot]]
-name = "wifi-setup-bmm101-join-failed"
-scene = "bmc_gallery::overlays::wifi_setup_bmm101::Wi-Fi Setup"
-size = "640x480"
-frames = 2
-
-[shot.knobs]
-Screen = "Join failed"
-
-[[shot]]
-name = "wifi-setup-bmm101-busy"
-scene = "bmc_gallery::overlays::wifi_setup_bmm101::Wi-Fi Setup"
-size = "640x480"
-frames = 2
-
-[shot.knobs]
-Screen = "Busy"
-
-[[shot]]
-name = "device-info-bmm101-setup-start-ap-languages"
-scene = "bmc_gallery::overlays::device_info_bmm101::Device Info"
-size = "640x480"
-frames = 2
-
-[shot.knobs]
-Screen = "SetupStart"
-
-[shot.globals]
-Language = "en-GB"
-
-# A set-up device redoing its Wi-Fi: the eyebrow names the reconfiguration,
-# and a board switching to its cable says so rather than claiming a setup.
+# A set-up device redoing its Wi-Fi: the eyebrow names the reconfiguration.
 [[shot]]
 name = "device-info-bmc100-reconfigure-connecting"
 scene = "bmc_gallery::overlays::device_info_bmc100::Device Info"
@@ -551,16 +332,6 @@ frames = 2
 
 [shot.knobs]
 Screen = "SetupConnecting"
-"Wi-Fi reconfiguration" = true
-
-[[shot]]
-name = "device-info-bmm101-reconfigure-turning-ap-off"
-scene = "bmc_gallery::overlays::device_info_bmm101::Device Info"
-size = "640x480"
-frames = 2
-
-[shot.knobs]
-Screen = "TurningApOff"
 "Wi-Fi reconfiguration" = true
 
 # The Deck's connect screen, whose corner hint is one sentence with a bold gesture
@@ -589,8 +360,7 @@ Screen = "Success"
 [shot.globals]
 Language = "zh"
 
-# Each scene stages every state of its overlay: the small trays' declined restart on their main
-# screen, the Deck's in Settings › System.
+# Each scene stages every state of its overlay; a declined restart shows in Settings › System.
 [[shot]]
 name = "settings-tray-bmc100"
 scene = "bmc_gallery::overlays::settings_tray_bmc100::Settings Tray"
@@ -609,16 +379,6 @@ frames = 2
 [[shot]]
 name = "settings-tray-bmc100-scenes"
 scene = "bmc_gallery::overlays::settings_tray_bmc100::Scenes"
-frames = 2
-
-[[shot]]
-name = "settings-tray-bmm101"
-scene = "bmc_gallery::overlays::settings_tray_bmm101::Settings Tray"
-frames = 2
-
-[[shot]]
-name = "settings-tray-bfm100"
-scene = "bmc_gallery::overlays::settings_tray_bfm100::Settings Tray"
 frames = 2
 
 [[shot]]
@@ -667,59 +427,6 @@ frames = 2
 Fill = "full"
 
 [[shot]]
-name = "install-confirm-bmm101"
-scene = "bmc_gallery::overlays::Install Confirm"
-frames = 2
-
-[shot.knobs]
-Panel = "BMM101"
-Fill = "half"
-
-[[shot]]
-name = "install-confirm-offer-block-bmm101"
-scene = "bmc_gallery::overlays::Install Confirm"
-frames = 2
-
-[shot.knobs]
-"Offer block" = true
-"Block on" = true
-Panel = "BMM101"
-Fill = "half"
-
-[[shot]]
-name = "install-confirm-long-names-bmm101"
-scene = "bmc_gallery::overlays::Install Confirm"
-frames = 2
-
-[shot.knobs]
-"Package file" = true
-"Offer block" = true
-"Long names" = true
-Panel = "BMM101"
-Fill = "half"
-
-[[shot]]
-name = "install-confirm-package-file-bmm101"
-scene = "bmc_gallery::overlays::Install Confirm"
-frames = 2
-
-[shot.knobs]
-"Package file" = true
-Panel = "BMM101"
-Fill = "half"
-
-[[shot]]
-name = "install-confirm-long-names-no-block-bmm101"
-scene = "bmc_gallery::overlays::Install Confirm"
-frames = 2
-
-[shot.knobs]
-"Package file" = true
-"Long names" = true
-Panel = "BMM101"
-Fill = "half"
-
-[[shot]]
 name = "install-confirm-long-names"
 scene = "bmc_gallery::overlays::Install Confirm"
 frames = 2
@@ -760,31 +467,8 @@ Uninstall = true
 Fill = "half"
 
 [[shot]]
-name = "uninstall-confirm-bmm101"
-scene = "bmc_gallery::overlays::Install Confirm"
-frames = 2
-
-[shot.knobs]
-Uninstall = true
-Scenes = "3"
-"Offer block" = true
-"Long names" = true
-Panel = "BMM101"
-Fill = "half"
-
-[[shot]]
 name = "upgrade-bmc100"
 scene = "bmc_gallery::overlays::upgrade_bmc100::Upgrade Progress"
-frames = 2
-
-[[shot]]
-name = "upgrade-bmm100"
-scene = "bmc_gallery::overlays::upgrade_bmm100::Upgrade Progress"
-frames = 2
-
-[[shot]]
-name = "upgrade-bmm101"
-scene = "bmc_gallery::overlays::upgrade_bmm101::Upgrade Progress"
 frames = 2
 
 [[shot]]

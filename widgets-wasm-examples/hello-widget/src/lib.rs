@@ -691,7 +691,7 @@ const ROUND_NATIVE: f32 = 480.0;
 /// protecting are never occupied and the extra width is free.
 const ROUND_INSET: f32 = 0.10;
 
-/// A round BFM100 has half again the area of the Deck's Small slot, so it
+/// A 480 px round viewport has half again the area of the Deck's Small slot, so it
 /// carries the fuller set: the animation and clock side by side across the
 /// widest part of the circle, then every counter button, the icon strip and
 /// the LED effects.

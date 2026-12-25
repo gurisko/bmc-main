@@ -212,9 +212,8 @@ Use the SDK `fmt!` macro, not `std`'s `format!`/`write!`. The `no-fmt-in-wasm` a
 
 ## Match the source design
 
-When porting an existing screen, take field sets, labels, units, and spacing structure from the reference design — for
-the BMM screens that is the BOSer Slint source, not a browser mockup. Consistency with the shipped product beats local
-taste.
+When porting an existing screen, take field sets, labels, units, and spacing structure from the reference design, not a
+browser mockup. Consistency with the shipped product beats local taste.
 
 ## Verify before committing
 

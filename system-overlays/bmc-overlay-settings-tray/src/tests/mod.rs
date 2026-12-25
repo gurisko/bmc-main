@@ -18,12 +18,10 @@
 // under any terms, and such a grant shall be considered distinct from
 // the grant above.
 
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, SystemTime};
 
 use bmc_intl::Intl;
-use bmc_system_overlay::{
-    FrameKind, OverlayViewport, SnapshotVersion, SystemOverlay, TouchEvent, VersionedSnapshot,
-};
+use bmc_system_overlay::{SnapshotVersion, VersionedSnapshot};
 
 use crate::{Env, SettingsTrayOverlay};
 
@@ -48,42 +46,6 @@ impl Env for NoNetworkEnv {
 
 fn english() -> Intl {
     bmc_intl::formatter(bmc_intl::Language::default())
-}
-
-/// A BMM101-sized tray with every control, one frame drawn, and a finger just put down on Restart.
-fn tray_pressing_restart() -> (SettingsTrayOverlay, OverlayViewport) {
-    tray_pressing("Restart")
-}
-
-/// A BMM101-sized tray with every control, one frame drawn, and a finger just put down
-/// on the button captioned `caption`.
-fn tray_pressing(caption: &str) -> (SettingsTrayOverlay, OverlayViewport) {
-    use bmc_render::renderer::test_support::ShapingRecorder;
-
-    let mut overlay = SettingsTrayOverlay::new(None, Instant::now());
-    overlay.env = Box::new(NoNetworkEnv);
-    overlay.caps = Some(bmc_system_overlay::SettingsCaps {
-        brightness: true,
-        sound: true,
-        wifi_setup: true,
-    });
-    let viewport = OverlayViewport::rectangular(480, 320);
-    // Hit regions are the previous frame's, so a touch needs one frame drawn before it.
-    let mut warm_up = ShapingRecorder::new(480.0, 320.0);
-    let _ = overlay.render(&mut warm_up, viewport, &english(), FrameKind::Fresh);
-    let label = warm_up
-        .paragraphs
-        .iter()
-        .find(|paragraph| paragraph.text == caption)
-        .unwrap_or_else(|| panic!("BUG: the BMM101 tray captions a button {caption:?}"));
-    // The button sits right above its caption.
-    let (x, y) = (label.x + label.max_width / 2.0, label.y - 16.0);
-    overlay.on_touch(TouchEvent::Down {
-        id: 0,
-        x: f64::from(x),
-        y: f64::from(y),
-    });
-    (overlay, viewport)
 }
 
 mod replay_tests;

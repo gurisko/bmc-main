@@ -637,19 +637,19 @@ mod platforms_startup_tests {
 
     #[test]
     fn parse_args_accepts_platform_equals_forms() {
-        let cli = parse_test_args(&["testbed", "widget.wasm", "--platform=BMM100"])
+        let cli = parse_test_args(&["testbed", "widget.wasm", "--platform=BMC100"])
             .expect("BUG: platform equals args must parse");
 
         assert_eq!(cli.wasm_path, PathBuf::from("widget.wasm"));
-        assert_eq!(cli.platform_id.as_deref(), Some("BMM100"));
+        assert_eq!(cli.platform_id.as_deref(), Some("BMC100"));
     }
 
     #[test]
     fn parse_args_accepts_platform_space_forms() {
-        let cli = parse_test_args(&["testbed", "widget.wasm", "--platform", "BMM101"])
+        let cli = parse_test_args(&["testbed", "widget.wasm", "--platform", "bmc100"])
             .expect("BUG: platform space args must parse");
 
-        assert_eq!(cli.platform_id.as_deref(), Some("BMM101"));
+        assert_eq!(cli.platform_id.as_deref(), Some("bmc100"));
     }
 
     #[test]
@@ -876,33 +876,29 @@ mod platforms_startup_tests {
         let open = super::startup_platforms(default, false, &manifest);
 
         let ids: Vec<&str> = open.iter().map(|p| p.id).collect();
-        assert_eq!(
-            ids,
-            ["bmc100", "bmm100", "bmm101"],
-            "the round platform is not rectangular, so it stays shut"
-        );
+        assert_eq!(ids, ["bmc100"]);
     }
 
     #[test]
     fn a_pinned_platform_opens_on_its_own() {
         let manifest = rectangular_manifest();
-        let requested = platform_catalog::select(Some("bmm101")).expect("BUG: must resolve");
+        let requested = platform_catalog::select(Some("bmc100")).expect("BUG: must resolve");
 
         let open = super::startup_platforms(requested, true, &manifest);
 
         let ids: Vec<&str> = open.iter().map(|p| p.id).collect();
-        assert_eq!(ids, ["bmm101"], "a pinned run opens what it was pointed at");
+        assert_eq!(ids, ["bmc100"], "a pinned run opens what it was pointed at");
     }
 
     #[test]
     fn startup_selects_the_requested_platform() {
-        let cli = parse_test_args(&["testbed", "widget.wasm", "--platform", "BFM100"])
+        let cli = parse_test_args(&["testbed", "widget.wasm", "--platform", "BMC100"])
             .expect("BUG: platform arg must parse");
 
         let platform = platform_catalog::select(cli.platform_id.as_deref())
             .expect("BUG: requested platform must resolve");
 
-        assert_eq!(platform.id, "bfm100");
+        assert_eq!(platform.id, "bmc100");
     }
 
     #[test]
@@ -3055,44 +3051,46 @@ mod app_tests {
             .expect_err("BUG: an unknown viewport must be rejected, not defaulted to full");
         assert!(format!("{err:#}").contains("SIZE=small"), "{err:#}");
 
-        let err = resolve_record_request(&record_args("bmm100:small", None))
-            .expect_err("BUG: BMM100 has no Small viewport");
-        assert!(format!("{err:#}").contains("small"), "{err:#}");
+        let err = resolve_record_request(&record_args("bmc100:tiny", None))
+            .expect_err("BUG: BMC100 has no Tiny viewport");
+        assert!(format!("{err:#}").contains("tiny"), "{err:#}");
     }
 
     #[test]
     fn a_record_target_contradicting_platform_is_rejected() {
-        let mut cli = record_args("bfm100:full", None);
-        cli.platform_id = Some("bmc100".to_owned());
+        let mut cli = record_args("bmc100:full", None);
+        cli.platform_id = Some("nope".to_owned());
 
         let err = resolve_record_request(&cli)
             .expect_err("BUG: a --platform naming another device must be rejected");
         let message = format!("{err:#}");
         assert!(
-            message.contains("bfm100") && message.contains("bmc100"),
+            message.contains("nope") && message.contains("bmc100"),
             "{message}"
         );
     }
 
     #[test]
     fn an_explicit_dataset_name_is_carried_to_the_take() {
-        let request =
-            resolve_record_request(&record_args("bfm100:full", Some("bfm100-full-night-shift")))
-                .expect("BUG: a named recording must resolve")
-                .expect("BUG: a --record target must be Some");
+        let request = resolve_record_request(&record_args(
+            "bmc100:large",
+            Some("bmc100-large-night-shift"),
+        ))
+        .expect("BUG: a named recording must resolve")
+        .expect("BUG: a --record target must be Some");
 
-        assert_eq!(request.dataset.as_deref(), Some("bfm100-full-night-shift"));
+        assert_eq!(request.dataset.as_deref(), Some("bmc100-large-night-shift"));
     }
 
     /// The flag is the other way in, and misfiles just as easily.
     #[test]
     fn a_dataset_name_describing_another_viewport_is_rejected() {
-        let err = resolve_record_request(&record_args("bfm100:full", Some("bmm100-full-healthy")))
+        let err = resolve_record_request(&record_args("bmc100:large", Some("bmc100-full-healthy")))
             .expect_err("BUG: a name outside the target's prefix must be rejected");
 
         let message = format!("{err:#}");
         assert!(
-            message.contains("bmm100-full-healthy") && message.contains("bfm100-full"),
+            message.contains("bmc100-full-healthy") && message.contains("bmc100-large"),
             "{message}"
         );
     }
@@ -3103,13 +3101,13 @@ mod app_tests {
     #[test]
     fn a_dataset_name_that_only_starts_like_the_target_is_rejected() {
         for bad in [
-            "bfm100-fullhealthy",
-            "bfm100-full_x",
-            "bfm100-full.old",
+            "bmc100-largehealthy",
+            "bmc100-large_x",
+            "bmc100-large.old",
             // `--record-name=<prefix>-$SCENARIO` with the variable unset.
-            "bfm100-full-",
+            "bmc100-large-",
         ] {
-            let err = resolve_record_request(&record_args("bfm100:full", Some(bad)))
+            let err = resolve_record_request(&record_args("bmc100:large", Some(bad)))
                 .expect_err("BUG: a name the dialog cannot reproduce must be rejected");
             assert!(format!("{err:#}").contains(bad), "{err:#}");
         }
@@ -3117,28 +3115,20 @@ mod app_tests {
 
     #[test]
     fn the_bare_target_name_is_accepted() {
-        let request = resolve_record_request(&record_args("bfm100:full", Some("bfm100-full")))
+        let request = resolve_record_request(&record_args("bmc100:large", Some("bmc100-large")))
             .expect("BUG: the bare target name must resolve")
             .expect("BUG: a --record target must be Some");
 
-        assert_eq!(request.dataset.as_deref(), Some("bfm100-full"));
+        assert_eq!(request.dataset.as_deref(), Some("bmc100-large"));
     }
 
     #[test]
     fn a_path_like_dataset_name_is_rejected() {
         for bad in ["../escape", "a/b", "with space", ""] {
-            let err = resolve_record_request(&record_args("bfm100:full", Some(bad)))
+            let err = resolve_record_request(&record_args("bmc100:large", Some(bad)))
                 .expect_err("BUG: a dataset name must not be path-like");
             assert!(format!("{err:#}").contains("record-name"), "{err:#}");
         }
-    }
-
-    #[test]
-    fn bfm100_tile_carries_round_shape() {
-        let p = platform("bfm100");
-        let tile = PlacedTile::for_viewport(p, &p.viewports[0]);
-        assert_eq!((tile.w, tile.h), (480, 480));
-        assert!(matches!(tile.shape, DisplayShape::Round));
     }
 
     #[test]
@@ -3153,10 +3143,10 @@ mod app_tests {
     }
 
     #[test]
-    fn stripless_platforms_get_stripless_tiles() {
-        let p = platform("bmm100");
+    fn bmc100_tiles_carry_the_led_strip() {
+        let p = platform("bmc100");
         let tile = PlacedTile::for_viewport(p, &p.viewports[0]);
-        assert_eq!(tile.led_count, None);
+        assert_eq!(tile.led_count, Some(10));
     }
 
     #[test]
@@ -3170,46 +3160,6 @@ mod app_tests {
             can_switch_platform(true),
             Err("recording is active"),
             "recording must keep active tile indexes and runtimes intact",
-        );
-    }
-
-    #[test]
-    fn a_record_target_names_the_platform_it_opens() {
-        let request = resolve_record_request(&record_args("bfm100:full", None))
-            .expect("BUG: a round target must resolve")
-            .expect("BUG: a --record target must be Some");
-
-        assert_eq!(
-            request.target.platform.id, "bfm100",
-            "the target decides which platform the testbed opens",
-        );
-        assert_eq!(request.target.viewport.shape, DisplayShape::Round);
-    }
-
-    #[test]
-    fn bfm100_runtime_geometry_is_round_for_viewport_and_display() {
-        let p = platform("bfm100");
-
-        let geometry = RuntimeTileGeometry::for_viewport_shape(p, p.viewports[0].shape);
-        assert_eq!(geometry.viewport_shape, bmc_ui::ViewportShape::Round);
-        assert_eq!(geometry.display.shape, bmc_ui::DisplayShape::Round);
-        assert_eq!(
-            (geometry.display.width, geometry.display.height),
-            (480, 480)
-        );
-        assert_eq!(geometry.display.dpi, 229);
-    }
-
-    #[test]
-    fn bmm101_runtime_geometry_reports_selected_display_resolution() {
-        let p = platform("bmm101");
-
-        let geometry = RuntimeTileGeometry::for_viewport_shape(p, p.viewports[0].shape);
-        assert_eq!(geometry.viewport_shape, bmc_ui::ViewportShape::Rectangular);
-        assert_eq!(geometry.display.shape, bmc_ui::DisplayShape::Rectangular);
-        assert_eq!(
-            (geometry.display.width, geometry.display.height),
-            (480, 320)
         );
     }
 

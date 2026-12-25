@@ -44,8 +44,8 @@ Tick width is ~1px in all sizes. ``inset`` is the cardinal tick length and
 is a per-size design choice; pass it explicitly.
 
 Usage:
-    gen_dial.py --width 480 --height 320 --inset-lr 38 --inset-tb 34 \
-        > ../assets/analog/dial-rect-480x320.svg
+    gen_dial.py --width 638 --height 238 --inset-lr 40 --inset-tb 30 \
+        > ../assets/analog/dial-rect-638x238.svg
     gen_dial.py --width 317 --height 238 --inset-lr 30 --inset-tb 20 --verify
 """
 

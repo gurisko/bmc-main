@@ -21,7 +21,6 @@
 use super::*;
 use crate::*;
 use bmc_render::animation::DEFAULT_ANIMATION_FRAME_DELAY_MS;
-use bmc_render::renderer::test_support::ShapingRecorder;
 use std::time::{Duration, Instant};
 
 fn idle_overlay(t0: Instant) -> SettingsTrayOverlay {
@@ -41,7 +40,7 @@ fn an_idle_tray_wakes_only_for_the_network() {
 }
 
 #[test]
-fn a_hold_state_wakes_the_tray_when_it_changes_on_its_own() {
+fn a_request_state_wakes_the_tray_when_it_changes_on_its_own() {
     let t0 = Instant::now();
     let mut overlay = idle_overlay(t0);
     overlay.button = ButtonState::Idle {
@@ -67,28 +66,8 @@ fn a_dismissing_tray_never_wakes_in_the_past() {
     let next_wake = overlay.tick(now).next_wake;
     assert!(
         next_wake.is_some_and(|wake| wake > now),
-        "the hold FSMs stand still while the panel slides out, so their passed edges must not \
+        "the request FSMs stand still while the panel slides out, so their passed edges must not \
          wake the loop: {next_wake:?} at {now:?}"
-    );
-}
-
-#[test]
-fn a_press_starts_its_hold_in_the_frame_that_shows_it() {
-    let (mut overlay, viewport) = tray_pressing_restart();
-    let outcome = overlay.render(
-        &mut ShapingRecorder::new(480.0, 320.0),
-        viewport,
-        &english(),
-        FrameKind::Fresh,
-    );
-    assert!(
-        matches!(overlay.restart.fsm, RestartState::Holding { .. }),
-        "the touch must land on the restart button and start its hold"
-    );
-    assert_eq!(
-        outcome.next,
-        NextFrame::Replay,
-        "the hold circle the frame drew asks for animation frames"
     );
 }
 

@@ -55,8 +55,7 @@ impl FirmwareIndex for BmcIndex {
         platform: bmc_platform::BosPlatform,
         version: String,
     ) -> Result<Option<Vec<UpgradeMetadata>>, FirmwareDownloadError> {
-        let platform = index_bmc::BmcPlatform::try_from(platform)
-            .map_err(|_| FirmwareDownloadError::UnsupportedPlatform)?;
+        let platform = index_bmc::BmcPlatform::from(platform);
 
         let version = version
             .parse::<BosVersion>()

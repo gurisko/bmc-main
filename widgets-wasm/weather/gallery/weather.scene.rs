@@ -18,8 +18,7 @@
 // under any terms, and such a grant shall be considered distinct from
 // the grant above.
 
-//! Every state of the forecast at every design size,
-//! and on BMM100, which has no bucket of its own.
+//! Every state of the forecast at every design size.
 
 use bmc_gallery::prelude::*;
 use weather::model::SizeBucket;
@@ -29,26 +28,11 @@ use weather::{Params, TimeZone};
 
 scene_meta! { title: "Widgets / Weather" }
 
-const BUCKETS: [(SizeBucket, &str); 5] = [
+const BUCKETS: [(SizeBucket, &str); 4] = [
     (SizeBucket::Full, "Fullscreen"),
     (SizeBucket::Large, "Large"),
     (SizeBucket::Medium, "Medium"),
     (SizeBucket::Small, "Small"),
-    (SizeBucket::Bmm101, "BMM101"),
-];
-
-const BMM100_VIEWPORT: (u32, u32) = (320, 240);
-
-const STATES: [(&str, StateFixture); 9] = [
-    ("Healthy", fixtures::healthy),
-    ("Loading", fixtures::loading),
-    ("Failed", fixtures::failed),
-    ("Stale", fixtures::stale),
-    ("Location Not Found", fixtures::bad_location),
-    ("No Location", fixtures::no_location),
-    ("Cold", fixtures::cold),
-    ("Hot", fixtures::hot),
-    ("Long Location", fixtures::long_location),
 ];
 
 fn only_size(ctx: &mut SceneCtx) -> Option<SizeBucket> {
@@ -72,11 +56,6 @@ fn widget_params(ctx: &mut SceneCtx) -> Params {
         time_zone: TimeZone::ALL[zone],
         ..fixtures::default_params()
     }
-}
-
-fn pick_state(ctx: &mut SceneCtx) -> StateFixture {
-    let labels: Vec<&str> = STATES.iter().map(|(label, _)| *label).collect();
-    STATES[ctx.select("State", &labels, 0).get()].1
 }
 
 /// One stage per bucket, each at its design size.
@@ -143,15 +122,4 @@ fn hot(ctx: &mut SceneCtx, ui: &mut Ui) {
 #[scene]
 fn long_location(ctx: &mut SceneCtx, ui: &mut Ui) {
     state_stages(ctx, ui, fixtures::long_location);
-}
-
-/// The 320×240 panel, which has no bucket: it draws the Small layout.
-#[scene("BMM100")]
-fn bmm100(ctx: &mut SceneCtx, ui: &mut Ui) {
-    let state = pick_state(ctx);
-    let params = widget_params(ctx);
-    system_settings(ctx);
-    let (width, height) = BMM100_VIEWPORT;
-    let view = state(fixtures::rectangular(width, height), params);
-    ctx.node_stage(ui, BMM100_VIEWPORT, move || weather_view(&view));
 }

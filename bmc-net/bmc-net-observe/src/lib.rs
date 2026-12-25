@@ -49,14 +49,6 @@ enum WifiMode {
     Unknown,
 }
 
-/// Setup-AP interfaces with no `uci` wireless section (the ESP32 AP), which
-/// would otherwise report as `Unknown` and outrank a real wireless uplink.
-const KNOWN_AP_INTERFACES: &[&str] = &["ethap0"];
-
-/// The ESP32 setup firmware's station netdev: it has no wireless section either,
-/// and a name that does not start with `wlan`, so it would otherwise pass for the cable.
-const KNOWN_STATION_INTERFACES: &[&str] = &["ethsta0"];
-
 /// Uplink preference, best first. The order is the product decision: the
 /// cable when it is plugged in, else the WiFi station, else whatever else has
 /// an address, and a setup AP only when nothing else does.
@@ -74,10 +66,7 @@ enum UplinkRank {
 fn uplink_rank(name: &str, mode: WifiMode) -> UplinkRank {
     match mode {
         WifiMode::Ap => UplinkRank::Ap,
-        // The ESP32 AP has no wireless section, so it is known by name.
-        WifiMode::Unknown if KNOWN_AP_INTERFACES.contains(&name) => UplinkRank::Ap,
         WifiMode::Station => UplinkRank::Station,
-        WifiMode::Unknown if KNOWN_STATION_INTERFACES.contains(&name) => UplinkRank::Station,
         WifiMode::Unknown if !name.starts_with("wlan") => UplinkRank::Wired,
         WifiMode::Unknown => UplinkRank::Unclassified,
     }
@@ -164,7 +153,7 @@ fn pick_interface<'a>(
         .map(|(name, _)| *name)
 }
 
-/// Like [`pick_interface`] but never an AP (by mode, or the ESP32 AP by name):
+/// Like [`pick_interface`] but never an AP:
 /// the setup AP's own address is not an uplink, and a setup flow watching for
 /// "the device got an IP" must not trigger on it. Unknown-mode interfaces stay
 /// eligible, since the wireless status cannot classify a non-WiFi uplink and it
@@ -596,29 +585,10 @@ mod tests {
     }
 
     #[test]
-    fn the_esp32_setup_ap_never_shadows_a_wifi_uplink() {
-        // `ethap0` (the ESP32 setup AP) arrives as `Unknown`; it must not
-        // outrank the station carrying the real uplink.
-        let interfaces = vec![
-            v4("ethap0", Ipv4Addr::new(10, 0, 0, 21)),
-            v4("wlan0", Ipv4Addr::new(192, 168, 1, 106)),
-        ];
-        let modes = HashMap::from([("wlan0".to_owned(), WifiMode::Station)]);
-        assert_eq!(pick_interface(&interfaces, &modes), Some("wlan0"));
-    }
-
-    #[test]
-    fn the_esp32_setup_station_is_not_taken_for_the_cable() {
-        assert_eq!(
-            uplink_rank("ethsta0", WifiMode::Unknown),
-            UplinkRank::Station
-        );
-    }
-
-    #[test]
     fn the_setup_ap_is_used_when_it_is_the_only_address() {
-        let interfaces = vec![v4("ethap0", Ipv4Addr::new(10, 0, 0, 21))];
-        assert_eq!(pick_interface(&interfaces, &HashMap::new()), Some("ethap0"));
+        let interfaces = vec![v4("wlan0", Ipv4Addr::new(10, 0, 0, 21))];
+        let modes = HashMap::from([("wlan0".to_owned(), WifiMode::Ap)]);
+        assert_eq!(pick_interface(&interfaces, &modes), Some("wlan0"));
     }
 
     #[test]
@@ -846,23 +816,6 @@ header
         assert_eq!(
             pick_station_ipv4(&interfaces, &modes),
             Some(Ipv4Addr::new(192, 168, 1, 5))
-        );
-    }
-
-    #[test]
-    fn the_esp32_setup_ap_is_never_the_station_address() {
-        // `ethap0` has no wireless section and no mode, so only its name says
-        // it is the setup AP; `station_ipv4` must skip it like `ipv4` does.
-        let interfaces = vec![v4("ethap0", Ipv4Addr::new(10, 0, 0, 21))];
-        assert_eq!(pick_station_ipv4(&interfaces, &HashMap::new()), None);
-        let interfaces = vec![
-            v4("ethap0", Ipv4Addr::new(10, 0, 0, 21)),
-            v4("wlan0", Ipv4Addr::new(192, 168, 1, 106)),
-        ];
-        let modes = HashMap::from([("wlan0".to_owned(), WifiMode::Station)]);
-        assert_eq!(
-            pick_station_ipv4(&interfaces, &modes),
-            Some(Ipv4Addr::new(192, 168, 1, 106))
         );
     }
 
