@@ -34,7 +34,7 @@ use axum_extra::extract::cookie::Cookie;
 use bmc_button::{ButtonEventStream, Buttons};
 use bmc_grpc::web::{
     InitialSetupServiceClient, NetworkConfig, NetworkConfigStatic, NetworkServiceClient,
-    SettingsRequest, UpgradeServiceClient, network_config::Protocol,
+    SettingsRequest, SystemServiceClient, UpgradeServiceClient, network_config::Protocol,
 };
 use bmc_led::led_driver::LedDriver;
 use bmc_net::mock::MockNetworkManager;
@@ -401,6 +401,36 @@ async fn production_routes_reach_the_network_handler() {
         })
         .await
         .expect("BUG: the production route reaches the network handler");
+}
+
+#[tokio::test]
+async fn system_and_network_mutations_without_a_session_are_refused() {
+    let (_tempdir, router) = production_router(Product::Bmc100).await;
+    let dhcp = NetworkConfig {
+        protocol: Some(Protocol::Dhcp(Empty::default())),
+    };
+
+    for (protocol, config) in [("gRPC", grpc()), ("gRPC-Web", grpc_web())] {
+        let reboot = SystemServiceClient::new(transport(router.clone()), config.clone())
+            .reboot(Empty::default())
+            .await
+            .expect_err("a reboot without a session is refused");
+        assert_eq!(
+            reboot.code,
+            ErrorCode::Unauthenticated,
+            "{protocol}: reboot"
+        );
+
+        let network = NetworkServiceClient::new(transport(router.clone()), config)
+            .set_network_config(dhcp.clone())
+            .await
+            .expect_err("a network change without a session is refused");
+        assert_eq!(
+            network.code,
+            ErrorCode::Unauthenticated,
+            "{protocol}: network"
+        );
+    }
 }
 
 #[tokio::test]
