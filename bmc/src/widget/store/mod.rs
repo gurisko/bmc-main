@@ -281,28 +281,62 @@ impl<T: FirmwareIndex, U: BmcManager> WidgetRemoval for Profile<T, U> {
         package: String,
         uid: Option<uuid::Uuid>,
     ) -> Result<(), CatalogueChangeError> {
-        let scenes = self.scenes.clone();
-        let off_its_scenes = async move {
-            let Some(uid) = uid else {
-                return Ok(());
-            };
-            scenes
-                .remove_widget_everywhere(uid)
-                .await
-                .map(drop)
-                .map_err(|error| {
-                    warn!(?error, %uid, "could not take the widget off its scenes");
-                    if matches!(error, SceneError::Reloading | SceneError::Previewed) {
-                        CatalogueChangeError::Busy
-                    } else {
-                        CatalogueChangeError::Failed
-                    }
-                })
-        };
-        self.service
-            .uninstall_widget_package(package, off_its_scenes)
-            .await
+        remove_from_scenes_and_profile(&self.scenes, &self.service, package, uid).await
     }
+}
+
+/// Takes the widget of the installed package `package` off every scene, then removes the package.
+/// Refuses a package that is not a widget a user may remove, and one whose widget has no uid,
+/// whose tiles would outlive it.
+pub(crate) async fn remove_widget_package<T: FirmwareIndex, U: BmcManager>(
+    scenes: &Arc<SceneController>,
+    service: &SystemUpgradeService<T, U>,
+    package: String,
+) -> Result<(), CatalogueChangeError> {
+    let profile = Profile {
+        service: service.clone(),
+        scenes: Arc::clone(scenes),
+    };
+    if !profile.removable_packages().await?.contains(&package) {
+        return Err(CatalogueChangeError::NotInstalled);
+    }
+    let Some((uid, _)) = removal_target(&profile, &package) else {
+        warn!(
+            package,
+            "refused to remove a package whose widget has no uid"
+        );
+        return Err(CatalogueChangeError::Failed);
+    };
+    profile.remove(package, uid).await
+}
+
+async fn remove_from_scenes_and_profile<T: FirmwareIndex, U: BmcManager>(
+    scenes: &Arc<SceneController>,
+    service: &SystemUpgradeService<T, U>,
+    package: String,
+    uid: Option<uuid::Uuid>,
+) -> Result<(), CatalogueChangeError> {
+    let scenes = Arc::clone(scenes);
+    let off_its_scenes = async move {
+        let Some(uid) = uid else {
+            return Ok(());
+        };
+        scenes
+            .remove_widget_everywhere(uid)
+            .await
+            .map(drop)
+            .map_err(|error| {
+                warn!(?error, %uid, "could not take the widget off its scenes");
+                if matches!(error, SceneError::Reloading | SceneError::Previewed) {
+                    CatalogueChangeError::Busy
+                } else {
+                    CatalogueChangeError::Failed
+                }
+            })
+    };
+    service
+        .uninstall_widget_package(package, off_its_scenes)
+        .await
 }
 
 /// Uninstall `package` for the widget `instance_id` once the user allows it,
@@ -379,9 +413,11 @@ fn uninstall_status(removed: Result<(), CatalogueChangeError>) -> WidgetInstallS
         Ok(()) => WidgetInstallStatus::Succeeded,
         Err(CatalogueChangeError::Busy) => WidgetInstallStatus::Busy,
         Err(CatalogueChangeError::NotInstalled) => WidgetInstallStatus::Unavailable,
-        Err(CatalogueChangeError::Failed | CatalogueChangeError::NotForThisFirmware) => {
-            WidgetInstallStatus::Failed
-        }
+        Err(
+            CatalogueChangeError::Failed
+            | CatalogueChangeError::NotForThisFirmware
+            | CatalogueChangeError::NeedsSystemUpdate,
+        ) => WidgetInstallStatus::Failed,
     }
 }
 
@@ -605,8 +641,11 @@ fn install_status(installed: Result<(), CatalogueChangeError>) -> WidgetInstallS
     match installed {
         Ok(()) => WidgetInstallStatus::Succeeded,
         Err(CatalogueChangeError::Busy) => WidgetInstallStatus::Busy,
-        // The running firmware's index dropped the package after the store checked it.
-        Err(CatalogueChangeError::NotForThisFirmware) => WidgetInstallStatus::NeedsFirmware,
+        // The running firmware's index dropped the package after the store checked it,
+        // or carries only a build for a newer core.
+        Err(CatalogueChangeError::NotForThisFirmware | CatalogueChangeError::NeedsSystemUpdate) => {
+            WidgetInstallStatus::NeedsFirmware
+        }
         Err(CatalogueChangeError::Failed | CatalogueChangeError::NotInstalled) => {
             WidgetInstallStatus::Failed
         }

@@ -243,3 +243,90 @@ fn widgets_scope_holds_a_user_clock_needing_a_newer_core() {
         (vec!["widget-clock".to_owned()], true)
     );
 }
+
+fn listed(name: &str, widgets: &[InstalledWidgetPackage]) -> InstalledWidgetPackage {
+    widgets
+        .iter()
+        .find(|widget| widget.name == name)
+        .cloned()
+        .expect("BUG: the widget is listed")
+}
+
+#[test]
+fn installed_widgets_leave_out_system_packages() {
+    let widgets = installed_widget_packages(&manifest(), None, 1);
+    let mut names: Vec<&str> = widgets.iter().map(|widget| widget.name.as_str()).collect();
+    names.sort_unstable();
+    assert_eq!(names, ["widget-clock", "widget-news", "widget-weather"]);
+}
+
+#[test]
+fn a_system_installed_widget_is_builtin() {
+    let widgets = installed_widget_packages(&manifest(), None, 1);
+    assert_eq!(
+        (
+            listed("widget-clock", &widgets).builtin,
+            listed("widget-weather", &widgets).builtin
+        ),
+        (true, false)
+    );
+}
+
+#[test]
+fn without_an_index_no_update_is_listed() {
+    let widgets = installed_widget_packages(&installed(), None, 1);
+    assert_eq!(listed("widget-weather", &widgets).available_version, None);
+}
+
+#[test]
+fn a_newer_build_is_listed_as_available() {
+    let merged = index(&[
+        ("widget-weather", "1.0.0", "/nix/store/weather-1", 1),
+        ("widget-weather", "1.1.0", "/nix/store/weather-1.1", 1),
+    ]);
+    let weather = listed(
+        "widget-weather",
+        &installed_widget_packages(&installed(), Some(&merged), 1),
+    );
+    assert_eq!(
+        (
+            weather.available_version.as_deref(),
+            weather.needs_system_update
+        ),
+        (Some("1.1.0"), false)
+    );
+}
+
+#[test]
+fn the_installed_build_is_no_update() {
+    let widgets =
+        installed_widget_packages(&installed(), Some(&index_with_weather_for_major_2()), 2);
+    assert_eq!(listed("widget-news", &widgets).available_version, None);
+}
+
+#[test]
+fn a_build_for_another_major_needs_a_system_update() {
+    let widgets =
+        installed_widget_packages(&installed(), Some(&index_with_weather_for_major_2()), 1);
+    let weather = listed("widget-weather", &widgets);
+    assert_eq!(
+        (
+            weather.available_version.as_deref(),
+            weather.needs_system_update
+        ),
+        (Some("2.0.0"), true)
+    );
+}
+
+#[test]
+fn a_build_of_unknown_major_needs_no_system_update() {
+    let merged = index(&[
+        ("widget-weather", "1.0.0", "/nix/store/weather-1", 1),
+        ("widget-weather", "1.1.0", "/nix/store/weather-1.1", 0),
+    ]);
+    let weather = listed(
+        "widget-weather",
+        &installed_widget_packages(&installed(), Some(&merged), 1),
+    );
+    assert!(!weather.needs_system_update);
+}

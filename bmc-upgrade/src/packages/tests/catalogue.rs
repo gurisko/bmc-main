@@ -469,3 +469,61 @@ fn protocol_major_defaults_to_zero() {
         0
     );
 }
+
+/// A profile holding `core`, and a feed serving `widget-weather` built for protocol `major`.
+async fn feed_with_weather_for_major(dir: &Path, major: u16) -> NixUpgradeConfig {
+    let servers = dir.join("servers.json");
+    write_base_manifest_raw(
+        &dir.join("profile"),
+        &[("core", "1.0.0", "/nix/store/core-installed")],
+    );
+    let index = format!(
+        r#"{{"version":{},"provenance":null,"indexes":[],"caches":[],"packages":[{{"name":"widget-weather","version":"1.0.0","store_path":"/nix/store/widget-weather","metadata":{{"wasm_protocol_major":{major}}}}}]}}"#,
+        bmc_nix::index::PACKAGE_INDEX_VERSION,
+    );
+    let base_url = spawn_index_server(index).await;
+    write_enabled_server(&servers, &base_url);
+    test_nix_config(dir, &servers)
+}
+
+#[tokio::test]
+async fn an_install_of_a_widget_for_another_protocol_major_needs_a_system_update() {
+    let dir = tempfile::tempdir().expect("BUG: tempdir");
+    let store = RecordingStore::default();
+    let upgrader = PackageUpgrader::with_store(
+        feed_with_weather_for_major(dir.path(), WASM_PROTOCOL_MAJOR + 1).await,
+        store.clone(),
+    );
+
+    let result = upgrader
+        .install_packages(None, &["widget-weather".to_owned()])
+        .await;
+
+    assert!(
+        matches!(&result, Err(ApplyError::NeedsSystemUpdate { package }) if package == "widget-weather"),
+        "got {result:?}"
+    );
+    assert!(
+        store.realized().is_empty(),
+        "a refused install fetches nothing"
+    );
+}
+
+#[tokio::test]
+async fn an_install_of_a_widget_of_unknown_protocol_major_goes_ahead() {
+    let dir = tempfile::tempdir().expect("BUG: tempdir");
+    let store = RecordingStore::default();
+    let upgrader = PackageUpgrader::with_store(
+        feed_with_weather_for_major(dir.path(), 0).await,
+        store.clone(),
+    );
+
+    let result = upgrader
+        .install_packages(None, &["widget-weather".to_owned()])
+        .await;
+
+    assert!(
+        matches!(result, Err(ApplyError::Install(_))),
+        "the scripted store fails the realization, got {result:?}"
+    );
+}

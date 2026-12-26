@@ -8,7 +8,7 @@ use super::protocol_major;
 /// Packages every Deck carries, installed by the system rather than the user.
 pub const BUILTIN_PACKAGES: &[&str] = &["widget-clock"];
 
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub enum UpgradeScope {
     /// The core and every widget.
     #[default]
@@ -159,6 +159,50 @@ pub fn hold_widgets_needing_system_update(
     }
     scope.held.extend(held.iter().cloned());
     held
+}
+
+/// An installed widget package, and the build a widget update would move it to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InstalledWidgetPackage {
+    pub name: String,
+    pub version: String,
+    /// Installed by the system, so only a system update changes it.
+    pub builtin: bool,
+    pub available_version: Option<String>,
+    /// The available build is for a protocol major the running core does not speak.
+    pub needs_system_update: bool,
+}
+
+/// Every installed widget package; without `merged` none has an update listed.
+#[must_use]
+pub fn installed_widget_packages(
+    manifest: &Manifest,
+    merged: Option<&MergedIndex>,
+    core_major: u16,
+) -> Vec<InstalledWidgetPackage> {
+    manifest
+        .packages
+        .iter()
+        .filter(|(name, package)| is_widget_package(name, package))
+        .map(|(name, package)| {
+            let update = merged
+                .and_then(|merged| {
+                    bmc_nix::index::resolve_installed_package(merged, name, package).ok()
+                })
+                .filter(|planned| planned.store_path != package.store_path);
+            let needs_system_update = update.as_ref().is_some_and(|planned| {
+                let major = protocol_major(&planned.metadata);
+                major != UNKNOWN_MAJOR && major != core_major
+            });
+            InstalledWidgetPackage {
+                name: name.clone(),
+                version: package.version.clone(),
+                builtin: package.installed_by == InstalledBy::System,
+                available_version: update.map(|planned| planned.version),
+                needs_system_update,
+            }
+        })
+        .collect()
 }
 
 /// The major an installed widget was built for: its index entry's, else its wrapper's.

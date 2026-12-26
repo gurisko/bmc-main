@@ -112,6 +112,7 @@ async fn default_scenario_offers_firmware_and_packages() {
     let response = client
         .check_for_upgrade(CheckForUpgradeRequest {
             install_packages: vec![],
+            ..Default::default()
         })
         .await
         .expect("BUG: check failed")
@@ -141,6 +142,7 @@ async fn up_to_date_returns_empty_response() {
     let response = client
         .check_for_upgrade(CheckForUpgradeRequest {
             install_packages: vec![],
+            ..Default::default()
         })
         .await
         .expect("BUG: check failed")
@@ -157,6 +159,7 @@ async fn fetch_failed_surfaces_grpc_error() {
     let status = client
         .check_for_upgrade(CheckForUpgradeRequest {
             install_packages: vec![],
+            ..Default::default()
         })
         .await
         .expect_err("package fetch failure must surface as a gRPC error");
@@ -171,6 +174,7 @@ async fn precondition_failure_surfaces_failed_precondition() {
     let status = client
         .check_for_upgrade(CheckForUpgradeRequest {
             install_packages: vec![],
+            ..Default::default()
         })
         .await
         .expect_err("a non-transient package precondition must surface as a gRPC error");
@@ -185,6 +189,7 @@ async fn check_error_surfaces_grpc_error() {
     let status = client
         .check_for_upgrade(CheckForUpgradeRequest {
             install_packages: vec![],
+            ..Default::default()
         })
         .await
         .expect_err("check must fail");
@@ -199,6 +204,7 @@ async fn package_failure_is_not_masked_by_available_firmware() {
     let status = client
         .check_for_upgrade(CheckForUpgradeRequest {
             install_packages: vec![],
+            ..Default::default()
         })
         .await
         .expect_err("package failure must not be masked by firmware availability");
@@ -213,6 +219,7 @@ async fn packages_only_run_completes_all_phases() {
     let response = client
         .check_for_upgrade(CheckForUpgradeRequest {
             install_packages: vec![],
+            ..Default::default()
         })
         .await
         .expect("BUG: check failed")
@@ -285,6 +292,7 @@ async fn packages_restart_action_stops_the_app_after_activation() {
     let response = client
         .check_for_upgrade(CheckForUpgradeRequest {
             install_packages: vec![],
+            ..Default::default()
         })
         .await
         .expect("BUG: check failed")
@@ -349,6 +357,7 @@ async fn firmware_with_packages_streams_nested_package_stages() {
     let response = client
         .check_for_upgrade(CheckForUpgradeRequest {
             install_packages: vec![],
+            ..Default::default()
         })
         .await
         .expect("BUG: check failed")
@@ -412,6 +421,7 @@ async fn packages_apply_fail_errors_the_stream() {
     let response = client
         .check_for_upgrade(CheckForUpgradeRequest {
             install_packages: vec![],
+            ..Default::default()
         })
         .await
         .expect("BUG: check failed")
@@ -443,6 +453,7 @@ async fn firmware_success_closes_the_stream_cleanly_then_reboots() {
     let response = client
         .check_for_upgrade(CheckForUpgradeRequest {
             install_packages: vec![],
+            ..Default::default()
         })
         .await
         .expect("BUG: check failed")
@@ -511,6 +522,7 @@ async fn firmware_success_with_install_consumes_the_handoff() {
     let response = client
         .check_for_upgrade(CheckForUpgradeRequest {
             install_packages: vec!["widget-flip-clock".to_owned()],
+            ..Default::default()
         })
         .await
         .expect("BUG: check failed")
@@ -579,6 +591,7 @@ async fn firmware_download_fail_errors_the_stream() {
     let response = client
         .check_for_upgrade(CheckForUpgradeRequest {
             install_packages: vec![],
+            ..Default::default()
         })
         .await
         .expect("BUG: check failed")
@@ -610,6 +623,7 @@ async fn firmware_hash_mismatch_errors_the_stream() {
     let response = client
         .check_for_upgrade(CheckForUpgradeRequest {
             install_packages: vec![],
+            ..Default::default()
         })
         .await
         .expect("BUG: check failed")
@@ -639,6 +653,7 @@ async fn firmware_apply_fail_errors_after_verify() {
     let response = client
         .check_for_upgrade(CheckForUpgradeRequest {
             install_packages: vec![],
+            ..Default::default()
         })
         .await
         .expect("BUG: check failed")
@@ -670,6 +685,7 @@ async fn failed_firmware_apply_leaves_no_pending_install_handoff() {
     let response = client
         .check_for_upgrade(CheckForUpgradeRequest {
             install_packages: vec!["widget-flip-clock".to_owned()],
+            ..Default::default()
         })
         .await
         .expect("BUG: check failed")
@@ -737,7 +753,10 @@ async fn an_unchanged_check_keeps_the_upgrade_id_and_a_different_one_evicts_it()
     let client = upgrade_client(&mut mock).await;
     let check = async |install_packages: Vec<String>| {
         client
-            .check_for_upgrade(CheckForUpgradeRequest { install_packages })
+            .check_for_upgrade(CheckForUpgradeRequest {
+                install_packages,
+                ..Default::default()
+            })
             .await
             .expect("BUG: check failed")
             .into_owned()
@@ -779,6 +798,7 @@ async fn a_changed_scenario_retires_the_offer_and_the_new_one_runs() {
         client
             .check_for_upgrade(CheckForUpgradeRequest {
                 install_packages: vec![],
+                ..Default::default()
             })
             .await
             .expect("BUG: check failed")
@@ -832,6 +852,7 @@ async fn check_during_a_running_upgrade_reports_in_progress() {
     let upgrade_id = client
         .check_for_upgrade(CheckForUpgradeRequest {
             install_packages: vec![],
+            ..Default::default()
         })
         .await
         .expect("BUG: check failed")
@@ -851,6 +872,7 @@ async fn check_during_a_running_upgrade_reports_in_progress() {
     let status = concurrent
         .check_for_upgrade(CheckForUpgradeRequest {
             install_packages: vec![],
+            ..Default::default()
         })
         .await
         .expect_err("a check during a running upgrade must be refused");
@@ -864,6 +886,7 @@ async fn scenario_flip_changes_next_check() {
     let response = client
         .check_for_upgrade(CheckForUpgradeRequest {
             install_packages: vec![],
+            ..Default::default()
         })
         .await
         .expect("BUG: check failed")
@@ -880,6 +903,7 @@ async fn scenario_flip_changes_next_check() {
     let response = client
         .check_for_upgrade(CheckForUpgradeRequest {
             install_packages: vec![],
+            ..Default::default()
         })
         .await
         .expect("BUG: check failed")
@@ -909,6 +933,7 @@ async fn a_changed_profile_retires_the_packages_offer_and_the_new_one_runs() {
         client
             .check_for_upgrade(CheckForUpgradeRequest {
                 install_packages: vec![],
+                ..Default::default()
             })
             .await
             .expect("BUG: check failed")
@@ -963,6 +988,7 @@ async fn a_shared_id_starts_once_and_is_busy_while_it_runs() {
         client
             .check_for_upgrade(CheckForUpgradeRequest {
                 install_packages: vec![],
+                ..Default::default()
             })
             .await
             .expect("BUG: check failed")
@@ -1123,6 +1149,7 @@ async fn check_surfaces_requested_install_over_grpc() {
     let response = client
         .check_for_upgrade(CheckForUpgradeRequest {
             install_packages: vec!["widget-flip-clock".to_owned()],
+            ..Default::default()
         })
         .await
         .expect("BUG: check failed")
@@ -1147,6 +1174,7 @@ async fn unknown_install_target_is_rejected_over_grpc() {
     let status = client
         .check_for_upgrade(CheckForUpgradeRequest {
             install_packages: vec!["widget-nope".to_owned()],
+            ..Default::default()
         })
         .await
         .expect_err("an unknown install target must surface as a gRPC error");
@@ -1169,6 +1197,7 @@ async fn install_when_up_to_date_offers_the_widget() {
     let response = client
         .check_for_upgrade(CheckForUpgradeRequest {
             install_packages: vec!["widget-flip-clock".to_owned()],
+            ..Default::default()
         })
         .await
         .expect("BUG: check failed")
@@ -1220,6 +1249,7 @@ async fn multi_package_install_marks_all_installed_over_grpc() {
     let response = client
         .check_for_upgrade(CheckForUpgradeRequest {
             install_packages: vec!["widget-flip-clock".to_owned(), "widget-weather".to_owned()],
+            ..Default::default()
         })
         .await
         .expect("BUG: check failed")
@@ -1283,6 +1313,7 @@ async fn install_run_marks_widget_installed_over_grpc() {
     let response = client
         .check_for_upgrade(CheckForUpgradeRequest {
             install_packages: vec!["widget-flip-clock".to_owned()],
+            ..Default::default()
         })
         .await
         .expect("BUG: check failed")
@@ -1353,6 +1384,7 @@ async fn installed_widget_becomes_available_without_restart() {
     let response = client
         .check_for_upgrade(CheckForUpgradeRequest {
             install_packages: vec!["widget-flip-clock".to_owned()],
+            ..Default::default()
         })
         .await
         .expect("BUG: check failed")

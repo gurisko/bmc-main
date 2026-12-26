@@ -35,14 +35,16 @@ pub struct PackageOffer {
     pub preview: PackagesPreview,
     /// What the check planned, so the apply moves the same packages.
     pub scope: crate::packages::UpgradeScope,
+    /// Applying it would leave the profile as it is; it only reports widgets held back.
+    pub changes_nothing: bool,
 }
 
 impl PackageOffer {
-    /// Digests the index and the installed profile as the check saw them. The preview's size
-    /// estimates come from the store and are left out on purpose.
+    /// Digests the index, the installed profile and the scope as the check saw them.
+    /// The preview's size estimates come from the store and are left out on purpose.
     #[must_use]
     pub fn plan_digest(&self) -> u64 {
-        digest(&(&self.index, &self.manifest))
+        digest(&(&self.index, &self.manifest, &self.scope))
     }
 }
 
@@ -114,6 +116,7 @@ where
 {
     let packages = packages.await?;
     let packages_preview = packages.as_ref().map(|packages| packages.preview.clone());
+    let packages = packages.filter(|packages| !packages.changes_nothing);
     let (upgrade, disruption) = if let Some(firmware) = firmware.clone() {
         (
             Some(UpgradeOffer::Firmware {

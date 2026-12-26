@@ -44,6 +44,11 @@
     "translation": "[Ŧħīş ẇīḓɠḗḗŧ ḓǿǿḗḗş ƞǿǿŧ şŭŭƥƥǿǿřŧ ŧħȧȧŧ şīẑḗḗ.]",
     "description": "Error when placing a widget at a size it cannot draw itself in"
   },
+  "/CCXhdkjUQ": {
+    "source": "Another update or install is running. Try again when it finishes.",
+    "translation": "[Ȧƞǿǿŧħḗḗř ŭŭƥḓȧȧŧḗḗ ǿǿř īƞşŧȧȧŀŀ īş řŭŭƞƞīƞɠ. Ŧřẏ ȧȧɠȧȧīƞ ẇħḗḗƞ īŧ ƒīƞīşħḗḗş.]",
+    "description": "Error when a widget is installed or removed while a system update or another widget change runs"
+  },
   "/CqPTduXiE": {
     "source": "This is only available at the device settings step of the setup.",
     "translation": "[Ŧħīş īş ǿǿƞŀẏ ȧȧṽȧȧīŀȧȧƀŀḗḗ ȧȧŧ ŧħḗḗ ḓḗḗṽīƈḗḗ şḗḗŧŧīƞɠş şŧḗḗƥ ǿǿƒ ŧħḗḗ şḗḗŧŭŭƥ.]",
@@ -274,6 +279,11 @@
     "translation": "[Şƈȧȧƞ ŧħḗḗ ƈǿǿḓḗḗ!]",
     "description": "Device-info setup, second line of the headline above the QR code"
   },
+  "5KrdCenLWd": {
+    "source": "Combined Scene",
+    "translation": "[Ƈǿǿḿƀīƞḗḗḓ Şƈḗḗƞḗḗ]",
+    "description": "Name of a scene that shows several widgets side by side, in a list of the scenes a widget is on"
+  },
   "5MRDD18SBl": {
     "source": "Connect to {device_name} Wi-Fi",
     "translation": "[Ƈǿǿƞƞḗḗƈŧ ŧǿǿ {device_name} Ẇī-Ƒī]",
@@ -479,6 +489,11 @@
     "translation": "[Ƈǿǿƞŧīƞŭŭḗḗ]",
     "description": "Device-info setup, the confirm button of the dialog titled \"Continue with defaults?\"; keep it short"
   },
+  "9ehOYCnxKv": {
+    "source": "The widget change failed.",
+    "translation": "[Ŧħḗḗ ẇīḓɠḗḗŧ ƈħȧȧƞɠḗḗ ƒȧȧīŀḗḗḓ.]",
+    "description": "Error when installing or removing a widget fails on the device"
+  },
   "A9GCc35KcO": {
     "source": "Fr",
     "translation": "[Ƒř]",
@@ -553,6 +568,11 @@
     "source": "Failed to set the display brightness!",
     "translation": "[Ƒȧȧīŀḗḗḓ ŧǿǿ şḗḗŧ ŧħḗḗ ḓīşƥŀȧȧẏ ƀřīɠħŧƞḗḗşş!]",
     "description": "Error when the device could not apply the screen brightness setting"
+  },
+  "ClGfq3yVAi": {
+    "source": "This widget is not one you installed, so it cannot be removed.",
+    "translation": "[Ŧħīş ẇīḓɠḗḗŧ īş ƞǿǿŧ ǿǿƞḗḗ ẏǿǿŭŭ īƞşŧȧȧŀŀḗḗḓ, şǿǿ īŧ ƈȧȧƞƞǿǿŧ ƀḗḗ řḗḗḿǿǿṽḗḗḓ.]",
+    "description": "Error when removing a widget package that is not installed or came with the system"
   },
   "D8KmcCKRA4": {
     "source": "Couldn't delete the alarm. Try again.",
@@ -1694,6 +1714,11 @@
     "translation": "[Ȧḓḓ ȧȧŀȧȧřḿ]",
     "description": "Settings › Alarms, the button that opens the editor for a new alarm"
   },
+  "fYlHFmKkni": {
+    "source": "This widget needs a newer system. Update the system first.",
+    "translation": "[Ŧħīş ẇīḓɠḗḗŧ ƞḗḗḗḗḓş ȧȧ ƞḗḗẇḗḗř şẏşŧḗḗḿ. Ŭƥḓȧȧŧḗḗ ŧħḗḗ şẏşŧḗḗḿ ƒīřşŧ.]",
+    "description": "Error when installing a widget built for a newer system than the device runs"
+  },
   "faJwJl6HJU": {
     "source": "Failed to get hostname!",
     "translation": "[Ƒȧȧīŀḗḗḓ ŧǿǿ ɠḗḗŧ ħǿǿşŧƞȧȧḿḗḗ!]",
@@ -1723,6 +1748,11 @@
     "source": "{count, plural, one {The duration must be at least {count} second.} other {The duration must be at least {count} seconds.}}",
     "translation": "[{count, plural, one {Ŧħḗḗ ḓŭŭřȧȧŧīǿǿƞ ḿŭŭşŧ ƀḗḗ ȧȧŧ ŀḗḗȧȧşŧ {count} şḗḗƈǿǿƞḓ.} other {Ŧħḗḗ ḓŭŭřȧȧŧīǿǿƞ ḿŭŭşŧ ƀḗḗ ȧȧŧ ŀḗḗȧȧşŧ {count} şḗḗƈǿǿƞḓş.}}]",
     "description": "Error when setting how long a scene shows; count is the fewest seconds allowed"
+  },
+  "gEH1UTfvFV": {
+    "source": "No package server offers this widget for the installed system.",
+    "translation": "[Ƞǿǿ ƥȧȧƈķȧȧɠḗḗ şḗḗřṽḗḗř ǿǿƒƒḗḗřş ŧħīş ẇīḓɠḗḗŧ ƒǿǿř ŧħḗḗ īƞşŧȧȧŀŀḗḗḓ şẏşŧḗḗḿ.]",
+    "description": "Error when installing a widget that the package servers do not offer for the system version the device runs"
   },
   "gNG7kOZl4V": {
     "source": "Couldn't save it",

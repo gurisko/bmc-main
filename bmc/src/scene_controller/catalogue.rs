@@ -6,6 +6,7 @@ use super::{SceneController, SceneError, WidgetSettings};
 use crate::compositor::WidgetInstanceKey;
 use crate::config::ConfigHandle;
 use crate::scene::{Scene, SceneId, SceneKind, WidgetId};
+use crate::widget::WidgetInfo;
 use crate::widget::install_confirm::Requester;
 
 impl SceneController {
@@ -43,6 +44,23 @@ impl SceneController {
     /// How many scenes hold at least one instance of the widget `uid`.
     pub(crate) async fn scenes_with_widget(&self, uid: Uuid) -> usize {
         scenes_holding(&*self.config.read().await, uid).len()
+    }
+
+    /// What the registry knows of the widget the package `package` installed.
+    pub(crate) fn installed_widget_info(&self, package: &str) -> Option<WidgetInfo> {
+        self.registry.installed_by_package(package)
+    }
+
+    /// The kind of each scene holding at least one instance of the widget `uid`, in scene order.
+    pub(crate) async fn kinds_of_scenes_with_widget(&self, uid: Uuid) -> Vec<SceneKind> {
+        self.config
+            .read()
+            .await
+            .scenes()
+            .values()
+            .filter(|scene| holds_widget(scene, uid))
+            .map(|scene| scene.kind.clone())
+            .collect()
     }
 
     /// Takes the widget `uid` off every scene and returns how many scenes that touched.

@@ -247,6 +247,7 @@ impl<T: BmcManager, S: SessionManager, U: FirmwareIndex, V: DisplayBacklightDriv
                 self.system_upgrade_service,
                 self.config_handle.clone(),
                 &self.hardware_capabilities,
+                Arc::clone(&self.scene_controller),
             )))
             .add_service(Arc::new(configuration_service::ConfigurationService::new(
                 self.system_manager,

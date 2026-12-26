@@ -37,8 +37,9 @@ mod scope;
 mod widget_install;
 
 pub use scope::{
-    BUILTIN_PACKAGES, UpgradeScope, WidgetCompatibility, hold_widgets_needing_system_update,
-    is_user_widget, is_widget_package, plan_scope, widget_compatibility,
+    BUILTIN_PACKAGES, InstalledWidgetPackage, UpgradeScope, WidgetCompatibility,
+    hold_widgets_needing_system_update, installed_widget_packages, is_user_widget,
+    is_widget_package, plan_scope, widget_compatibility,
 };
 
 pub use widget_install::{SavedUpload, StagingArea, StagingDir, package_error};
@@ -209,6 +210,8 @@ pub enum ApplyError {
     Install(#[source] bmc_nix::upgrade::InstallError),
     #[error("another package change kept the profile locked")]
     ProfileBusy,
+    #[error("{package} is built for a protocol major the running core does not speak")]
+    NeedsSystemUpdate { package: String },
     #[error("{0}")]
     Failed(String),
 }
@@ -387,6 +390,21 @@ pub trait PackageBackend: Send + Sync + std::fmt::Debug + 'static {
             "this backend removes no packages".to_owned(),
         ))
     }
+    /// The installed profile's manifest.
+    async fn read_manifest(&self) -> Result<bmc_nix::types::Manifest, PackageProbeError> {
+        Err(PackageProbeError::ManifestReadFailed(
+            "this backend keeps no profile".to_owned(),
+        ))
+    }
+    /// The merged package index for `firmware`, the running one when `None`.
+    async fn fetch_index(
+        &self,
+        _firmware: Option<&str>,
+    ) -> Result<bmc_nix::types::MergedIndex, PackageProbeError> {
+        Err(PackageProbeError::IndexFetchFailed(
+            "this backend fetches no index".to_owned(),
+        ))
+    }
     /// Installed widget packages a user may remove, any not installed by the system:
     /// category `widget`, or no category and a widget package's name,
     /// as a package added outside the catalogue has.
@@ -545,6 +563,15 @@ impl<N> PackageUpgrader<N> {
         &self,
         firmware: Option<&str>,
     ) -> Result<(bmc_nix::types::MergedIndex, bmc_nix::types::Manifest), PackageProbeError> {
+        let merged = self.fetch_merged_index(firmware).await?;
+        let base = self.read_profile_manifest()?;
+        Ok((merged, base))
+    }
+
+    async fn fetch_merged_index(
+        &self,
+        firmware: Option<&str>,
+    ) -> Result<bmc_nix::types::MergedIndex, PackageProbeError> {
         // Same convention as the CLI: the read-only shipped default lives
         // next to the runtime config under a literal ".default" suffix.
         let default_path = {
@@ -614,9 +641,7 @@ impl<N> PackageUpgrader<N> {
             }
         };
 
-        let base = self.read_profile_manifest()?;
-
-        Ok((merged, base))
+        Ok(merged)
     }
 }
 
@@ -750,6 +775,7 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
                 ..build_packages_preview(&plan, realize_estimate)
             },
             scope: scope.clone(),
+            changes_nothing: unchanged,
         })
     }
 
@@ -839,6 +865,15 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
             .await
             .map_err(|error| ApplyError::Failed(error.to_string()))?;
         let installs = resolve_installs(&merged, install).map_err(ApplyError::Resolve)?;
+        if let Some(refused) = installs.iter().find(|package| {
+            let major = protocol_major(&package.metadata);
+            major != scope::UNKNOWN_MAJOR && major != WASM_PROTOCOL_MAJOR
+        }) {
+            warn!(package = refused.name, "The package needs a newer core");
+            return Err(ApplyError::NeedsSystemUpdate {
+                package: refused.name.clone(),
+            });
+        }
         self.add_packages(&installs).await
     }
 
@@ -882,6 +917,17 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
             self.forget_removed(&lock, &newly_removed);
         }
         result
+    }
+
+    async fn read_manifest(&self) -> Result<bmc_nix::types::Manifest, PackageProbeError> {
+        self.read_profile_manifest()
+    }
+
+    async fn fetch_index(
+        &self,
+        firmware: Option<&str>,
+    ) -> Result<bmc_nix::types::MergedIndex, PackageProbeError> {
+        self.fetch_merged_index(firmware).await
     }
 
     async fn removable_widget_packages(&self) -> Result<Vec<String>, PackageProbeError> {

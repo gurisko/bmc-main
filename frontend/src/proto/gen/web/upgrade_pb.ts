@@ -25,8 +25,8 @@
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
-import type { Empty, EmptySchema, Timestamp } from "@bufbuild/protobuf/wkt";
-import { file_google_protobuf_empty, file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import type { Empty, EmptySchema, StringValueSchema, Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_empty, file_google_protobuf_timestamp, file_google_protobuf_wrappers } from "@bufbuild/protobuf/wkt";
 import type { WidgetCategory, WidgetSize } from "./scene_management_pb";
 import { file_web_scene_management } from "./scene_management_pb";
 import type { Message } from "@bufbuild/protobuf";
@@ -35,7 +35,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file web/upgrade.proto.
  */
 export const file_web_upgrade: GenFile = /*@__PURE__*/
-  fileDesc("ChF3ZWIvdXBncmFkZS5wcm90bxIPYnJhaWlucy5ibWMud2ViIjMKC1JlbGVhc2VJbmZvEg8KB3ZlcnNpb24YASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkiyQEKD0Zpcm13YXJlVXBncmFkZRIMCgRoYXNoGAEgASgJEg8KB3ZlcnNpb24YAiABKAkSMAoMcmVsZWFzZV9kYXRlGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBITCgtkZXNjcmlwdGlvbhgEIAEoCRIXCg9maWxlX3NpemVfYnl0ZXMYBSABKAQSNwoRcHJldmlvdXNfcmVsZWFzZXMYBiADKAsyHC5icmFpaW5zLmJtYy53ZWIuUmVsZWFzZUluZm8iuwEKDVBhY2thZ2VDaGFuZ2USDAoEbmFtZRgBIAEoCRIZCgx2ZXJzaW9uX2Zyb20YAiABKAlIAIgBARIXCgp2ZXJzaW9uX3RvGAMgASgJSAGIAQESFQoIY2F0ZWdvcnkYBCABKAlIAogBARIWCgljaGFuZ2Vsb2cYBSABKAlIA4gBAUIPCg1fdmVyc2lvbl9mcm9tQg0KC192ZXJzaW9uX3RvQgsKCV9jYXRlZ29yeUIMCgpfY2hhbmdlbG9nItcBChJQYWNrYWdlVXBncmFkZVBsYW4SLwoHY2hhbmdlcxgBIAMoCzIeLmJyYWlpbnMuYm1jLndlYi5QYWNrYWdlQ2hhbmdlEiAKE2Rvd25sb2FkX3NpemVfYnl0ZXMYAiABKARIAIgBARIYCgtibWNfdmVyc2lvbhgDIAEoCUgBiAEBEhoKDWJtY19jaGFuZ2Vsb2cYBCABKAlIAogBAUIWChRfZG93bmxvYWRfc2l6ZV9ieXRlc0IOCgxfYm1jX3ZlcnNpb25CEAoOX2JtY19jaGFuZ2Vsb2ciiAIKF0NoZWNrRm9yVXBncmFkZVJlc3BvbnNlEhcKCnVwZ3JhZGVfaWQYASABKAlIAIgBARI3CghmaXJtd2FyZRgCIAEoCzIgLmJyYWlpbnMuYm1jLndlYi5GaXJtd2FyZVVwZ3JhZGVIAYgBARI6CghwYWNrYWdlcxgDIAEoCzIjLmJyYWlpbnMuYm1jLndlYi5QYWNrYWdlVXBncmFkZVBsYW5IAogBARI2CgpkaXNydXB0aW9uGAQgASgOMiIuYnJhaWlucy5ibWMud2ViLlVwZ3JhZGVEaXNydXB0aW9uQg0KC191cGdyYWRlX2lkQgsKCV9maXJtd2FyZUILCglfcGFja2FnZXMiMgoWQ2hlY2tGb3JVcGdyYWRlUmVxdWVzdBIYChBpbnN0YWxsX3BhY2thZ2VzGAEgAygJIjEKEkluc3RhbGxhYmxlUHJldmlldxINCgVpbWFnZRgBIAEoCRIMCgRzaXplGAIgASgJIuUCChFJbnN0YWxsYWJsZVdpZGdldBIUCgxwYWNrYWdlX25hbWUYASABKAkSCwoDdWlkGAIgASgJEg8KB3ZlcnNpb24YAyABKAkSFAoMZGlzcGxheV9uYW1lGAQgASgJEhQKB3N1Ym5hbWUYBSABKAlIAIgBARIxCghjYXRlZ29yeRgGIAEoDjIfLmJyYWlpbnMuYm1jLndlYi5XaWRnZXRDYXRlZ29yeRIYCgtkZXNjcmlwdGlvbhgHIAEoCUgBiAEBEhEKBGljb24YCCABKAlIAogBARI1CghwcmV2aWV3cxgJIAMoCzIjLmJyYWlpbnMuYm1jLndlYi5JbnN0YWxsYWJsZVByZXZpZXcSNAoPc3VwcG9ydGVkX3NpemVzGAogAygOMhsuYnJhaWlucy5ibWMud2ViLldpZGdldFNpemVCCgoIX3N1Ym5hbWVCDgoMX2Rlc2NyaXB0aW9uQgcKBV9pY29uIlQKHUdldEluc3RhbGxhYmxlV2lkZ2V0c1Jlc3BvbnNlEjMKB3dpZGdldHMYASADKAsyIi5icmFpaW5zLmJtYy53ZWIuSW5zdGFsbGFibGVXaWRnZXQiKQoTU3RhcnRVcGdyYWRlUmVxdWVzdBISCgp1cGdyYWRlX2lkGAEgASgJIl0KF1VwZ3JhZGVEb3dubG9hZFByb2dyZXNzEhgKEGRvd25sb2FkZWRfYnl0ZXMYASABKAQSGAoLdG90YWxfYnl0ZXMYAiABKARIAIgBAUIOCgxfdG90YWxfYnl0ZXMihAIKD1VwZ3JhZGVQcm9ncmVzcxI8Cghkb3dubG9hZBgBIAEoCzIoLmJyYWlpbnMuYm1jLndlYi5VcGdyYWRlRG93bmxvYWRQcm9ncmVzc0gAEj0KDXBhY2thZ2VfcGhhc2UYAiABKA4yJC5icmFpaW5zLmJtYy53ZWIuUGFja2FnZVVwZ3JhZGVQaGFzZUgAEj8KDmZpcm13YXJlX3BoYXNlGAMgASgOMiUuYnJhaWlucy5ibWMud2ViLkZpcm13YXJlVXBncmFkZVBoYXNlSAASKgoIZmluaXNoZWQYBCABKAsyFi5nb29nbGUucHJvdG9idWYuRW1wdHlIAEIHCgVldmVudCIoChVTZXRBdXRvVXBncmFkZVJlcXVlc3QSDwoHZW5hYmxlZBgBIAEoCCIpChZHZXRBdXRvVXBncmFkZVJlc3BvbnNlEg8KB2VuYWJsZWQYASABKAgqegoRVXBncmFkZURpc3J1cHRpb24SIgoeVVBHUkFERV9ESVNSVVBUSU9OX1VOU1BFQ0lGSUVEEAASIgoeVVBHUkFERV9ESVNSVVBUSU9OX0FQUF9SRVNUQVJUEAESHQoZVVBHUkFERV9ESVNSVVBUSU9OX1JFQk9PVBACKtABChNQYWNrYWdlVXBncmFkZVBoYXNlEiUKIVBBQ0tBR0VfVVBHUkFERV9QSEFTRV9VTlNQRUNJRklFRBAAEiMKH1BBQ0tBR0VfVVBHUkFERV9QSEFTRV9SRUFMSVpJTkcQARIjCh9QQUNLQUdFX1VQR1JBREVfUEhBU0VfVkVSSUZZSU5HEAISIgoeUEFDS0FHRV9VUEdSQURFX1BIQVNFX0JVSUxESU5HEAMSJAogUEFDS0FHRV9VUEdSQURFX1BIQVNFX0FDVElWQVRJTkcQBCqxAQoURmlybXdhcmVVcGdyYWRlUGhhc2USJgoiRklSTVdBUkVfVVBHUkFERV9QSEFTRV9VTlNQRUNJRklFRBAAEiYKIkZJUk1XQVJFX1VQR1JBREVfUEhBU0VfRE9XTkxPQURJTkcQARIkCiBGSVJNV0FSRV9VUEdSQURFX1BIQVNFX1ZFUklGWUlORxACEiMKH0ZJUk1XQVJFX1VQR1JBREVfUEhBU0VfQVBQTFlJTkcQAzLWAwoOVXBncmFkZVNlcnZpY2USZAoPQ2hlY2tGb3JVcGdyYWRlEicuYnJhaWlucy5ibWMud2ViLkNoZWNrRm9yVXBncmFkZVJlcXVlc3QaKC5icmFpaW5zLmJtYy53ZWIuQ2hlY2tGb3JVcGdyYWRlUmVzcG9uc2USXwoVR2V0SW5zdGFsbGFibGVXaWRnZXRzEhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5Gi4uYnJhaWlucy5ibWMud2ViLkdldEluc3RhbGxhYmxlV2lkZ2V0c1Jlc3BvbnNlElgKDFN0YXJ0VXBncmFkZRIkLmJyYWlpbnMuYm1jLndlYi5TdGFydFVwZ3JhZGVSZXF1ZXN0GiAuYnJhaWlucy5ibWMud2ViLlVwZ3JhZGVQcm9ncmVzczABElAKDlNldEF1dG9VcGdyYWRlEiYuYnJhaWlucy5ibWMud2ViLlNldEF1dG9VcGdyYWRlUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRJRCg5HZXRBdXRvVXBncmFkZRIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRonLmJyYWlpbnMuYm1jLndlYi5HZXRBdXRvVXBncmFkZVJlc3BvbnNlYgZwcm90bzM", [file_google_protobuf_empty, file_google_protobuf_timestamp, file_web_scene_management]);
+  fileDesc("ChF3ZWIvdXBncmFkZS5wcm90bxIPYnJhaWlucy5ibWMud2ViIjMKC1JlbGVhc2VJbmZvEg8KB3ZlcnNpb24YASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkiyQEKD0Zpcm13YXJlVXBncmFkZRIMCgRoYXNoGAEgASgJEg8KB3ZlcnNpb24YAiABKAkSMAoMcmVsZWFzZV9kYXRlGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBITCgtkZXNjcmlwdGlvbhgEIAEoCRIXCg9maWxlX3NpemVfYnl0ZXMYBSABKAQSNwoRcHJldmlvdXNfcmVsZWFzZXMYBiADKAsyHC5icmFpaW5zLmJtYy53ZWIuUmVsZWFzZUluZm8iuwEKDVBhY2thZ2VDaGFuZ2USDAoEbmFtZRgBIAEoCRIZCgx2ZXJzaW9uX2Zyb20YAiABKAlIAIgBARIXCgp2ZXJzaW9uX3RvGAMgASgJSAGIAQESFQoIY2F0ZWdvcnkYBCABKAlIAogBARIWCgljaGFuZ2Vsb2cYBSABKAlIA4gBAUIPCg1fdmVyc2lvbl9mcm9tQg0KC192ZXJzaW9uX3RvQgsKCV9jYXRlZ29yeUIMCgpfY2hhbmdlbG9nIpkCChJQYWNrYWdlVXBncmFkZVBsYW4SLwoHY2hhbmdlcxgBIAMoCzIeLmJyYWlpbnMuYm1jLndlYi5QYWNrYWdlQ2hhbmdlEiAKE2Rvd25sb2FkX3NpemVfYnl0ZXMYAiABKARIAIgBARIYCgtibWNfdmVyc2lvbhgDIAEoCUgBiAEBEhoKDWJtY19jaGFuZ2Vsb2cYBCABKAlIAogBARIcChR3aWRnZXRzX3N0b3Bfd29ya2luZxgFIAMoCRIiChp3aWRnZXRzX25lZWRfc3lzdGVtX3VwZGF0ZRgGIAMoCUIWChRfZG93bmxvYWRfc2l6ZV9ieXRlc0IOCgxfYm1jX3ZlcnNpb25CEAoOX2JtY19jaGFuZ2Vsb2ciiAIKF0NoZWNrRm9yVXBncmFkZVJlc3BvbnNlEhcKCnVwZ3JhZGVfaWQYASABKAlIAIgBARI3CghmaXJtd2FyZRgCIAEoCzIgLmJyYWlpbnMuYm1jLndlYi5GaXJtd2FyZVVwZ3JhZGVIAYgBARI6CghwYWNrYWdlcxgDIAEoCzIjLmJyYWlpbnMuYm1jLndlYi5QYWNrYWdlVXBncmFkZVBsYW5IAogBARI2CgpkaXNydXB0aW9uGAQgASgOMiIuYnJhaWlucy5ibWMud2ViLlVwZ3JhZGVEaXNydXB0aW9uQg0KC191cGdyYWRlX2lkQgsKCV9maXJtd2FyZUILCglfcGFja2FnZXMieAoWQ2hlY2tGb3JVcGdyYWRlUmVxdWVzdBIYChBpbnN0YWxsX3BhY2thZ2VzGAEgAygJEiwKBXNjb3BlGAIgASgOMh0uYnJhaWlucy5ibWMud2ViLlVwZ3JhZGVTY29wZRIWCg51cGRhdGVfd2lkZ2V0cxgDIAMoCSIxChJJbnN0YWxsYWJsZVByZXZpZXcSDQoFaW1hZ2UYASABKAkSDAoEc2l6ZRgCIAEoCSLlAgoRSW5zdGFsbGFibGVXaWRnZXQSFAoMcGFja2FnZV9uYW1lGAEgASgJEgsKA3VpZBgCIAEoCRIPCgd2ZXJzaW9uGAMgASgJEhQKDGRpc3BsYXlfbmFtZRgEIAEoCRIUCgdzdWJuYW1lGAUgASgJSACIAQESMQoIY2F0ZWdvcnkYBiABKA4yHy5icmFpaW5zLmJtYy53ZWIuV2lkZ2V0Q2F0ZWdvcnkSGAoLZGVzY3JpcHRpb24YByABKAlIAYgBARIRCgRpY29uGAggASgJSAKIAQESNQoIcHJldmlld3MYCSADKAsyIy5icmFpaW5zLmJtYy53ZWIuSW5zdGFsbGFibGVQcmV2aWV3EjQKD3N1cHBvcnRlZF9zaXplcxgKIAMoDjIbLmJyYWlpbnMuYm1jLndlYi5XaWRnZXRTaXplQgoKCF9zdWJuYW1lQg4KDF9kZXNjcmlwdGlvbkIHCgVfaWNvbiJUCh1HZXRJbnN0YWxsYWJsZVdpZGdldHNSZXNwb25zZRIzCgd3aWRnZXRzGAEgAygLMiIuYnJhaWlucy5ibWMud2ViLkluc3RhbGxhYmxlV2lkZ2V0IvMBCg9JbnN0YWxsZWRXaWRnZXQSFAoMcGFja2FnZV9uYW1lGAEgASgJEgsKA3VpZBgCIAEoCRIUCgxkaXNwbGF5X25hbWUYAyABKAkSEQoEaWNvbhgEIAEoCUgAiAEBEg8KB3ZlcnNpb24YBSABKAkSHgoRYXZhaWxhYmxlX3ZlcnNpb24YBiABKAlIAYgBARIPCgdidWlsdGluGAcgASgIEhsKE25lZWRzX3N5c3RlbV91cGRhdGUYCCABKAgSFgoOdXNlZF9pbl9zY2VuZXMYCSADKAlCBwoFX2ljb25CFAoSX2F2YWlsYWJsZV92ZXJzaW9uImwKHExpc3RJbnN0YWxsZWRXaWRnZXRzUmVzcG9uc2USMQoHd2lkZ2V0cxgBIAMoCzIgLmJyYWlpbnMuYm1jLndlYi5JbnN0YWxsZWRXaWRnZXQSGQoRY2F0YWxvZ19yZWFjaGFibGUYAiABKAgiKQoTU3RhcnRVcGdyYWRlUmVxdWVzdBISCgp1cGdyYWRlX2lkGAEgASgJIl0KF1VwZ3JhZGVEb3dubG9hZFByb2dyZXNzEhgKEGRvd25sb2FkZWRfYnl0ZXMYASABKAQSGAoLdG90YWxfYnl0ZXMYAiABKARIAIgBAUIOCgxfdG90YWxfYnl0ZXMihAIKD1VwZ3JhZGVQcm9ncmVzcxI8Cghkb3dubG9hZBgBIAEoCzIoLmJyYWlpbnMuYm1jLndlYi5VcGdyYWRlRG93bmxvYWRQcm9ncmVzc0gAEj0KDXBhY2thZ2VfcGhhc2UYAiABKA4yJC5icmFpaW5zLmJtYy53ZWIuUGFja2FnZVVwZ3JhZGVQaGFzZUgAEj8KDmZpcm13YXJlX3BoYXNlGAMgASgOMiUuYnJhaWlucy5ibWMud2ViLkZpcm13YXJlVXBncmFkZVBoYXNlSAASKgoIZmluaXNoZWQYBCABKAsyFi5nb29nbGUucHJvdG9idWYuRW1wdHlIAEIHCgVldmVudCIoChVTZXRBdXRvVXBncmFkZVJlcXVlc3QSDwoHZW5hYmxlZBgBIAEoCCIpChZHZXRBdXRvVXBncmFkZVJlc3BvbnNlEg8KB2VuYWJsZWQYASABKAgqegoRVXBncmFkZURpc3J1cHRpb24SIgoeVVBHUkFERV9ESVNSVVBUSU9OX1VOU1BFQ0lGSUVEEAASIgoeVVBHUkFERV9ESVNSVVBUSU9OX0FQUF9SRVNUQVJUEAESHQoZVVBHUkFERV9ESVNSVVBUSU9OX1JFQk9PVBACKmIKDFVwZ3JhZGVTY29wZRIdChlVUEdSQURFX1NDT1BFX1VOU1BFQ0lGSUVEEAASGAoUVVBHUkFERV9TQ09QRV9TWVNURU0QARIZChVVUEdSQURFX1NDT1BFX1dJREdFVFMQAirQAQoTUGFja2FnZVVwZ3JhZGVQaGFzZRIlCiFQQUNLQUdFX1VQR1JBREVfUEhBU0VfVU5TUEVDSUZJRUQQABIjCh9QQUNLQUdFX1VQR1JBREVfUEhBU0VfUkVBTElaSU5HEAESIwofUEFDS0FHRV9VUEdSQURFX1BIQVNFX1ZFUklGWUlORxACEiIKHlBBQ0tBR0VfVVBHUkFERV9QSEFTRV9CVUlMRElORxADEiQKIFBBQ0tBR0VfVVBHUkFERV9QSEFTRV9BQ1RJVkFUSU5HEAQqsQEKFEZpcm13YXJlVXBncmFkZVBoYXNlEiYKIkZJUk1XQVJFX1VQR1JBREVfUEhBU0VfVU5TUEVDSUZJRUQQABImCiJGSVJNV0FSRV9VUEdSQURFX1BIQVNFX0RPV05MT0FESU5HEAESJAogRklSTVdBUkVfVVBHUkFERV9QSEFTRV9WRVJJRllJTkcQAhIjCh9GSVJNV0FSRV9VUEdSQURFX1BIQVNFX0FQUExZSU5HEAMyyQUKDlVwZ3JhZGVTZXJ2aWNlEmQKD0NoZWNrRm9yVXBncmFkZRInLmJyYWlpbnMuYm1jLndlYi5DaGVja0ZvclVwZ3JhZGVSZXF1ZXN0GiguYnJhaWlucy5ibWMud2ViLkNoZWNrRm9yVXBncmFkZVJlc3BvbnNlEl8KFUdldEluc3RhbGxhYmxlV2lkZ2V0cxIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRouLmJyYWlpbnMuYm1jLndlYi5HZXRJbnN0YWxsYWJsZVdpZGdldHNSZXNwb25zZRJYCgxTdGFydFVwZ3JhZGUSJC5icmFpaW5zLmJtYy53ZWIuU3RhcnRVcGdyYWRlUmVxdWVzdBogLmJyYWlpbnMuYm1jLndlYi5VcGdyYWRlUHJvZ3Jlc3MwARJQCg5TZXRBdXRvVXBncmFkZRImLmJyYWlpbnMuYm1jLndlYi5TZXRBdXRvVXBncmFkZVJlcXVlc3QaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSUQoOR2V0QXV0b1VwZ3JhZGUSFi5nb29nbGUucHJvdG9idWYuRW1wdHkaJy5icmFpaW5zLmJtYy53ZWIuR2V0QXV0b1VwZ3JhZGVSZXNwb25zZRJdChRMaXN0SW5zdGFsbGVkV2lkZ2V0cxIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRotLmJyYWlpbnMuYm1jLndlYi5MaXN0SW5zdGFsbGVkV2lkZ2V0c1Jlc3BvbnNlEkUKDUluc3RhbGxXaWRnZXQSHC5nb29nbGUucHJvdG9idWYuU3RyaW5nVmFsdWUaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSSwoTUmVtb3ZlV2lkZ2V0UGFja2FnZRIcLmdvb2dsZS5wcm90b2J1Zi5TdHJpbmdWYWx1ZRoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eWIGcHJvdG8z", [file_google_protobuf_empty, file_google_protobuf_timestamp, file_google_protobuf_wrappers, file_web_scene_management]);
 
 /**
  * @generated from message braiins.bmc.web.ReleaseInfo
@@ -161,6 +161,20 @@ export type PackageUpgradePlan = Message<"braiins.bmc.web.PackageUpgradePlan"> &
    * @generated from field: optional string bmc_changelog = 4;
    */
   bmcChangelog?: string | undefined;
+
+  /**
+   * Package names of user widgets the core update leaves without a build for its protocol.
+   *
+   * @generated from field: repeated string widgets_stop_working = 5;
+   */
+  widgetsStopWorking: string[];
+
+  /**
+   * Package names of widgets held back because their new build needs a system update first.
+   *
+   * @generated from field: repeated string widgets_need_system_update = 6;
+   */
+  widgetsNeedSystemUpdate: string[];
 };
 
 /**
@@ -216,6 +230,18 @@ export type CheckForUpgradeRequest = Message<"braiins.bmc.web.CheckForUpgradeReq
    * @generated from field: repeated string install_packages = 1;
    */
   installPackages: string[];
+
+  /**
+   * @generated from field: braiins.bmc.web.UpgradeScope scope = 2;
+   */
+  scope: UpgradeScope;
+
+  /**
+   * WIDGETS scope only: the package names to update; empty updates every widget with an update.
+   *
+   * @generated from field: repeated string update_widgets = 3;
+   */
+  updateWidgets: string[];
 };
 
 /**
@@ -332,6 +358,97 @@ export const GetInstallableWidgetsResponseSchema: GenMessage<GetInstallableWidge
   messageDesc(file_web_upgrade, 8);
 
 /**
+ * @generated from message braiins.bmc.web.InstalledWidget
+ */
+export type InstalledWidget = Message<"braiins.bmc.web.InstalledWidget"> & {
+  /**
+   * @generated from field: string package_name = 1;
+   */
+  packageName: string;
+
+  /**
+   * Empty when the device cannot tell which widget the package holds.
+   *
+   * @generated from field: string uid = 2;
+   */
+  uid: string;
+
+  /**
+   * @generated from field: string display_name = 3;
+   */
+  displayName: string;
+
+  /**
+   * @generated from field: optional string icon = 4;
+   */
+  icon?: string | undefined;
+
+  /**
+   * @generated from field: string version = 5;
+   */
+  version: string;
+
+  /**
+   * Absent when there is no update, or the package index was unreachable.
+   *
+   * @generated from field: optional string available_version = 6;
+   */
+  availableVersion?: string | undefined;
+
+  /**
+   * Installed with the system: updated by a system update, never removed.
+   *
+   * @generated from field: bool builtin = 7;
+   */
+  builtin: boolean;
+
+  /**
+   * The available version needs a system update first.
+   *
+   * @generated from field: bool needs_system_update = 8;
+   */
+  needsSystemUpdate: boolean;
+
+  /**
+   * Display names of the scenes the widget is on.
+   *
+   * @generated from field: repeated string used_in_scenes = 9;
+   */
+  usedInScenes: string[];
+};
+
+/**
+ * Describes the message braiins.bmc.web.InstalledWidget.
+ * Use `create(InstalledWidgetSchema)` to create a new message.
+ */
+export const InstalledWidgetSchema: GenMessage<InstalledWidget> = /*@__PURE__*/
+  messageDesc(file_web_upgrade, 9);
+
+/**
+ * @generated from message braiins.bmc.web.ListInstalledWidgetsResponse
+ */
+export type ListInstalledWidgetsResponse = Message<"braiins.bmc.web.ListInstalledWidgetsResponse"> & {
+  /**
+   * @generated from field: repeated braiins.bmc.web.InstalledWidget widgets = 1;
+   */
+  widgets: InstalledWidget[];
+
+  /**
+   * False when the package index was unreachable, so no available version is known.
+   *
+   * @generated from field: bool catalog_reachable = 2;
+   */
+  catalogReachable: boolean;
+};
+
+/**
+ * Describes the message braiins.bmc.web.ListInstalledWidgetsResponse.
+ * Use `create(ListInstalledWidgetsResponseSchema)` to create a new message.
+ */
+export const ListInstalledWidgetsResponseSchema: GenMessage<ListInstalledWidgetsResponse> = /*@__PURE__*/
+  messageDesc(file_web_upgrade, 10);
+
+/**
  * @generated from message braiins.bmc.web.StartUpgradeRequest
  */
 export type StartUpgradeRequest = Message<"braiins.bmc.web.StartUpgradeRequest"> & {
@@ -346,7 +463,7 @@ export type StartUpgradeRequest = Message<"braiins.bmc.web.StartUpgradeRequest">
  * Use `create(StartUpgradeRequestSchema)` to create a new message.
  */
 export const StartUpgradeRequestSchema: GenMessage<StartUpgradeRequest> = /*@__PURE__*/
-  messageDesc(file_web_upgrade, 9);
+  messageDesc(file_web_upgrade, 11);
 
 /**
  * @generated from message braiins.bmc.web.UpgradeDownloadProgress
@@ -368,7 +485,7 @@ export type UpgradeDownloadProgress = Message<"braiins.bmc.web.UpgradeDownloadPr
  * Use `create(UpgradeDownloadProgressSchema)` to create a new message.
  */
 export const UpgradeDownloadProgressSchema: GenMessage<UpgradeDownloadProgress> = /*@__PURE__*/
-  messageDesc(file_web_upgrade, 10);
+  messageDesc(file_web_upgrade, 12);
 
 /**
  * @generated from message braiins.bmc.web.UpgradeProgress
@@ -415,7 +532,7 @@ export type UpgradeProgress = Message<"braiins.bmc.web.UpgradeProgress"> & {
  * Use `create(UpgradeProgressSchema)` to create a new message.
  */
 export const UpgradeProgressSchema: GenMessage<UpgradeProgress> = /*@__PURE__*/
-  messageDesc(file_web_upgrade, 11);
+  messageDesc(file_web_upgrade, 13);
 
 /**
  * @generated from message braiins.bmc.web.SetAutoUpgradeRequest
@@ -432,7 +549,7 @@ export type SetAutoUpgradeRequest = Message<"braiins.bmc.web.SetAutoUpgradeReque
  * Use `create(SetAutoUpgradeRequestSchema)` to create a new message.
  */
 export const SetAutoUpgradeRequestSchema: GenMessage<SetAutoUpgradeRequest> = /*@__PURE__*/
-  messageDesc(file_web_upgrade, 12);
+  messageDesc(file_web_upgrade, 14);
 
 /**
  * @generated from message braiins.bmc.web.GetAutoUpgradeResponse
@@ -449,7 +566,7 @@ export type GetAutoUpgradeResponse = Message<"braiins.bmc.web.GetAutoUpgradeResp
  * Use `create(GetAutoUpgradeResponseSchema)` to create a new message.
  */
 export const GetAutoUpgradeResponseSchema: GenMessage<GetAutoUpgradeResponse> = /*@__PURE__*/
-  messageDesc(file_web_upgrade, 13);
+  messageDesc(file_web_upgrade, 15);
 
 /**
  * @generated from enum braiins.bmc.web.UpgradeDisruption
@@ -476,6 +593,41 @@ export enum UpgradeDisruption {
  */
 export const UpgradeDisruptionSchema: GenEnum<UpgradeDisruption> = /*@__PURE__*/
   enumDesc(file_web_upgrade, 0);
+
+/**
+ * Which installed packages an upgrade may move.
+ *
+ * @generated from enum braiins.bmc.web.UpgradeScope
+ */
+export enum UpgradeScope {
+  /**
+   * The core and every widget.
+   *
+   * @generated from enum value: UPGRADE_SCOPE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * The core and the built-in widgets.
+   * A user's widget moves only where the new core needs a new build of it.
+   *
+   * @generated from enum value: UPGRADE_SCOPE_SYSTEM = 1;
+   */
+  SYSTEM = 1,
+
+  /**
+   * The user's widgets only, within the running system: no firmware is offered.
+   *
+   * @generated from enum value: UPGRADE_SCOPE_WIDGETS = 2;
+   */
+  WIDGETS = 2,
+}
+
+/**
+ * Describes the enum braiins.bmc.web.UpgradeScope.
+ */
+export const UpgradeScopeSchema: GenEnum<UpgradeScope> = /*@__PURE__*/
+  enumDesc(file_web_upgrade, 1);
 
 /**
  * @generated from enum braiins.bmc.web.PackageUpgradePhase
@@ -513,7 +665,7 @@ export enum PackageUpgradePhase {
  * Describes the enum braiins.bmc.web.PackageUpgradePhase.
  */
 export const PackageUpgradePhaseSchema: GenEnum<PackageUpgradePhase> = /*@__PURE__*/
-  enumDesc(file_web_upgrade, 1);
+  enumDesc(file_web_upgrade, 2);
 
 /**
  * @generated from enum braiins.bmc.web.FirmwareUpgradePhase
@@ -544,7 +696,7 @@ export enum FirmwareUpgradePhase {
  * Describes the enum braiins.bmc.web.FirmwareUpgradePhase.
  */
 export const FirmwareUpgradePhaseSchema: GenEnum<FirmwareUpgradePhase> = /*@__PURE__*/
-  enumDesc(file_web_upgrade, 2);
+  enumDesc(file_web_upgrade, 3);
 
 /**
  * @generated from service braiins.bmc.web.UpgradeService
@@ -598,6 +750,38 @@ export const UpgradeService: GenService<{
     methodKind: "unary";
     input: typeof EmptySchema;
     output: typeof GetAutoUpgradeResponseSchema;
+  },
+  /**
+   * The installed widget packages, with the updates the running system's index offers.
+   *
+   * @generated from rpc braiins.bmc.web.UpgradeService.ListInstalledWidgets
+   */
+  listInstalledWidgets: {
+    methodKind: "unary";
+    input: typeof EmptySchema;
+    output: typeof ListInstalledWidgetsResponseSchema;
+  },
+  /**
+   * Installs the catalogue widget package of this name for the running system.
+   * FAILED_PRECONDITION when another upgrade runs or the widget needs a system update first.
+   *
+   * @generated from rpc braiins.bmc.web.UpgradeService.InstallWidget
+   */
+  installWidget: {
+    methodKind: "unary";
+    input: typeof StringValueSchema;
+    output: typeof EmptySchema;
+  },
+  /**
+   * Takes the widget off every scene and removes its package.
+   * NOT_FOUND for a package that is not a widget the user installed, a built-in one included.
+   *
+   * @generated from rpc braiins.bmc.web.UpgradeService.RemoveWidgetPackage
+   */
+  removeWidgetPackage: {
+    methodKind: "unary";
+    input: typeof StringValueSchema;
+    output: typeof EmptySchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_web_upgrade, 0);

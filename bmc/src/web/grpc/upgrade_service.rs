@@ -22,16 +22,18 @@
 use bmc_grpc::web::{
     CheckForUpgradeRequest, CheckForUpgradeResponse, FirmwareUpgrade, FirmwareUpgradePhase,
     GetAutoUpgradeResponse, GetInstallableWidgetsResponse, InstallablePreview, InstallableWidget,
-    PackageChange, PackageUpgradePhase, PackageUpgradePlan, SetAutoUpgradeRequest,
-    StartUpgradeRequest, UpgradeDisruption, UpgradeDownloadProgress, UpgradeProgress,
+    InstalledWidget, ListInstalledWidgetsResponse, PackageChange, PackageUpgradePhase,
+    PackageUpgradePlan, SetAutoUpgradeRequest, StartUpgradeRequest, UpgradeDisruption,
+    UpgradeDownloadProgress, UpgradeProgress, UpgradeScope as WireScope,
     UpgradeService as GrpcUpgradeService, upgrade_progress,
 };
 use bmc_intl::{Intl, format_message};
 use bmc_platform::HardwareCapabilities;
 use bmc_upgrade::autoupgrade::AutoUpgradeConfig;
 use bmc_upgrade::firmware::{FirmwareDownloadError, FirmwareIndex, ReleaseInfo, UpgradeDetail};
-use bmc_upgrade::packages::{PackagePlanFailure, PackageProbeError};
-use buffa_types::google::protobuf::{Empty, Timestamp};
+use bmc_upgrade::packages::{PackagePlanFailure, PackageProbeError, UpgradeScope};
+use buffa::EnumValue;
+use buffa_types::google::protobuf::{Empty, StringValue, Timestamp};
 use chrono::NaiveTime;
 use connectrpc::{
     ConnectError, RequestContext, Response, ServiceRequest, ServiceResult, ServiceStream,
@@ -47,11 +49,13 @@ use super::shared::{StatusExt as _, ToStatus, version_undetected};
 use crate::BmcManager;
 use crate::compositor::UpgradePhase;
 use crate::config::ConfigHandle;
-use crate::scene_controller::PlatformDescriptor;
+use crate::scene::SceneKind;
+use crate::scene_controller::{PlatformDescriptor, SceneController};
 use crate::system_upgrade::{
-    CheckOutcome, Disruption, PackagesPreview, SystemPackageChange, SystemUpgradeError,
-    UpgradeRunState,
+    CatalogueChangeError, CheckOutcome, Disruption, InstalledWidgetPackage, PackagesPreview,
+    SystemPackageChange, SystemUpgradeError, UpgradeRunState,
 };
+use crate::widget::store::remove_widget_package;
 
 pub(crate) struct UpgradeService<T, U>
 where
@@ -61,6 +65,7 @@ where
     system_upgrade: SystemUpgradeService<U, T>,
     config_handle: Arc<RwLock<ConfigHandle>>,
     platform: PlatformDescriptor,
+    scenes: Arc<SceneController>,
     /// Serializes the save-apply-rollback transition in `set_auto_upgrade`;
     /// the config lock alone cannot, since it is released before the
     /// scheduler call.
@@ -76,11 +81,13 @@ where
         system_upgrade: SystemUpgradeService<U, T>,
         config_handle: Arc<RwLock<ConfigHandle>>,
         hardware_capabilities: &HardwareCapabilities,
+        scenes: Arc<SceneController>,
     ) -> Self {
         Self {
             system_upgrade,
             config_handle,
             platform: PlatformDescriptor::from(hardware_capabilities),
+            scenes,
             autoupgrade_transition: Mutex::new(()),
         }
     }
@@ -97,10 +104,11 @@ where
         request: ServiceRequest<'_, CheckForUpgradeRequest>,
     ) -> ServiceResult<CheckForUpgradeResponse> {
         let intl = intl(&ctx);
-        let install = request.to_owned_message().install_packages;
+        let request = request.to_owned_message();
+        let scope = scope_from_wire(request.scope, request.update_widgets);
         let outcome = self
             .system_upgrade
-            .check_for_upgrade(install)
+            .check_for_upgrade(request.install_packages, scope)
             .await
             .or_status(&intl)?;
 
@@ -197,6 +205,130 @@ where
         let enabled = self.config_handle.read().await.autoupgrade().enabled;
         Response::ok(GetAutoUpgradeResponse { enabled })
     }
+
+    async fn list_installed_widgets(
+        &self,
+        ctx: RequestContext,
+        _request: ServiceRequest<'_, Empty>,
+    ) -> ServiceResult<ListInstalledWidgetsResponse> {
+        let intl = intl(&ctx);
+        let (packages, catalog_reachable) = self
+            .system_upgrade
+            .list_installed_widgets()
+            .await
+            .or_status(&intl)?;
+        let mut widgets = Vec::with_capacity(packages.len());
+        for package in packages {
+            widgets.push(self.installed_widget(&intl, package).await);
+        }
+        Response::ok(ListInstalledWidgetsResponse {
+            widgets,
+            catalog_reachable,
+        })
+    }
+
+    async fn install_widget(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, StringValue>,
+    ) -> ServiceResult<Empty> {
+        let intl = intl(&ctx);
+        self.system_upgrade
+            .install_catalogue_widget(request.value.to_owned())
+            .await
+            .or_status(&intl)?;
+        Response::ok(Empty::default())
+    }
+
+    async fn remove_widget_package(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, StringValue>,
+    ) -> ServiceResult<Empty> {
+        let intl = intl(&ctx);
+        remove_widget_package(&self.scenes, &self.system_upgrade, request.value.to_owned())
+            .await
+            .or_status(&intl)?;
+        Response::ok(Empty::default())
+    }
+}
+
+impl<T, U> UpgradeService<T, U>
+where
+    T: BmcManager,
+    U: FirmwareIndex,
+{
+    /// `package` as the registry shows its widget,
+    /// else under its package name with the uid its manifest gives.
+    async fn installed_widget(
+        &self,
+        intl: &Intl,
+        package: InstalledWidgetPackage,
+    ) -> InstalledWidget {
+        let loaded = self.scenes.installed_widget_info(&package.name);
+        let uid = loaded
+            .as_ref()
+            .map(|info| info.manifest.uid)
+            .or_else(|| self.system_upgrade.installed_widget_uid(&package.name));
+        let display_name = loaded
+            .as_ref()
+            .map_or_else(|| package.name.clone(), |info| info.manifest.name.clone());
+        let icon = loaded
+            .as_ref()
+            .filter(|info| info.icon_path.is_some())
+            .map(|info| format!("/widgets/{}/icon", info.manifest.uid));
+        let used_in_scenes = match uid {
+            Some(uid) => self
+                .scenes
+                .kinds_of_scenes_with_widget(uid)
+                .await
+                .into_iter()
+                .map(|kind| scene_name(intl, &kind, &display_name))
+                .collect(),
+            None => Vec::new(),
+        };
+        InstalledWidget {
+            package_name: package.name,
+            uid: uid.map(|uid| uid.to_string()).unwrap_or_default(),
+            display_name,
+            icon,
+            version: package.version,
+            available_version: package.available_version,
+            builtin: package.builtin,
+            needs_system_update: package.needs_system_update,
+            used_in_scenes,
+        }
+    }
+}
+
+/// A fullscreen scene is named after its widget, `widget_name`, as the web app names scenes.
+fn scene_name(intl: &Intl, kind: &SceneKind, widget_name: &str) -> String {
+    match kind {
+        SceneKind::Fullscreen => widget_name.to_owned(),
+        SceneKind::Combined => format_message!(
+            intl,
+            default_message: "Combined Scene",
+            description: "Name of a scene that shows several widgets side by side, in a list of the scenes a widget is on",
+        ),
+    }
+}
+
+/// An unspecified scope, or one this build does not know, moves everything.
+/// The widgets are a set, so their order and repeats do not make another offer.
+fn scope_from_wire(scope: EnumValue<WireScope>, mut update_widgets: Vec<String>) -> UpgradeScope {
+    match scope {
+        EnumValue::Known(WireScope::UPGRADE_SCOPE_SYSTEM) => UpgradeScope::System,
+        EnumValue::Known(WireScope::UPGRADE_SCOPE_WIDGETS) => {
+            update_widgets.sort();
+            update_widgets.dedup();
+            UpgradeScope::Widgets {
+                only: update_widgets,
+            }
+        }
+        EnumValue::Known(WireScope::UPGRADE_SCOPE_UNSPECIFIED) | EnumValue::Unknown(_) => {
+            UpgradeScope::All
+        }
+    }
 }
 
 fn outcome_to_response(outcome: CheckOutcome) -> CheckForUpgradeResponse {
@@ -254,6 +386,8 @@ fn map_package_upgrade_plan(preview: PackagesPreview) -> PackageUpgradePlan {
         download_size_bytes: preview.download_size_bytes,
         bmc_version: preview.bmc_version,
         bmc_changelog: preview.bmc_changelog,
+        widgets_stop_working: preview.widgets_stop_working,
+        widgets_need_system_update: preview.widgets_need_system_update,
     }
 }
 
@@ -452,6 +586,40 @@ impl ToStatus for SystemUpgradeError {
     }
 }
 
+impl ToStatus for CatalogueChangeError {
+    fn to_status(&self, intl: &Intl) -> ConnectError {
+        match self {
+            CatalogueChangeError::Busy => ConnectError::failed_precondition(format_message!(
+                intl,
+                default_message: "Another update or install is running. Try again when it finishes.",
+                description: "Error when a widget is installed or removed while a system update or another widget change runs",
+            )),
+            CatalogueChangeError::NeedsSystemUpdate => {
+                ConnectError::failed_precondition(format_message!(
+                    intl,
+                    default_message: "This widget needs a newer system. Update the system first.",
+                    description: "Error when installing a widget built for a newer system than the device runs",
+                ))
+            }
+            CatalogueChangeError::NotInstalled => ConnectError::not_found(format_message!(
+                intl,
+                default_message: "This widget is not one you installed, so it cannot be removed.",
+                description: "Error when removing a widget package that is not installed or came with the system",
+            )),
+            CatalogueChangeError::NotForThisFirmware => ConnectError::not_found(format_message!(
+                intl,
+                default_message: "No package server offers this widget for the installed system.",
+                description: "Error when installing a widget that the package servers do not offer for the system version the device runs",
+            )),
+            CatalogueChangeError::Failed => ConnectError::internal(format_message!(
+                intl,
+                default_message: "The widget change failed.",
+                description: "Error when installing or removing a widget fails on the device",
+            )),
+        }
+    }
+}
+
 fn firmware_check_failed(intl: &Intl, download: &FirmwareDownloadError) -> String {
     match download {
         FirmwareDownloadError::IndexDownloadFailed => format_message!(
@@ -623,6 +791,18 @@ mod tests {
             .expect_err("BUG: a failed run is the stream's error");
             refusals.push(status_text(&failed_run));
             refusals.push(status_text(&automatic_updates_failed(intl, &"1")));
+            refusals.extend(
+                [
+                    CatalogueChangeError::Busy,
+                    CatalogueChangeError::NotForThisFirmware,
+                    CatalogueChangeError::Failed,
+                    CatalogueChangeError::NotInstalled,
+                    CatalogueChangeError::NeedsSystemUpdate,
+                ]
+                .iter()
+                .map(|error| status_text(&error.to_status(intl))),
+            );
+            refusals.push(scene_name(intl, &SceneKind::Combined, "1"));
             refusals
         });
     }

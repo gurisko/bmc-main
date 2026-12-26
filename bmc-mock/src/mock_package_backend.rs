@@ -535,6 +535,10 @@ impl PackageBackend for MockPackageBackend {
             .unwrap_or(u64::MAX))
     }
 
+    async fn read_manifest(&self) -> Result<bmc_nix::types::Manifest, PackageProbeError> {
+        Ok(self.installed_profile(&scenario::read(&self.scenario_path)))
+    }
+
     async fn probe(
         &self,
         _firmware: Option<&str>,
@@ -585,6 +589,7 @@ impl PackageBackend for MockPackageBackend {
                     manifest,
                     preview,
                     scope: scope.clone(),
+                    changes_nothing: false,
                 })
             }
             // Nothing else changed, but an explicit install still yields a plan
@@ -613,6 +618,7 @@ impl PackageBackend for MockPackageBackend {
                             widgets_need_system_update: Vec::new(),
                         },
                         scope: scope.clone(),
+                        changes_nothing: false,
                     })
                 }
             }

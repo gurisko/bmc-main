@@ -36,6 +36,7 @@ pub(crate) use bmc_upgrade::arbitration::Disruption;
 use bmc_upgrade::autoupgrade::{AutoUpgrade, AutoUpgradeConfig};
 use bmc_upgrade::firmware::{FirmwareDownloadError, FirmwareIndex, UpgradeDetail};
 use bmc_upgrade::offers::{UpgradeOffer, UpgradeOfferCache, UpgradePreparation, prepare};
+pub(crate) use bmc_upgrade::packages::InstalledWidgetPackage;
 use bmc_upgrade::packages::{
     EstimateMode, InstalledWidget, PackageBackend, PackageGcRequest, PackageProbe,
     PackageProbeError, UpgradeScope, WidgetInstallError,
@@ -687,8 +688,9 @@ fn spawn_packages_run(
                     bmc_upgrade::packages::ApplyError::Failed(message) => {
                         SystemUpgradeError::PackageUpgradeFailed(message)
                     }
-                    busy @ bmc_upgrade::packages::ApplyError::ProfileBusy => {
-                        SystemUpgradeError::PackageUpgradeFailed(busy.to_string())
+                    refused @ (bmc_upgrade::packages::ApplyError::ProfileBusy
+                    | bmc_upgrade::packages::ApplyError::NeedsSystemUpdate { .. }) => {
+                        SystemUpgradeError::PackageUpgradeFailed(refused.to_string())
                     }
                 };
                 _ = tx.send(UpgradeRunState::Failed(failure));
@@ -908,6 +910,7 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
     pub(crate) async fn check_for_upgrade(
         &self,
         install: Vec<String>,
+        scope: UpgradeScope,
     ) -> Result<CheckOutcome, SystemUpgradeError> {
         let _gate = self.run_gate.try_lock().map_err(|_| {
             warn!("Upgrade already in progress");
@@ -915,7 +918,7 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
         })?;
 
         let mut offers = self.system_upgrades.lock().await;
-        let prepared = self.prepare_upgrade(install).await?;
+        let prepared = self.prepare_upgrade(install, scope).await?;
         let outcome = offers.cache(prepared);
         Ok(CheckOutcome {
             firmware: outcome.firmware,
@@ -925,11 +928,16 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
         })
     }
 
+    /// A widget update moves widgets within the running core's index, so it asks for no firmware.
     async fn prepare_upgrade(
         &self,
         install: Vec<String>,
+        scope: UpgradeScope,
     ) -> Result<UpgradePreparation<UpgradeDetail>, SystemUpgradeError> {
-        let firmware = self.probe_firmware().await?;
+        let firmware = match scope {
+            UpgradeScope::Widgets { .. } => None,
+            UpgradeScope::All | UpgradeScope::System => self.probe_firmware().await?,
+        };
         let target_firmware = firmware
             .as_ref()
             .map(|detail| detail.latest_release.version.clone());
@@ -940,7 +948,7 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
                     target_firmware.as_deref(),
                     EstimateMode::Estimate,
                     &install,
-                    &UpgradeScope::All,
+                    &scope,
                 )
                 .await
             {
@@ -1033,6 +1041,13 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
                     warn!(package, "Another writer kept the profile locked");
                     Err(CatalogueChangeError::Busy)
                 }
+                Err(bmc_upgrade::packages::ApplyError::NeedsSystemUpdate { .. }) => {
+                    warn!(
+                        package,
+                        "The package needs a newer core than the running one"
+                    );
+                    Err(CatalogueChangeError::NeedsSystemUpdate)
+                }
                 Err(error) => {
                     error!(
                         error = &error as &dyn std::error::Error,
@@ -1043,6 +1058,30 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
             }
         })
         .await
+    }
+
+    /// Every installed widget package, and whether the running firmware's index was reachable
+    /// to say which of them has an update.
+    pub(crate) async fn list_installed_widgets(
+        &self,
+    ) -> Result<(Vec<InstalledWidgetPackage>, bool), SystemUpgradeError> {
+        let manifest = self
+            .package_backend
+            .read_manifest()
+            .await
+            .map_err(SystemUpgradeError::PackageCheckFailed)?;
+        let merged = self
+            .package_backend
+            .fetch_index(None)
+            .await
+            .inspect_err(|error| warn!(%error, "Listing installed widgets without the index"))
+            .ok();
+        let widgets = bmc_upgrade::packages::installed_widget_packages(
+            &manifest,
+            merged.as_ref(),
+            bmc_upgrade::widget_package::WASM_PROTOCOL_MAJOR,
+        );
+        Ok((widgets, merged.is_some()))
     }
 
     /// Names of the installed widget packages a user may remove.
@@ -1292,7 +1331,11 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
         let gate = Arc::clone(&self.run_gate)
             .try_lock_owned()
             .map_err(|_| SystemUpgradeError::UpgradeInProgress)?;
-        let Some(upgrade) = self.prepare_upgrade(Vec::new()).await?.upgrade else {
+        let Some(upgrade) = self
+            .prepare_upgrade(Vec::new(), UpgradeScope::All)
+            .await?
+            .upgrade
+        else {
             return Ok(None);
         };
         self.system_upgrades.lock().await.invalidate();
@@ -1634,6 +1677,8 @@ pub(crate) enum CatalogueChangeError {
     Failed,
     #[error("the package is not an installed widget a user may remove")]
     NotInstalled,
+    #[error("the package is built for a newer core than the running one")]
+    NeedsSystemUpdate,
 }
 
 #[derive(Debug, Error, Clone, PartialEq)]
@@ -2879,6 +2924,7 @@ mod tests {
         mod catalogue_widget;
         mod display_id;
         mod firmware_pause;
+        mod scope;
         mod widget_install;
         mod widget_uninstall;
 
@@ -3059,7 +3105,7 @@ mod tests {
             .await;
             let id = firmware_offer(&service.system_upgrades).await;
             let checked = service
-                .check_for_upgrade(Vec::new())
+                .check_for_upgrade(Vec::new(), UpgradeScope::All)
                 .await
                 .expect("BUG: check must succeed");
             assert_eq!(checked.upgrade_id, Some(id.to_string()));
@@ -3073,7 +3119,12 @@ mod tests {
             )
             .await;
             let id = firmware_offer(&service.system_upgrades).await;
-            assert!(service.check_for_upgrade(Vec::new()).await.is_err());
+            assert!(
+                service
+                    .check_for_upgrade(Vec::new(), UpgradeScope::All)
+                    .await
+                    .is_err()
+            );
             assert!(service.system_upgrades.lock().await.claim(id).is_some());
         }
 
@@ -3083,7 +3134,7 @@ mod tests {
                 discovery_service(DiscoveryIndex(Ok(None)), Arc::new(StubBackend(None))).await;
             let id = firmware_offer(&service.system_upgrades).await;
             {
-                let mut check = Box::pin(service.check_for_upgrade(Vec::new()));
+                let mut check = Box::pin(service.check_for_upgrade(Vec::new(), UpgradeScope::All));
                 assert!(futures::poll!(&mut check).is_pending());
                 assert!(service.run_gate.try_lock().is_err());
             }
@@ -3117,7 +3168,7 @@ mod tests {
                 )
                 .await;
                 service
-                    .check_for_upgrade(Vec::new())
+                    .check_for_upgrade(Vec::new(), UpgradeScope::All)
                     .await
                     .expect("BUG: check must succeed");
                 service
@@ -3156,7 +3207,7 @@ mod tests {
             )
             .await;
             let (check, first, second) = tokio::join!(
-                service.check_for_upgrade(Vec::new()),
+                service.check_for_upgrade(Vec::new(), UpgradeScope::All),
                 service.list_installable_widgets(),
                 service.list_installable_widgets(),
             );

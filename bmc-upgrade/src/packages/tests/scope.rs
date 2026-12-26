@@ -713,6 +713,53 @@ async fn widgets_probe_offers_a_lone_widget_needing_a_newer_core() {
     );
 }
 
+#[tokio::test]
+async fn an_offer_of_only_held_widgets_says_it_changes_nothing() {
+    let dir = tempfile::tempdir().expect("BUG: tempdir");
+    write_manifest(
+        &dir.path().join("profile"),
+        &[
+            ("core", "1.0.0", InstalledBy::System),
+            ("widget-weather", "1.0.0", InstalledBy::User),
+        ],
+    );
+    let servers = dir.path().join("servers.json");
+    write_enabled_server(
+        &servers,
+        &spawn_index_server(index_with_weather_for_the_next_core()).await,
+    );
+    let upgrader = PackageUpgrader::new(test_nix_config(dir.path(), &servers));
+
+    let probe = upgrader
+        .probe(
+            None,
+            EstimateMode::Skip,
+            &[],
+            &UpgradeScope::Widgets { only: Vec::new() },
+        )
+        .await;
+
+    assert!(
+        matches!(&probe, PackageProbe::Available(offer) if offer.changes_nothing),
+        "got {probe:?}"
+    );
+}
+
+#[tokio::test]
+async fn an_offer_that_moves_the_core_changes_something() {
+    let dir = tempfile::tempdir().expect("BUG: tempdir");
+    let upgrader = upgrader_moving_the_core_to_major_2(dir.path()).await;
+
+    let probe = upgrader
+        .probe(None, EstimateMode::Skip, &[], &UpgradeScope::System)
+        .await;
+
+    assert!(
+        matches!(&probe, PackageProbe::Available(offer) if !offer.changes_nothing),
+        "got {probe:?}"
+    );
+}
+
 fn generation_links(profile_dir: &Path) -> Vec<String> {
     let mut links: Vec<String> = std::fs::read_dir(profile_dir)
         .expect("BUG: the profile dir lists")

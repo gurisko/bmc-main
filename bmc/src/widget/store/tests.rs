@@ -10,6 +10,14 @@ fn a_package_only_the_next_firmware_carries_needs_the_firmware() {
 }
 
 #[test]
+fn a_package_built_for_a_newer_core_needs_the_firmware() {
+    assert_eq!(
+        install_status(Err(CatalogueChangeError::NeedsSystemUpdate)),
+        WidgetInstallStatus::NeedsFirmware
+    );
+}
+
+#[test]
 fn a_package_file_the_user_refused_reads_as_declined() {
     assert_eq!(
         file_install_status(&Err(WidgetInstallError::NotConfirmed)),

@@ -81,6 +81,8 @@ const packageUpgradeInfo: pb.CheckForUpgradeResponse = {
         bmcVersion: '24.09.4',
         downloadSizeBytes: 45_000_000n,
         bmcChangelog: '## Braiins Deck 24.09.4\n\n- new widgets picker\n- faster scene switching',
+        widgetsStopWorking: [],
+        widgetsNeedSystemUpdate: [],
         changes: [
             {
                 $typeName: 'braiins.bmc.web.PackageChange',
@@ -137,6 +139,8 @@ const packagesRebuiltInfo: pb.CheckForUpgradeResponse = {
         bmcVersion: '24.09.4',
         downloadSizeBytes: 12_000_000n,
         bmcChangelog: '## Braiins Deck 24.09.4\n\n- rebuild every package against the updated toolchain',
+        widgetsStopWorking: [],
+        widgetsNeedSystemUpdate: [],
         changes: [
             {
                 $typeName: 'braiins.bmc.web.PackageChange',
