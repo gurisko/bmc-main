@@ -29,7 +29,7 @@ fn write_manifest(profile_dir: &Path, packages: &[(&str, &str, InstalledBy)]) {
 
 async fn upgrader_serving(dir: &Path, index: &[(&str, &str, &str)]) -> PackageUpgrader {
     let servers = dir.join("servers.json");
-    let base_url = spawn_index_server(index_json(index)).await;
+    let base_url = spawn_index_server(index_json_raw(index)).await;
     write_enabled_server(&servers, &base_url);
     PackageUpgrader::new(test_nix_config(dir, &servers))
 }
@@ -53,7 +53,7 @@ async fn system_scope_reinstalls_removed_clock() {
     std::fs::create_dir_all(&clock).expect("BUG: clock store dir");
     std::fs::write(clock.join("widget.json"), "{}").expect("BUG: clock file");
     let core = rig.store_dir.join("core");
-    let index = index_json(&[
+    let index = index_json_raw(&[
         ("core", "1.0.0", core.to_str().expect("BUG: UTF-8 path")),
         (
             "widget-clock",
@@ -190,4 +190,272 @@ async fn system_package_is_not_removable() {
         .expect("BUG: the profile reads");
 
     assert_eq!(removable, ["widget-weather"]);
+}
+
+fn merged(entries: &[(&str, &str, &str)]) -> bmc_nix::types::MergedIndex {
+    let raw: bmc_nix::types::PackageIndex =
+        serde_json::from_str(&index_json_raw(entries)).expect("BUG: parse index");
+    bmc_nix::index::merge_indexes(vec![bmc_nix::types::FetchedIndex {
+        server_id: "srv".to_owned(),
+        server_priority: 10,
+        index: raw,
+    }])
+}
+
+/// A store directory standing for the clock's build.
+fn clock_build(rig: &Rig) -> String {
+    let clock = rig.store_dir.join("clock");
+    std::fs::create_dir_all(&clock).expect("BUG: clock store dir");
+    std::fs::write(clock.join("widget.json"), "{}").expect("BUG: clock file");
+    clock.to_str().expect("BUG: UTF-8 path").to_owned()
+}
+
+/// What the rig's index serves: the installed core and, when `clock` is set, the clock.
+fn rig_index(rig: &Rig, clock: bool) -> bmc_nix::types::MergedIndex {
+    let core = rig.store_dir.join("core");
+    let core = core.to_str().expect("BUG: UTF-8 path");
+    let clock_path = clock_build(rig);
+    if clock {
+        merged(&[
+            ("core", "1.0.0", core),
+            ("widget-clock", "1.0.0", &clock_path),
+        ])
+    } else {
+        merged(&[("core", "1.0.0", core)])
+    }
+}
+
+/// Adds `package` to the rig's current manifest.
+fn install_into_rig(rig: &Rig, name: &str, package: ManifestPackage) {
+    let mut manifest = bmc_nix::manifest::read_current_manifest(&rig.profile_dir)
+        .expect("BUG: the rig has a manifest");
+    manifest.packages.insert(name.to_owned(), package);
+    bmc_nix::manifest::write_manifest(&rig.profile_dir.join("1-link"), &manifest)
+        .expect("BUG: write manifest");
+}
+
+fn clock_package(
+    installed_by: InstalledBy,
+    installed_from: &str,
+    version: &str,
+) -> ManifestPackage {
+    ManifestPackage {
+        version: version.to_owned(),
+        store_path: "/nix/store/old-clock".to_owned(),
+        category: Some("widget".to_owned()),
+        description: None,
+        upgrade_strategy: None,
+        install_strategy: None,
+        installed_by,
+        installed_from: installed_from.to_owned(),
+        pinned: None,
+    }
+}
+
+async fn record_removed_clock(rig: &Rig) {
+    let lock = bmc_nix::profile::lock_profile_with_timeout(
+        &rig.profile_dir,
+        std::time::Duration::from_secs(5),
+    )
+    .await
+    .expect("BUG: lock opens")
+    .expect("BUG: lock is free");
+    bmc_nix::removed_by_user::record_removed(&lock, &rig.profile_dir, &["widget-clock".to_owned()])
+        .expect("BUG: record the removal");
+}
+
+fn removal_record(rig: &Rig) -> Vec<String> {
+    bmc_nix::removed_by_user::removed_by_user(&rig.profile_dir)
+        .expect("BUG: the record reads")
+        .into_iter()
+        .collect()
+}
+
+fn generations(rig: &Rig) -> Vec<String> {
+    let mut entries: Vec<String> = std::fs::read_dir(&rig.profile_dir)
+        .expect("BUG: profile dir")
+        .map(|entry| {
+            entry
+                .expect("BUG: entry")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    entries.retain(|name| name != ".lock");
+    entries.sort();
+    entries
+}
+
+#[tokio::test]
+async fn apply_with_an_unreadable_manifest_fails_and_changes_nothing() {
+    let rig = Rig::new();
+    let manifest = rig.profile_dir.join("1-link/manifest");
+    std::fs::remove_file(&manifest).expect("BUG: the manifest is a plain file");
+    std::fs::write(&manifest, "{").expect("BUG: corrupt the manifest");
+    let before = generations(&rig);
+
+    let result = rig
+        .upgrader
+        .apply(
+            rig_index(&rig, true),
+            Vec::new(),
+            UpgradeScope::Widgets { only: Vec::new() },
+            Arc::new(SilentProgress),
+        )
+        .await;
+
+    assert!(
+        matches!(
+            result,
+            Err(ApplyError::Resolve(PackageProbeError::ManifestReadFailed(
+                _
+            )))
+        ),
+        "got {result:?}"
+    );
+    assert_eq!(generations(&rig), before);
+}
+
+#[tokio::test]
+async fn widgets_scope_apply_neither_adds_the_clock_nor_clears_its_record() {
+    let rig = Rig::new();
+    record_removed_clock(&rig).await;
+
+    rig.upgrader
+        .apply(
+            rig_index(&rig, true),
+            Vec::new(),
+            UpgradeScope::Widgets { only: Vec::new() },
+            Arc::new(SilentProgress),
+        )
+        .await
+        .expect("BUG: the apply succeeds");
+
+    let manifest = bmc_nix::manifest::read_current_manifest(&rig.profile_dir)
+        .expect("BUG: the profile has a current manifest");
+    assert!(!manifest.packages.contains_key("widget-clock"));
+    assert_eq!(removal_record(&rig), ["widget-clock"]);
+}
+
+#[tokio::test]
+async fn the_removal_record_stays_when_the_clock_was_neither_added_nor_promoted() {
+    let rig = Rig::new();
+    let clock = clock_build(&rig);
+    install_into_rig(
+        &rig,
+        "widget-clock",
+        ManifestPackage {
+            store_path: clock,
+            ..clock_package(InstalledBy::System, "srv", "1.0.0")
+        },
+    );
+    record_removed_clock(&rig).await;
+
+    rig.upgrader
+        .apply(
+            rig_index(&rig, true),
+            Vec::new(),
+            UpgradeScope::System,
+            Arc::new(SilentProgress),
+        )
+        .await
+        .expect("BUG: the apply succeeds");
+
+    assert_eq!(removal_record(&rig), ["widget-clock"]);
+}
+
+#[tokio::test]
+async fn system_scope_fails_when_a_promoted_user_clock_is_not_in_the_index() {
+    let dir = tempfile::tempdir().expect("BUG: tempdir");
+    write_manifest(
+        &dir.path().join("profile"),
+        &[("widget-clock", "1.0.0", InstalledBy::User)],
+    );
+    let upgrader = upgrader_serving(dir.path(), &[]).await;
+
+    let probe = upgrader
+        .probe(None, EstimateMode::Skip, &[], &UpgradeScope::All)
+        .await;
+
+    assert!(
+        matches!(
+            &probe,
+            PackageProbe::Failed(PackageProbeError::PlanFailed(
+                PackagePlanFailure::MissingSystemPackages { names }
+            )) if names == &["widget-clock".to_owned()]
+        ),
+        "got {probe:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_missing_clock_fails_when_the_index_lacks_it() {
+    let dir = tempfile::tempdir().expect("BUG: tempdir");
+    write_manifest(&dir.path().join("profile"), &[]);
+    let upgrader = upgrader_serving(dir.path(), &[]).await;
+
+    let probe = upgrader
+        .probe(None, EstimateMode::Skip, &[], &UpgradeScope::System)
+        .await;
+
+    assert!(
+        matches!(
+            &probe,
+            PackageProbe::Failed(PackageProbeError::PlanFailed(
+                PackagePlanFailure::MissingSystemPackages { names }
+            )) if names == &["widget-clock".to_owned()]
+        ),
+        "got {probe:?}"
+    );
+}
+
+#[tokio::test]
+async fn an_upload_named_like_the_clock_is_refused() {
+    let rig = Rig::new();
+
+    let result = rig
+        .install(crate::widget_package::fixtures::valid_nar("clock", "1.0.0"))
+        .await;
+
+    assert!(
+        matches!(&result, Err(WidgetInstallError::AlreadyInstalled { package_name }) if package_name == "widget-clock"),
+        "got {result:?}"
+    );
+    assert!(!rig.profile_dir.join("2-link").exists());
+}
+
+#[tokio::test]
+async fn system_scope_replaces_a_local_clock_with_the_index_build() {
+    let rig = Rig::new();
+    install_into_rig(
+        &rig,
+        "widget-clock",
+        clock_package(InstalledBy::User, "local", "9.0.0"),
+    );
+
+    rig.upgrader
+        .apply(
+            rig_index(&rig, true),
+            Vec::new(),
+            UpgradeScope::System,
+            Arc::new(SilentProgress),
+        )
+        .await
+        .expect("BUG: the apply succeeds");
+
+    let manifest = bmc_nix::manifest::read_current_manifest(&rig.profile_dir)
+        .expect("BUG: the profile has a current manifest");
+    let clock = manifest
+        .packages
+        .get("widget-clock")
+        .expect("BUG: the clock stays installed");
+    assert_eq!(
+        (
+            clock.version.as_str(),
+            &clock.installed_by,
+            clock.installed_from.as_str()
+        ),
+        ("1.0.0", &InstalledBy::System, "srv")
+    );
 }

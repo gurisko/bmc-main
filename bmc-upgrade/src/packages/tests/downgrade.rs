@@ -37,7 +37,7 @@ async fn apply_keeps_an_installed_package_newer_than_the_feed() {
 
     let result = upgrader
         .apply(
-            merged_with(&[("widget-weather", "widget", None)]),
+            merged_with_clock(&[("widget-weather", "widget", None)]),
             vec!["widget-weather".to_owned()],
             UpgradeScope::All,
             Arc::new(SilentProgress),

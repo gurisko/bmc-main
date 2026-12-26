@@ -78,11 +78,11 @@ impl bmc_nix::store::StoreOperations for RecordingStore {
 /// beside `widget-weather`.
 async fn feed_with_a_rebuilt_core(dir: &Path) -> NixUpgradeConfig {
     let servers = dir.join("servers.json");
-    write_base_manifest(
+    write_base_manifest_raw(
         &dir.join("profile"),
         &[("core", "1.0.0", "/nix/store/core-installed")],
     );
-    let base_url = spawn_index_server(index_json(&[
+    let base_url = spawn_index_server(index_json_raw(&[
         ("core", "1.0.0", "/nix/store/core-rebuilt"),
         ("widget-weather", "1.0.0", "/nix/store/widget-weather"),
     ]))

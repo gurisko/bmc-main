@@ -147,6 +147,11 @@ impl<N: bmc_nix::store::StoreOperations> PackageUpgrader<N> {
         let package = blocking(move || WidgetPackage::from_dir(&checked, WASM_PROTOCOL_MAJOR))
             .await
             .map_err(package_error)?;
+        // An upload would be promoted to a system package by name, and could not be removed.
+        let package_name = package.package_name();
+        if super::BUILTIN_PACKAGES.contains(&package_name.as_str()) {
+            return Err(WidgetInstallError::AlreadyInstalled { package_name });
+        }
         let asked = confirm.is_some();
         if let Some(confirm) = confirm {
             // A refusal the lock would find anyway is not put to the user.

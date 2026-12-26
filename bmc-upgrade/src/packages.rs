@@ -36,10 +36,13 @@ pub use bmc_upgrade_types::{
 mod scope;
 mod widget_install;
 
-pub use scope::{BUILTIN_PACKAGES, UpgradeScope, is_widget_package, plan_scope};
+pub use scope::{BUILTIN_PACKAGES, UpgradeScope, is_user_widget, is_widget_package, plan_scope};
 
 pub use widget_install::{SavedUpload, StagingArea, StagingDir, package_error};
 use widget_install::{StagedUpload, blocking, install_outcome};
+
+/// `installed_from` of a package that came from an upload, not from an index.
+const LOCAL_PACKAGE_SOURCE: &str = "local";
 
 /// Package-index fetches run under the upgrade run gate: a hung index
 /// server must time out instead of wedging every check/start in
@@ -502,21 +505,6 @@ impl<N> PackageUpgrader<N> {
         .map_err(ApplyError::Install)
     }
 
-    /// The upgrade has put the built-in packages back, so the record of the user's removal is stale.
-    async fn forget_removed_builtins(&self) {
-        match self.lock_profile().await {
-            Ok(Some(lock)) => {
-                let builtins: Vec<String> = BUILTIN_PACKAGES
-                    .iter()
-                    .map(|name| (*name).to_owned())
-                    .collect();
-                self.forget_removed(&lock, &builtins);
-            }
-            Ok(None) => warn!("Profile busy; the record of removed built-in packages stays"),
-            Err(error) => warn!(%error, "Cannot lock the profile to clear the removal record"),
-        }
-    }
-
     /// Lets the auto-install add `packages` again, logging a record it cannot change.
     fn forget_removed(&self, lock: &bmc_nix::profile::ProfileLock, packages: &[String]) {
         if let Err(error) =
@@ -671,19 +659,22 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
             Err(err) => return PackageProbe::Failed(err),
         };
 
-        let install = with_missing_builtins(install, &merged, &base, scope);
-        let installs = match resolve_installs(&merged, &install) {
+        let change = match ScopedChange::plan(install, &merged, &base, scope) {
+            Ok(change) => change,
+            Err(err) => return PackageProbe::Failed(err),
+        };
+        let installs = match resolve_installs(&merged, &change.install) {
             Ok(installs) => installs,
             Err(err) => return PackageProbe::Failed(err),
         };
 
         let plan = match bmc_nix::manifest::compute_scoped_upgrade_plan(
-            &base,
+            change.base.as_ref().unwrap_or(&base),
             Some(&merged),
             &installs,
             bmc_nix::manifest::DowngradePolicy::KeepInstalled,
             &[],
-            &plan_scope(scope, &base),
+            &change.plan_scope,
         ) {
             Ok(plan) => plan,
             Err(bmc_nix::manifest::ComputeUpgradePlanError::MissingSystemPackages { names }) => {
@@ -756,25 +747,22 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
         scope: UpgradeScope,
         progress: Arc<dyn bmc_nix::upgrade::UpgradeProgress>,
     ) -> Result<(), ApplyError> {
-        // An unreadable profile fails the change below, which says so.
-        let manifest = self.read_profile_manifest().ok();
-        let (install, plan_scope) = match &manifest {
-            Some(manifest) => (
-                with_missing_builtins(&install, &merged, manifest, &scope),
-                plan_scope(&scope, manifest),
-            ),
-            None => (install, bmc_nix::types::PlanScope::default()),
-        };
+        let lock = self.lock_for_change().await?;
+        // Read under the lock the change holds, so the scope matches what it changes.
+        let manifest = self.read_profile_manifest().map_err(ApplyError::Resolve)?;
+        let change = ScopedChange::plan(&install, &merged, &manifest, &scope)
+            .map_err(ApplyError::Resolve)?;
         // Unlike the probe estimate (ESTIMATE_TIMEOUT) and the firmware path
         // (DOWNLOAD_IDLE_TIMEOUT), the real realization has no tokio deadline
         // by design: a slow substituter on a large upgrade is legitimate and a
         // wall-clock cap would kill it. nix's own `stalled-download-timeout`
         // plus `kill_on_drop(true)` on the child bound a genuinely stuck fetch.
-        let installs = resolve_installs(&merged, &install).map_err(ApplyError::Resolve)?;
-        bmc_nix::upgrade::apply_profile_change(
+        let installs = resolve_installs(&merged, &change.install).map_err(ApplyError::Resolve)?;
+        bmc_nix::upgrade::apply_locked_profile_change(
+            &lock,
             &self.nix,
             &self.config.profile_dir,
-            None, // base manifest is re-read under the profile lock
+            change.base,
             Some(&merged),
             &installs,
             bmc_nix::manifest::DowngradePolicy::KeepInstalled,
@@ -784,12 +772,21 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
             Some(progress.as_ref()),
             &self.config.hooks_dir,
             self.config.hooks_override_path.as_deref(),
-            &plan_scope,
+            &change.plan_scope,
         )
         .await
         .map_err(ApplyError::Install)?;
-        if !matches!(scope, UpgradeScope::Widgets { .. }) {
-            self.forget_removed_builtins().await;
+        if !change.restored.is_empty() {
+            bmc_nix::removed_by_user::forget_removed(
+                &lock,
+                &self.config.profile_dir,
+                &change.restored,
+            )
+            .map_err(|error| {
+                ApplyError::Failed(format!(
+                    "cannot clear the record of removed built-in packages: {error}"
+                ))
+            })?;
         }
         Ok(())
     }
@@ -879,10 +876,7 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
         Ok(manifest
             .packages
             .into_iter()
-            .filter(|(name, package)| {
-                is_widget_package(name, package)
-                    && package.installed_by == bmc_nix::types::InstalledBy::User
-            })
+            .filter(|(name, package)| is_user_widget(name, package))
             .map(|(name, _)| name)
             .collect())
     }
@@ -993,27 +987,69 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
     }
 }
 
-/// `install` plus the built-in packages the profile lacks and the index offers,
-/// when the scope moves system packages.
-fn with_missing_builtins(
-    install: &[String],
-    merged: &bmc_nix::types::MergedIndex,
-    manifest: &bmc_nix::types::Manifest,
-    scope: &UpgradeScope,
-) -> Vec<String> {
-    let mut install = install.to_vec();
-    if matches!(scope, UpgradeScope::Widgets { .. }) {
-        return install;
-    }
-    for name in BUILTIN_PACKAGES {
-        if !manifest.packages.contains_key(*name)
-            && merged.by_name.contains_key(*name)
-            && !install.iter().any(|requested| requested == name)
-        {
-            install.push((*name).to_owned());
+/// What a scope makes of the packages an upgrade plans over.
+struct ScopedChange {
+    /// The requested names plus the built-in packages the index must supply.
+    install: Vec<String>,
+    /// The profile to plan against when it differs from the installed one:
+    /// a built-in package from a local upload is dropped, so the index build replaces it
+    /// whatever its version.
+    base: Option<bmc_nix::types::Manifest>,
+    plan_scope: bmc_nix::types::PlanScope,
+    /// Built-in packages this change adds or promotes, whose removal record no longer holds.
+    restored: Vec<String>,
+}
+
+impl ScopedChange {
+    /// Under a scope that moves the system every built-in package must come from the index;
+    /// one it lacks would stay as it is, a copy no upgrade replaces.
+    fn plan(
+        install: &[String],
+        merged: &bmc_nix::types::MergedIndex,
+        manifest: &bmc_nix::types::Manifest,
+        scope: &UpgradeScope,
+    ) -> Result<Self, PackageProbeError> {
+        let mut change = Self {
+            install: install.to_vec(),
+            base: None,
+            plan_scope: plan_scope(scope, manifest),
+            restored: Vec::new(),
+        };
+        if matches!(scope, UpgradeScope::Widgets { .. }) {
+            return Ok(change);
         }
+        let mut missing = Vec::new();
+        let mut base = manifest.clone();
+        for name in BUILTIN_PACKAGES {
+            let installed = manifest.packages.get(*name);
+            let from_system = installed.is_some_and(|package| {
+                package.installed_by == bmc_nix::types::InstalledBy::System
+                    && package.installed_from != LOCAL_PACKAGE_SOURCE
+            });
+            if from_system {
+                continue;
+            }
+            if !merged.by_name.contains_key(*name) {
+                missing.push((*name).to_owned());
+                continue;
+            }
+            change.restored.push((*name).to_owned());
+            if installed.is_none_or(|package| package.installed_from == LOCAL_PACKAGE_SOURCE) {
+                base.packages.remove(*name);
+                change.base = Some(base.clone());
+                if !change.install.iter().any(|requested| requested == name) {
+                    change.install.push((*name).to_owned());
+                }
+            }
+        }
+        if !missing.is_empty() {
+            return Err(PackageProbeError::PlanFailed(
+                PackagePlanFailure::MissingSystemPackages { names: missing },
+            ));
+        }
+        change.plan_scope = plan_scope(scope, change.base.as_ref().unwrap_or(manifest));
+        Ok(change)
     }
-    install
 }
 
 /// Resolve uninstalled names using the same index selection as installation.

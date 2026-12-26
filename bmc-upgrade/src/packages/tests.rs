@@ -113,9 +113,19 @@ async fn dead_base_url() -> String {
     format!("http://{addr}")
 }
 
+/// Serialize a package index holding the given `(name, version, store_path)` entries
+/// and the built-in clock, which every system and all-scope plan requires.
+fn index_json(entries: &[(&str, &str, &str)]) -> String {
+    let mut entries = entries.to_vec();
+    if !entries.iter().any(|(name, ..)| *name == "widget-clock") {
+        entries.push(("widget-clock", "1.0.0", "/nix/store/widget-clock"));
+    }
+    index_json_raw(&entries)
+}
+
 /// Serialize a package index whose `packages` list holds the given
 /// `(name, version, store_path)` entries.
-fn index_json(entries: &[(&str, &str, &str)]) -> String {
+fn index_json_raw(entries: &[(&str, &str, &str)]) -> String {
     let packages: Vec<String> = entries
         .iter()
         .map(|(name, version, store_path)| {
@@ -139,8 +149,17 @@ fn write_enabled_server(path: &Path, base_url: &str) {
 }
 
 /// Write a base manifest holding the given `InstalledBy::System`
-/// packages into generation `1-link` under `profile_dir`.
+/// packages, and the built-in clock, into generation `1-link` under `profile_dir`.
 fn write_base_manifest(profile_dir: &Path, packages: &[(&str, &str, &str)]) {
+    let mut packages = packages.to_vec();
+    if !packages.iter().any(|(name, ..)| *name == "widget-clock") {
+        packages.push(("widget-clock", "1.0.0", "/nix/store/widget-clock"));
+    }
+    write_base_manifest_raw(profile_dir, &packages);
+}
+
+/// [`write_base_manifest`] without the clock.
+fn write_base_manifest_raw(profile_dir: &Path, packages: &[(&str, &str, &str)]) {
     let mut map = BTreeMap::new();
     for (name, version, store_path) in packages {
         map.insert(
@@ -186,6 +205,15 @@ fn merged_with(entries: &[(&str, &str, Option<serde_json::Value>)]) -> bmc_nix::
         server_priority: 10,
         index: raw,
     }])
+}
+
+/// [`merged_with`] plus the built-in clock, which every system and all-scope plan requires.
+fn merged_with_clock(
+    entries: &[(&str, &str, Option<serde_json::Value>)],
+) -> bmc_nix::types::MergedIndex {
+    let mut entries = entries.to_vec();
+    entries.push(("widget-clock", "widget", None));
+    merged_with(&entries)
 }
 
 #[test]
@@ -751,7 +779,7 @@ async fn apply_one_widget(store: ApplyStore) -> ApplyError {
 
     upgrader
         .apply(
-            merged_with(&[("widget-weather", "widget", None)]),
+            merged_with_clock(&[("widget-weather", "widget", None)]),
             vec!["widget-weather".to_owned()],
             UpgradeScope::All,
             Arc::new(SilentProgress),
@@ -817,7 +845,7 @@ async fn apply_preserves_resolve_failure_source() {
 
     let error = upgrader
         .apply(
-            merged_with(&[]),
+            merged_with_clock(&[]),
             vec!["widget-nope".to_owned()],
             UpgradeScope::All,
             Arc::new(SilentProgress),

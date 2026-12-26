@@ -26,6 +26,13 @@ pub fn is_widget_package(name: &str, package: &ManifestPackage) -> bool {
     }
 }
 
+/// A widget the user installed, the only kind a widget upgrade or a removal may touch;
+/// every other package belongs to the system.
+#[must_use]
+pub fn is_user_widget(name: &str, package: &ManifestPackage) -> bool {
+    package.installed_by == InstalledBy::User && is_widget_package(name, package)
+}
+
 fn builtin_promotions() -> std::collections::BTreeSet<String> {
     BUILTIN_PACKAGES
         .iter()
@@ -45,7 +52,7 @@ pub fn plan_scope(scope: &UpgradeScope, manifest: &Manifest) -> PlanScope {
                 .packages
                 .iter()
                 .filter(|(name, package)| {
-                    package.installed_by == InstalledBy::User && is_widget_package(name, package)
+                    is_user_widget(name, package) && !BUILTIN_PACKAGES.contains(&name.as_str())
                 })
                 .map(|(name, _)| name.clone())
                 .collect(),
@@ -56,7 +63,7 @@ pub fn plan_scope(scope: &UpgradeScope, manifest: &Manifest) -> PlanScope {
                 .packages
                 .iter()
                 .filter(|(name, package)| {
-                    !is_widget_package(name, package) || (!only.is_empty() && !only.contains(name))
+                    !is_user_widget(name, package) || (!only.is_empty() && !only.contains(name))
                 })
                 .map(|(name, _)| name.clone())
                 .collect(),

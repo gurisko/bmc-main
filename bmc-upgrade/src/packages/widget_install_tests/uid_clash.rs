@@ -48,7 +48,7 @@ async fn a_widget_carrying_an_installed_widgets_uid_is_refused() {
     let stored = rig.store_entries();
 
     let error = rig
-        .install(valid_nar("clock", "1.0.0"))
+        .install(valid_nar("timer", "1.0.0"))
         .await
         .expect_err("BUG: the registry would show only one widget per uid");
 
@@ -56,7 +56,7 @@ async fn a_widget_carrying_an_installed_widgets_uid_is_refused() {
         matches!(
             &error,
             WidgetInstallError::UidTaken { uploaded, installed }
-                if uploaded == Path::new("clock") && installed == Path::new("example")
+                if uploaded == Path::new("timer") && installed == Path::new("example")
         ),
         "{error}"
     );
@@ -64,7 +64,7 @@ async fn a_widget_carrying_an_installed_widgets_uid_is_refused() {
         error.to_string().contains("installed widget example"),
         "the uploader learns which widget to remove: {error}"
     );
-    assert_eq!(rig.installed_version("widget-clock"), None);
+    assert_eq!(rig.installed_version("widget-timer"), None);
     assert_eq!(
         rig.store_entries(),
         stored,
@@ -77,8 +77,8 @@ async fn a_uid_held_under_a_maintainer_folder_names_that_folder() {
     let rig = Rig::new();
     rig.install(encode(&maintained_package_tree(
         "acme",
-        "clock",
-        widget_dir("clock", "1.0.0"),
+        "timer",
+        widget_dir("timer", "1.0.0"),
     )))
     .await
     .expect("BUG: maintained install");
@@ -86,12 +86,12 @@ async fn a_uid_held_under_a_maintainer_folder_names_that_folder() {
     let error = rig
         .install(valid_nar("weather", "1.0.0"))
         .await
-        .expect_err("BUG: acme's clock already holds the uid");
+        .expect_err("BUG: acme's timer already holds the uid");
 
     assert!(
         matches!(
             &error,
-            WidgetInstallError::UidTaken { installed, .. } if installed == Path::new("acme/clock")
+            WidgetInstallError::UidTaken { installed, .. } if installed == Path::new("acme/timer")
         ),
         "{error}"
     );
@@ -105,8 +105,8 @@ async fn widgets_with_their_own_uids_install_side_by_side() {
         .expect("BUG: first install");
 
     rig.install(encode(&package_tree(
-        "clock",
-        widget_with_uid("clock", "1.0.0", OTHER_UID),
+        "timer",
+        widget_with_uid("timer", "1.0.0", OTHER_UID),
     )))
     .await
     .expect("BUG: distinct uids do not clash");
@@ -116,7 +116,7 @@ async fn widgets_with_their_own_uids_install_side_by_side() {
         Some("1.0.0")
     );
     assert_eq!(
-        rig.installed_version("widget-clock").as_deref(),
+        rig.installed_version("widget-timer").as_deref(),
         Some("1.0.0")
     );
 }
@@ -127,8 +127,8 @@ async fn a_maintained_widget_keeps_its_uid_across_an_upgrade() {
     let maintained = |version| {
         encode(&maintained_package_tree(
             "acme",
-            "clock",
-            widget_dir("clock", version),
+            "timer",
+            widget_dir("timer", version),
         ))
     };
     rig.install(maintained("1.0.0"))

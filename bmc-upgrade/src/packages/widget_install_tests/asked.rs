@@ -66,8 +66,8 @@ async fn an_install_while_the_user_answers_leaves_the_asked_upload_staged() {
         asked.await.expect("BUG: the upload is put to the user");
         let other = rig
             .install(encode(&package_tree(
-                "clock",
-                widget_with_uid("clock", "1.0.0", OTHER_UID),
+                "timer",
+                widget_with_uid("timer", "1.0.0", OTHER_UID),
             )))
             .await;
         answer.send(Ok(())).expect("BUG: the install waits");
@@ -101,8 +101,8 @@ async fn room_for(nar: &[u8]) -> u64 {
 async fn an_upload_while_another_waits_for_the_user_cannot_spend_its_space() {
     let asked_nar = valid_nar("example", "1.2.3");
     let other_nar = encode(&package_tree(
-        "clock",
-        widget_with_uid("clock", "1.0.0", OTHER_UID),
+        "timer",
+        widget_with_uid("timer", "1.0.0", OTHER_UID),
     ));
     let room = room_for(&asked_nar).await.max(room_for(&other_nar).await);
     let rig = Rig::with_free_bytes(room);

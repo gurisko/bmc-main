@@ -49,7 +49,7 @@ fn system_scope_promotes_clock() {
 #[test]
 fn widgets_scope_holds_non_widgets() {
     let scope = plan_scope(&UpgradeScope::Widgets { only: Vec::new() }, &manifest());
-    assert_eq!(scope.held, names(&["core"]));
+    assert_eq!(scope.held, names(&["core", "widget-clock"]));
 }
 
 #[test]
@@ -67,4 +67,15 @@ fn widgets_scope_only_named() {
 fn all_scope_holds_nothing() {
     let scope = plan_scope(&UpgradeScope::All, &manifest());
     assert_eq!(scope.held, names(&[]));
+}
+
+#[test]
+fn system_scope_does_not_hold_a_user_installed_clock() {
+    let mut manifest = manifest();
+    manifest.packages.insert(
+        "widget-clock".to_owned(),
+        package(Some("widget"), InstalledBy::User),
+    );
+    let scope = plan_scope(&UpgradeScope::System, &manifest);
+    assert_eq!(scope.held, names(&["widget-weather", "widget-news"]));
 }

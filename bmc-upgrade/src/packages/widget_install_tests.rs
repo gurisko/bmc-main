@@ -269,7 +269,10 @@ impl Rig {
     }
 
     /// Install `nar` announced at its true size, as a browser upload is.
-    async fn install(&self, nar: Vec<u8>) -> Result<InstalledWidget, WidgetInstallError> {
+    pub(super) async fn install(
+        &self,
+        nar: Vec<u8>,
+    ) -> Result<InstalledWidget, WidgetInstallError> {
         self.install_with(nar, None).await
     }
 
