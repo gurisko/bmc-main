@@ -351,7 +351,11 @@ pub(crate) fn current_generation_number(profile_dir: &Path) -> Result<Option<usi
 }
 
 fn should_skip_rebuild(explicit_base: bool, plan: &UpgradePlan) -> bool {
-    !explicit_base && plan.added.is_empty() && plan.removed.is_empty() && plan.changed.is_empty()
+    !explicit_base
+        && plan.added.is_empty()
+        && plan.removed.is_empty()
+        && plan.changed.is_empty()
+        && plan.promoted.is_empty()
 }
 
 /// Refuse a plan that certainly will not fit before anything is fetched.
@@ -884,6 +888,32 @@ mod tests {
         );
         assert!(profile_dir.join("next").symlink_metadata().is_err());
         assert!(profile_dir.join("next.0.9").symlink_metadata().is_err());
+    }
+
+    fn empty_plan() -> UpgradePlan {
+        UpgradePlan {
+            packages: Vec::new(),
+            added: Vec::new(),
+            removed: Vec::new(),
+            changed: Vec::new(),
+            stale: Vec::new(),
+            promoted: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn empty_plan_on_the_default_base_is_skipped() {
+        assert!(should_skip_rebuild(false, &empty_plan()));
+    }
+
+    #[test]
+    fn promotion_only_plan_is_not_skipped() {
+        let plan = UpgradePlan {
+            promoted: vec!["widget-clock".into()],
+            ..empty_plan()
+        };
+
+        assert!(!should_skip_rebuild(false, &plan));
     }
 
     /// One package plan against a profile, driven through `apply_profile_change`.

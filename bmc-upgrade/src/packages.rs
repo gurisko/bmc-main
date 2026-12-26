@@ -680,7 +680,11 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
             }
         };
 
-        if plan.changed.is_empty() && plan.added.is_empty() && plan.removed.is_empty() {
+        if plan.changed.is_empty()
+            && plan.added.is_empty()
+            && plan.removed.is_empty()
+            && plan.promoted.is_empty()
+        {
             info!("Packages are up to date");
             return PackageProbe::UpToDate;
         }

@@ -535,9 +535,11 @@ pub fn compute_scoped_upgrade_plan(
         }
     }
 
+    let mut promoted = Vec::new();
     for pkg in &mut packages {
-        if scope.promote_to_system.contains(&pkg.name) {
+        if scope.promote_to_system.contains(&pkg.name) && pkg.installed_by != InstalledBy::System {
             pkg.installed_by = InstalledBy::System;
+            promoted.push(pkg.name.clone());
         }
     }
 
@@ -547,6 +549,7 @@ pub fn compute_scoped_upgrade_plan(
         removed,
         changed,
         stale,
+        promoted,
     })
 }
 
@@ -735,6 +738,33 @@ mod tests {
 
         assert_eq!(plan.added.len(), 1);
         assert_eq!(plan.packages[0].installed_by, InstalledBy::System);
+    }
+
+    #[test]
+    fn promoting_a_user_package_is_recorded() {
+        let manifest = user_manifest(&[("widget-clock", "1.0.0", InstalledBy::User)]);
+        let merged = merged_index_with(vec![merged_entry("widget-clock", "1.0.0", 10)]);
+
+        let plan = plan_with_scope(&manifest, &merged, &[], &scope(&[], &["widget-clock"]))
+            .expect("the package resolves");
+
+        assert_eq!(plan.promoted, ["widget-clock"]);
+        let written = build_manifest(&plan.packages);
+        assert_eq!(
+            written.packages["widget-clock"].installed_by,
+            InstalledBy::System
+        );
+    }
+
+    #[test]
+    fn promoting_a_system_package_is_not_recorded() {
+        let manifest = user_manifest(&[("widget-clock", "1.0.0", InstalledBy::System)]);
+        let merged = merged_index_with(vec![merged_entry("widget-clock", "1.0.0", 10)]);
+
+        let plan = plan_with_scope(&manifest, &merged, &[], &scope(&[], &["widget-clock"]))
+            .expect("the package resolves");
+
+        assert!(plan.promoted.is_empty());
     }
 
     #[test]

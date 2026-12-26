@@ -484,6 +484,9 @@ pub struct UpgradePlan {
     /// satisfying version) in the merged index. Carried over at the
     /// current version so they remain installed.
     pub stale: Vec<PackageVersion>,
+    /// Packages whose `installed_by` the scope turned to `system`, so the
+    /// manifest needs rewriting though no version moves.
+    pub promoted: Vec<String>,
 }
 
 /// A package that changes between the current and target profile.
