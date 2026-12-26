@@ -158,16 +158,20 @@ prepared during its `Paused` phase. This prevents widgets from returning from st
 
 ## Widget Package Updates
 
-A widget package changes in four ways, and each one reuses the pause and resume above or the removal path:
+A widget package changes in four ways. None pauses all widgets: only a firmware upgrade does that (see
+[Upgrade Pause and Resume](#upgrade-pause-and-resume)).
 
-- **Widget update.** A `Widgets`-scope upgrade replaces the widget's build in the profile and runs through the same
-  pause and resume as a core upgrade; see [`upgrades.md`](upgrades.md#upgrade-scopes) for what each scope may move.
+- **Widget update.** A `Widgets`-scope upgrade replaces the widget's build in the profile. When the package run ends,
+  the widget registry refreshes and the coordinator replaces each changed widget stop-before-start, as in
+  [Start and replacement](#start-and-replacement). See [`upgrades.md`](upgrades.md#upgrade-scopes) for what each scope
+  may move.
 - **Install.** `InstallWidget` adds a catalogue widget. A widget built for another protocol major than the running core
-  is refused, so a widget the core cannot run never reaches a scene.
-- **Removal.** `RemoveWidgetPackage` and the on-device settings tray share one function. It takes the widget off every
+  is refused.
+- **Removal.** `RemoveWidgetPackage` and a widget-requested removal share one function. It takes the widget off every
   scene and then removes the package. The built-in clock has no removal.
-- **System update.** A widget the new core cannot run stays installed but stops working until a build for the new
-  protocol major is published; the update preview lists it beforehand.
+- **System update.** A widget with no build for the new core's protocol major is held at its installed version and
+  listed in the update preview as `widgets_stop_working`. Its wrapper execs the launcher for its own major
+  (`bmc-wasm-thin-v<major>`) from the active profile, so it can run only while the core ships that launcher.
 
 ## Terminal Shutdown
 
