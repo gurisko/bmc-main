@@ -78,14 +78,10 @@ pub fn plan_scope(scope: &UpgradeScope, manifest: &Manifest) -> PlanScope {
     }
 }
 
-/// What [`protocol_major`] reads from an entry that publishes none;
-/// a build of unknown major is assumed to run, so it never blocks an update.
-pub(super) const UNKNOWN_MAJOR: u16 = 0;
-
 /// What a core update to another protocol major does to the user widgets.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct WidgetCompatibility {
-    /// Widgets that upgrade along with the core to a build for its major, or of unknown major.
+    /// Widgets that upgrade along with the core to a build for its major.
     pub carried: Vec<String>,
     /// Widgets the index has no build of for the new major, left broken.
     pub stop_working: Vec<String>,
@@ -115,8 +111,7 @@ pub fn widget_compatibility(
         if installed == target_core_major {
             continue;
         }
-        let planned = planned_major(name, package, merged);
-        if planned == Some(target_core_major) || planned == Some(UNKNOWN_MAJOR) {
+        if planned_major(name, package, merged) == Some(target_core_major) {
             compatibility.carried.push(name.clone());
         } else {
             compatibility.stop_working.push(name.clone());
@@ -146,13 +141,6 @@ pub fn hold_widgets_needing_system_update(
         };
         let major = protocol_major(&planned.metadata);
         if planned.store_path == package.store_path || major == core_major {
-            continue;
-        }
-        if major == UNKNOWN_MAJOR {
-            debug!(
-                package = name,
-                "Unknown widget protocol major, assuming the running core runs it"
-            );
             continue;
         }
         held.push(name.clone());
@@ -190,10 +178,9 @@ pub fn installed_widget_packages(
                     bmc_nix::index::resolve_installed_package(merged, name, package).ok()
                 })
                 .filter(|planned| planned.store_path != package.store_path);
-            let needs_system_update = update.as_ref().is_some_and(|planned| {
-                let major = protocol_major(&planned.metadata);
-                major != UNKNOWN_MAJOR && major != core_major
-            });
+            let needs_system_update = update
+                .as_ref()
+                .is_some_and(|planned| protocol_major(&planned.metadata) != core_major);
             InstalledWidgetPackage {
                 name: name.clone(),
                 version: package.version.clone(),
@@ -215,7 +202,6 @@ fn installed_major(name: &str, package: &ManifestPackage, merged: &MergedIndex) 
         .map(|&index| &merged.packages[index])
         .find(|entry| entry.store_path == package.store_path)
         .map(|entry| protocol_major(&entry.metadata))
-        .filter(|&major| major != UNKNOWN_MAJOR)
         .or_else(|| {
             crate::widget_package::installed_protocol_major(std::path::Path::new(
                 &package.store_path,

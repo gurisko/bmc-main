@@ -200,24 +200,58 @@ fn installed_major_falls_back_to_the_wrapper() {
     assert_eq!(compatibility.carried, ["widget-weather"]);
 }
 
+/// Weather and news were built for major 0; weather has a build for major 1, news only another for 0.
+fn index_before_major_1() -> MergedIndex {
+    index(&[
+        ("widget-weather", "1.0.0", "/nix/store/weather-1", 0),
+        ("widget-weather", "2.0.0", "/nix/store/weather-2", 1),
+        ("widget-news", "1.0.0", "/nix/store/news-1", 0),
+        ("widget-news", "1.1.0", "/nix/store/news-1.1", 0),
+    ])
+}
+
 #[test]
-fn new_major_with_a_widget_build_of_unknown_major_is_carried() {
-    let index = index(&[
-        ("widget-weather", "1.0.0", "/nix/store/weather-1", 1),
-        ("widget-weather", "2.0.0", "/nix/store/weather-2", 0),
-    ]);
+fn a_widget_built_for_major_0_is_carried_to_its_major_1_build() {
+    let compatibility = widget_compatibility(&installed(), &index_before_major_1(), 1);
+    assert_eq!(compatibility.carried, ["widget-weather"]);
+}
+
+#[test]
+fn a_widget_with_only_major_0_builds_stops_working_on_a_major_1_core() {
+    let compatibility = widget_compatibility(&installed(), &index_before_major_1(), 1);
+    assert_eq!(compatibility.stop_working, ["widget-news"]);
+}
+
+#[test]
+fn a_widget_installed_outside_the_index_without_a_wrapper_is_assumed_to_survive() {
     let mut manifest = installed();
-    manifest.packages.remove("widget-news");
-
-    let compatibility = widget_compatibility(&manifest, &index, 2);
-
-    assert_eq!(
-        compatibility,
-        WidgetCompatibility {
-            carried: vec!["widget-weather".to_owned()],
-            stop_working: Vec::new(),
-        }
+    manifest.packages.remove("widget-weather");
+    manifest.packages.insert(
+        "widget-news".to_owned(),
+        widget_at("/nix/store/news-sideloaded"),
     );
+
+    let compatibility = widget_compatibility(&manifest, &index_before_major_1(), 1);
+
+    assert_eq!(compatibility, WidgetCompatibility::default());
+}
+
+#[test]
+fn widgets_scope_holds_a_major_0_build_under_a_major_1_core() {
+    let manifest = installed();
+    let mut scope = plan_scope(&UpgradeScope::Widgets { only: Vec::new() }, &manifest);
+
+    let held = hold_widgets_needing_system_update(
+        &manifest,
+        &index(&[
+            ("widget-weather", "1.0.0", "/nix/store/weather-1", 1),
+            ("widget-weather", "1.1.0", "/nix/store/weather-1.1", 0),
+        ]),
+        &mut scope,
+        1,
+    );
+
+    assert_eq!(held, ["widget-weather"]);
 }
 
 #[test]
@@ -319,7 +353,7 @@ fn a_build_for_another_major_needs_a_system_update() {
 }
 
 #[test]
-fn a_build_of_unknown_major_needs_no_system_update() {
+fn a_major_0_build_under_a_major_1_core_needs_a_system_update() {
     let merged = index(&[
         ("widget-weather", "1.0.0", "/nix/store/weather-1", 1),
         ("widget-weather", "1.1.0", "/nix/store/weather-1.1", 0),
@@ -328,5 +362,5 @@ fn a_build_of_unknown_major_needs_no_system_update() {
         "widget-weather",
         &installed_widget_packages(&installed(), Some(&merged), 1),
     );
-    assert!(!weather.needs_system_update);
+    assert!(weather.needs_system_update);
 }

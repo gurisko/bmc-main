@@ -444,6 +444,8 @@ pub struct PackageUpgrader<N = bmc_nix::store::Nix> {
     staging: widget_install::StagingArea,
     /// What running widget installs may still write, summed.
     space_claims: Arc<std::sync::Mutex<u64>>,
+    /// The WASM protocol major the running core serves its widgets.
+    running_major: u16,
 }
 
 impl PackageUpgrader {
@@ -484,6 +486,7 @@ impl<N> PackageUpgrader<N> {
             client,
             nix,
             profile_lock_timeout: PROFILE_LOCK_TIMEOUT,
+            running_major: WASM_PROTOCOL_MAJOR,
         }
     }
 
@@ -691,7 +694,7 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
             Err(err) => return PackageProbe::Failed(err),
         };
 
-        let change = match ScopedChange::plan(install, &merged, &base, scope) {
+        let change = match ScopedChange::plan(install, &merged, &base, scope, self.running_major) {
             Ok(change) => change,
             Err(err) => return PackageProbe::Failed(err),
         };
@@ -789,7 +792,7 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
         let lock = self.lock_for_change().await?;
         // Read under the lock the change holds, so the scope matches what it changes.
         let manifest = self.read_profile_manifest().map_err(ApplyError::Resolve)?;
-        let change = ScopedChange::plan(&install, &merged, &manifest, &scope)
+        let change = ScopedChange::plan(&install, &merged, &manifest, &scope, self.running_major)
             .map_err(ApplyError::Resolve)?;
         // Unlike the probe estimate (ESTIMATE_TIMEOUT) and the firmware path
         // (DOWNLOAD_IDLE_TIMEOUT), the real realization has no tokio deadline
@@ -865,10 +868,10 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
             .await
             .map_err(|error| ApplyError::Failed(error.to_string()))?;
         let installs = resolve_installs(&merged, install).map_err(ApplyError::Resolve)?;
-        if let Some(refused) = installs.iter().find(|package| {
-            let major = protocol_major(&package.metadata);
-            major != scope::UNKNOWN_MAJOR && major != WASM_PROTOCOL_MAJOR
-        }) {
+        if let Some(refused) = installs
+            .iter()
+            .find(|package| protocol_major(&package.metadata) != self.running_major)
+        {
             warn!(package = refused.name, "The package needs a newer core");
             return Err(ApplyError::NeedsSystemUpdate {
                 package: refused.name.clone(),
@@ -1067,6 +1070,7 @@ impl ScopedChange {
         merged: &bmc_nix::types::MergedIndex,
         manifest: &bmc_nix::types::Manifest,
         scope: &UpgradeScope,
+        running_major: u16,
     ) -> Result<Self, PackageProbeError> {
         let mut change = Self::with_builtins(install, merged, manifest, scope)?;
         match scope {
@@ -1075,13 +1079,13 @@ impl ScopedChange {
                     manifest,
                     merged,
                     &mut change.plan_scope,
-                    WASM_PROTOCOL_MAJOR,
+                    running_major,
                 );
             }
             UpgradeScope::All | UpgradeScope::System => {
                 let base = change.base.as_ref().unwrap_or(manifest);
                 let Some(target) = target_core_major(base, merged) else {
-                    warn!("The planned core publishes no protocol major, assuming widgets survive");
+                    warn!("The index has no build of the core, assuming widgets survive");
                     return Ok(change);
                 };
                 let compatibility = widget_compatibility(base, merged, target);
@@ -1151,13 +1155,14 @@ impl ScopedChange {
 
 const CORE_PACKAGE: &str = "core";
 
-/// The protocol major of the core build a system plan moves to, `None` when it publishes none.
+/// The protocol major of the core build a system plan moves to,
+/// `None` when the profile has no core or the index no build of it.
 fn target_core_major(
     manifest: &bmc_nix::types::Manifest,
     merged: &bmc_nix::types::MergedIndex,
 ) -> Option<u16> {
     let core = manifest.packages.get(CORE_PACKAGE)?;
-    scope::planned_major(CORE_PACKAGE, core, merged).filter(|&major| major != scope::UNKNOWN_MAJOR)
+    scope::planned_major(CORE_PACKAGE, core, merged)
 }
 
 /// WASM protocol major a package was built against, `0` when the index entry

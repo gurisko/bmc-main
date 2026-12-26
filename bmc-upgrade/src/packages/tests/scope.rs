@@ -808,3 +808,104 @@ async fn applying_an_offer_of_only_held_widgets_changes_nothing() {
 
     assert_eq!(generation_links(&rig.profile_dir), before);
 }
+
+/// The core moves from major 0 to major 1; weather has a build for major 1, news only another for 0.
+async fn upgrader_moving_the_core_from_major_0_to_1(dir: &Path) -> PackageUpgrader {
+    write_manifest(
+        &dir.join("profile"),
+        &[
+            ("core", "1.0.0", InstalledBy::System),
+            ("widget-clock", "1.0.0", InstalledBy::System),
+            ("widget-weather", "1.0.0", InstalledBy::User),
+            ("widget-news", "1.0.0", InstalledBy::User),
+        ],
+    );
+    upgrader_serving_majors(
+        dir,
+        &[
+            ("core", "1.0.0", 0),
+            ("core", "2.0.0", 1),
+            ("widget-clock", "1.0.0", 0),
+            ("widget-clock", "2.0.0", 1),
+            ("widget-weather", "1.0.0", 0),
+            ("widget-weather", "2.0.0", 1),
+            ("widget-news", "1.0.0", 0),
+            ("widget-news", "1.1.0", 0),
+        ],
+    )
+    .await
+}
+
+#[tokio::test]
+async fn system_probe_from_major_0_to_1_carries_a_widget_built_for_major_1() {
+    let dir = tempfile::tempdir().expect("BUG: tempdir");
+    let upgrader = upgrader_moving_the_core_from_major_0_to_1(dir.path()).await;
+
+    let probe = upgrader
+        .probe(None, EstimateMode::Skip, &[], &UpgradeScope::System)
+        .await;
+
+    assert_eq!(
+        changed_names(probe),
+        ["core", "widget-clock", "widget-weather"]
+    );
+}
+
+#[tokio::test]
+async fn system_probe_from_major_0_to_1_reports_a_widget_with_only_major_0_builds() {
+    let dir = tempfile::tempdir().expect("BUG: tempdir");
+    let upgrader = upgrader_moving_the_core_from_major_0_to_1(dir.path()).await;
+
+    let probe = upgrader
+        .probe(None, EstimateMode::Skip, &[], &UpgradeScope::System)
+        .await;
+
+    assert_eq!(offered_preview(probe).widgets_stop_working, ["widget-news"]);
+}
+
+#[tokio::test]
+async fn all_probe_keeps_a_widget_off_a_major_0_build_under_a_major_1_core() {
+    let dir = tempfile::tempdir().expect("BUG: tempdir");
+    let upgrader = upgrader_moving_the_core_from_major_0_to_1(dir.path()).await;
+
+    let probe = upgrader
+        .probe(None, EstimateMode::Skip, &[], &UpgradeScope::All)
+        .await;
+
+    assert_eq!(
+        changed_names(probe),
+        ["core", "widget-clock", "widget-weather"]
+    );
+}
+
+#[tokio::test]
+async fn system_probe_to_a_major_0_core_reports_widgets_built_for_major_1() {
+    let dir = tempfile::tempdir().expect("BUG: tempdir");
+    write_manifest(
+        &dir.path().join("profile"),
+        &[
+            ("core", "1.0.0", InstalledBy::System),
+            ("widget-clock", "1.0.0", InstalledBy::System),
+            ("widget-weather", "1.0.0", InstalledBy::User),
+        ],
+    );
+    let upgrader = upgrader_serving_majors(
+        dir.path(),
+        &[
+            ("core", "1.0.0", 1),
+            ("core", "2.0.0", 0),
+            ("widget-clock", "1.0.0", 0),
+            ("widget-weather", "1.0.0", 1),
+        ],
+    )
+    .await;
+
+    let probe = upgrader
+        .probe(None, EstimateMode::Skip, &[], &UpgradeScope::System)
+        .await;
+
+    assert_eq!(
+        offered_preview(probe).widgets_stop_working,
+        ["widget-weather"]
+    );
+}

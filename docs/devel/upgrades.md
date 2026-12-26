@@ -151,13 +151,13 @@ A built-in package must come from the index, since an installed copy would never
 ### Protocol major
 
 Core and every widget entry in an index publish `metadata.wasm_protocol_major`, the WASM protocol major the build
-speaks. An entry without it counts as major 0, which every widget published so far was built for, so a build of unknown
-major never blocks an update.
+speaks. An entry without it counts as major 0, which every widget published so far was built for. An installed widget's
+major is unknown only when no index entry has its store path and its wrapper names none; such a widget is assumed to
+survive a core update.
 
 - **System update.** A widget built for another major than the planned core is carried when the index has a build for
-  the core's major (or one of unknown major): it updates in the same run. Otherwise it is held and listed in the
-  preview's `widgets_stop_working`; the update still runs once the owner confirms. A widget already on the core's major
-  stays put.
+  the core's major: it updates in the same run. Otherwise it is held and listed in the preview's `widgets_stop_working`;
+  the update still runs once the owner confirms. A widget already on the core's major stays put.
 - **Widget update.** A widget whose newer build needs another major than the running core is held at its installed
   version and listed in `widgets_need_system_update`. When that is all a check finds, the response carries the list with
   no `upgrade_id`, as there is nothing to start.

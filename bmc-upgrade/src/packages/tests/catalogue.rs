@@ -510,12 +510,30 @@ async fn an_install_of_a_widget_for_another_protocol_major_needs_a_system_update
 }
 
 #[tokio::test]
-async fn an_install_of_a_widget_of_unknown_protocol_major_goes_ahead() {
+async fn an_install_of_a_major_0_widget_under_a_major_1_core_needs_a_system_update() {
     let dir = tempfile::tempdir().expect("BUG: tempdir");
-    let store = RecordingStore::default();
-    let upgrader = PackageUpgrader::with_store(
+    let mut upgrader = PackageUpgrader::with_store(
         feed_with_weather_for_major(dir.path(), 0).await,
-        store.clone(),
+        RecordingStore::default(),
+    );
+    upgrader.running_major = 1;
+
+    let result = upgrader
+        .install_packages(None, &["widget-weather".to_owned()])
+        .await;
+
+    assert!(
+        matches!(&result, Err(ApplyError::NeedsSystemUpdate { package }) if package == "widget-weather"),
+        "got {result:?}"
+    );
+}
+
+#[tokio::test]
+async fn an_install_of_a_widget_for_the_running_major_goes_ahead() {
+    let dir = tempfile::tempdir().expect("BUG: tempdir");
+    let upgrader = PackageUpgrader::with_store(
+        feed_with_weather_for_major(dir.path(), WASM_PROTOCOL_MAJOR).await,
+        RecordingStore::default(),
     );
 
     let result = upgrader
