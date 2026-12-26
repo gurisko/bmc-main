@@ -48,7 +48,7 @@ let
   # picker fields are read from the widget's `manifest.json` at eval time
   # (read-only file read, no IFD). The icon path identifies a standalone flat
   # store file so upstream index tooling can collect and translate it.
-  mkWidgetMetadata = { manifest }:
+  mkWidgetMetadata = { manifest, example }:
     let
       m = builtins.fromJSON (builtins.readFile manifest);
       icon = m.icon or null;
@@ -62,9 +62,11 @@ let
           display_name = m.name;
           category = m.category or "misc";
           supported_viewports = m.supported_viewports or [ ];
+          inherit example;
         } // lib.optionalAttrs (m ? subname && m.subname != null) {
           subname = m.subname;
         };
+        wasm_protocol_major = wasmLauncher.protocolMajor;
       } // lib.optionalAttrs (icon != null) {
         assets.icon = mkPublicIcon manifest icon;
       };
@@ -79,7 +81,10 @@ let
         wasmDir = wasmWidgets.${name};
         inherit (entry) wasmFile manifest;
       };
-      meta = mkWidgetMetadata { inherit (entry) manifest; };
+      meta = mkWidgetMetadata {
+        inherit (entry) manifest;
+        example = entry.workspaceName == "wasmExamples";
+      };
     in
     {
       inherit pkg;

@@ -436,3 +436,36 @@ async fn asking_for_a_removed_package_clears_its_record() {
         "the user asked for it, whether or not this install succeeds"
     );
 }
+
+#[test]
+fn catalogue_skips_examples() {
+    let merged = merged_with(&[
+        ("widget-weather", "widget", None),
+        (
+            "widget-hello-widget",
+            "widget",
+            Some(serde_json::json!({"widget": {"example": true}})),
+        ),
+    ]);
+    let names: Vec<String> = installable_packages_from(&merged, &std::collections::BTreeSet::new())
+        .into_iter()
+        .map(|package| package.name)
+        .collect();
+    assert_eq!(names, ["widget-weather"]);
+}
+
+#[test]
+fn protocol_major_defaults_to_zero() {
+    let metadata = |value: serde_json::Value| -> BTreeMap<String, serde_json::Value> {
+        serde_json::from_value(value).expect("BUG: metadata is a JSON object")
+    };
+    assert_eq!(protocol_major(&metadata(serde_json::json!({}))), 0);
+    assert_eq!(
+        protocol_major(&metadata(serde_json::json!({"wasm_protocol_major": 3}))),
+        3
+    );
+    assert_eq!(
+        protocol_major(&metadata(serde_json::json!({"wasm_protocol_major": "x"}))),
+        0
+    );
+}

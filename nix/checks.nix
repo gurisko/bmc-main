@@ -464,8 +464,11 @@ in
     in
     assert defaultStamp == null || builtins.match defaultShape defaultStamp != null;
     assert (lib.functionArgs core.override) ? bmcVersion;
-    assert stamped.metadata == { bmc_version = "2026.09.18-39e9db98-26.10"; };
-    assert !(bare ? metadata);
+    assert stamped.metadata == {
+      bmc_version = "2026.09.18-39e9db98-26.10";
+      wasm_protocol_major = launcher.protocolMajor;
+    };
+    assert !(bare.metadata ? bmc_version);
     assert stamped.pkg.unstamped.drvPath == bare.pkg.unstamped.drvPath;
     assert otherStamp.pkg.unstamped.drvPath == bare.pkg.unstamped.drvPath;
     assert rejects (core.override { bmcVersion = ""; }).pkg.drvPath;
@@ -473,6 +476,25 @@ in
     pkgs.runCommand "core-version-stamp" { } ''
       test "$(cat ${stamped.pkg}/special/copy/etc/bmc_version)" = 2026.09.18-39e9db98-26.10
       test ! -e ${bare.pkg}/special/copy/etc/bmc_version
+      touch $out
+    '';
+
+  # The picker and the post-update compatibility pass read these keys from the
+  # index, so they must reach it for core and for every widget package.
+  index-widget-metadata =
+    let
+      index = (import ./mkIndex.nix { inherit pkgs lib; }) {
+        packages = lib.mapAttrsToList (name: p: p // { inherit name; pkg = pkgs.emptyDirectory; }) {
+          inherit (deckPackages) core widget-clock widget-hello-widget;
+        };
+      };
+    in
+    pkgs.runCommand "index-widget-metadata" { nativeBuildInputs = [ pkgs.jq ]; } ''
+      entry() { jq -ce --arg n "$1" '.packages[] | select(.name == $n)' ${index}/nix-package-index.v1.json; }
+      entry widget-clock | jq -e '.metadata.wasm_protocol_major | type == "number"'
+      entry widget-clock | jq -e '.metadata.widget.example == false'
+      entry widget-hello-widget | jq -e '.metadata.widget.example == true'
+      entry core | jq -e '.metadata.wasm_protocol_major | type == "number"'
       touch $out
     '';
 

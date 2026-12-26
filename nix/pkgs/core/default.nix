@@ -428,6 +428,6 @@ in
   description = "Core system package (bmc-openwrt + activation/hooks)";
   upgrade_strategy = null;
   install_strategy = null;
-} // armv7Pkgs.lib.optionalAttrs (bmcVersion != null) {
-  metadata = { bmc_version = bmcVersion; };
+  metadata = { wasm_protocol_major = wasmLauncher.protocolMajor; }
+    // armv7Pkgs.lib.optionalAttrs (bmcVersion != null) { bmc_version = bmcVersion; };
 }

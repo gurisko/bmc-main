@@ -1052,7 +1052,28 @@ impl ScopedChange {
     }
 }
 
-/// Resolve uninstalled names using the same index selection as installation.
+/// WASM protocol major a package was built against, `0` when the index entry
+/// publishes none or a malformed one.
+#[must_use]
+pub fn protocol_major(metadata: &std::collections::BTreeMap<String, serde_json::Value>) -> u16 {
+    metadata
+        .get("wasm_protocol_major")
+        .and_then(serde_json::Value::as_u64)
+        .and_then(|major| u16::try_from(major).ok())
+        .unwrap_or(0)
+}
+
+/// Whether the index marks the package as an SDK example widget.
+fn is_example(metadata: &std::collections::BTreeMap<String, serde_json::Value>) -> bool {
+    metadata
+        .get("widget")
+        .and_then(|widget| widget.get("example"))
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or(false)
+}
+
+/// Resolve uninstalled names using the same index selection as installation,
+/// leaving out SDK example widgets.
 #[must_use]
 pub fn installable_packages_from(
     merged: &bmc_nix::types::MergedIndex,
@@ -1070,6 +1091,9 @@ pub fn installable_packages_from(
                 bmc_nix::types::InstalledBy::User,
             )
             .ok()?;
+            if is_example(&resolved.metadata) {
+                return None;
+            }
             Some(InstallablePackage {
                 name: resolved.name,
                 version: resolved.version,
