@@ -1,6 +1,7 @@
 //! The RPCs that update, install and remove widgets apart from the core.
 
 use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex as StdMutex};
 
@@ -24,7 +25,7 @@ use tokio::sync::watch;
 
 use super::{no_session, wire_request};
 use crate::scene;
-use crate::scene_controller::tests::{Fixture, fixture};
+use crate::scene_controller::tests::{Fixture, fixture, fixture_seeded};
 use crate::system_upgrade::{StateService, SystemUpgradeService, WidgetLifecycle};
 use crate::test_support::StubManager;
 use crate::web::grpc::upgrade_service::UpgradeService;
@@ -85,6 +86,7 @@ impl PackageBackend for RecordingBackend {
             packages: BTreeMap::from([
                 ("widget-clock".to_owned(), installed(InstalledBy::System)),
                 ("widget-weather".to_owned(), installed(InstalledBy::User)),
+                ("widget-news".to_owned(), installed(InstalledBy::User)),
             ]),
         })
     }
@@ -184,6 +186,24 @@ struct Deck {
 impl Deck {
     async fn with(backend: Arc<RecordingBackend>) -> Self {
         let (temp, scenes) = fixture().await;
+        Self::over(backend, temp, scenes).await
+    }
+
+    /// [`Deck::with`], with the registry also loading weather, which has an icon, and news.
+    async fn with_weather_and_news(backend: Arc<RecordingBackend>) -> Self {
+        let (temp, scenes) = fixture_seeded([], |root| {
+            write_package(root, "weather", WEATHER_UID, "Weather", Some("icon.svg"));
+            write_package(root, "news", NEWS_UID, "News", None);
+        })
+        .await;
+        Self::over(backend, temp, scenes).await
+    }
+
+    async fn over(
+        backend: Arc<RecordingBackend>,
+        temp: tempfile::TempDir,
+        scenes: Fixture,
+    ) -> Self {
         let (timezone, timezone_receiver) = watch::channel(Timezone::default());
         let firmware_checks = Arc::new(AtomicUsize::new(0));
         let upgrades = SystemUpgradeService::new(
@@ -242,9 +262,62 @@ impl Deck {
             .map_err(|error| error.code)
     }
 
+    async fn listed(&self) -> Vec<bmc_grpc::web::InstalledWidget> {
+        wire_request!(request, Empty::default());
+        self.service
+            .list_installed_widgets(no_session(), request)
+            .await
+            .expect("BUG: the profile lists")
+            .body
+            .widgets
+    }
+
+    async fn put_scene(&self, scene: scene::Scene) {
+        self.scenes
+            .config
+            .write()
+            .await
+            .scenes_mut()
+            .insert(scene.id, scene);
+    }
+
     async fn shut_down(self) {
         self.scenes.coordinator.shutdown_widget_manager().await;
     }
+}
+
+const WEATHER_UID: uuid::Uuid = uuid::uuid!("4f0c1a9e-3d2b-4c8a-9e71-0a6b5d3c2e11");
+const NEWS_UID: uuid::Uuid = uuid::uuid!("7b2e9d40-1c5f-4a36-b8d2-6e9f0c4a7b22");
+const CLOCK_MANIFEST_UID: uuid::Uuid = uuid::uuid!("a3d85f17-6e04-4b9c-a1f3-2c7e8b5d9f33");
+
+/// The widget package `widget-{name}`, installed where the registry ties it to its package.
+fn write_package(root: &Path, name: &str, uid: uuid::Uuid, display_name: &str, icon: Option<&str>) {
+    let dir = root.join("lib/bmc-widgets").join(name);
+    std::fs::create_dir_all(&dir).expect("BUG: create the widget dir");
+    let mut manifest = crate::test_support::manifest::widget_manifest(
+        uid,
+        semver::Version::new(1, 0, 0),
+        317,
+        238,
+    );
+    display_name.clone_into(&mut manifest.name);
+    manifest.icon = icon.map(PathBuf::from);
+    crate::test_support::manifest::write_manifest(&dir, &manifest);
+    crate::test_support::write_executable(
+        &dir.join("widget"),
+        crate::test_support::SLEEPING_WIDGET,
+    );
+}
+
+fn listed_as(
+    widgets: &[bmc_grpc::web::InstalledWidget],
+    package: &str,
+) -> bmc_grpc::web::InstalledWidget {
+    widgets
+        .iter()
+        .find(|widget| widget.package_name == package)
+        .cloned()
+        .expect("BUG: the package is listed")
 }
 
 fn named(package: &str) -> StringValue {
@@ -376,6 +449,7 @@ async fn list_installed_widgets_without_index() {
         (
             vec![
                 ("widget-clock".to_owned(), true),
+                ("widget-news".to_owned(), false),
                 ("widget-weather".to_owned(), false)
             ],
             false
@@ -404,5 +478,97 @@ async fn a_widget_for_a_newer_core_needs_a_system_update_first() {
         .expect_err("a widget the running core cannot run is refused");
 
     assert_eq!(error.code, ErrorCode::FailedPrecondition);
+    deck.shut_down().await;
+}
+
+async fn weather_deck() -> Deck {
+    Deck::with_weather_and_news(Arc::new(RecordingBackend {
+        manifest_uid: Some(CLOCK_MANIFEST_UID),
+        ..RecordingBackend::default()
+    }))
+    .await
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_listed_widget_takes_its_uid_from_the_registry() {
+    let deck = weather_deck().await;
+
+    let weather = listed_as(&deck.listed().await, "widget-weather");
+
+    assert_eq!(weather.uid, WEATHER_UID.to_string());
+    deck.shut_down().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_listed_widget_takes_its_name_from_the_registry() {
+    let deck = weather_deck().await;
+
+    let weather = listed_as(&deck.listed().await, "widget-weather");
+
+    assert_eq!(weather.display_name, "Weather");
+    deck.shut_down().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_widget_the_registry_lacks_takes_the_uid_its_manifest_gives() {
+    let deck = weather_deck().await;
+
+    let clock = listed_as(&deck.listed().await, "widget-clock");
+
+    assert_eq!(clock.uid, CLOCK_MANIFEST_UID.to_string());
+    deck.shut_down().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_widget_the_registry_lacks_goes_by_its_package_name() {
+    let deck = weather_deck().await;
+
+    let clock = listed_as(&deck.listed().await, "widget-clock");
+
+    assert_eq!(clock.display_name, "widget-clock");
+    deck.shut_down().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_widget_with_an_icon_points_at_the_icon_route() {
+    let deck = weather_deck().await;
+
+    let weather = listed_as(&deck.listed().await, "widget-weather");
+
+    assert_eq!(
+        weather.icon.as_deref(),
+        Some(format!("/widgets/{WEATHER_UID}/icon").as_str())
+    );
+    deck.shut_down().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_widget_without_an_icon_has_none() {
+    let deck = weather_deck().await;
+
+    let news = listed_as(&deck.listed().await, "widget-news");
+
+    assert_eq!(news.icon, None);
+    deck.shut_down().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_listed_widget_names_the_scenes_it_is_on() {
+    let deck = weather_deck().await;
+    deck.put_scene(scene::Scene::fullscreen(WEATHER_UID, BTreeMap::new()))
+        .await;
+    let mut combined = scene::Scene::combined();
+    let tile = scene::Widget::new(
+        WEATHER_UID,
+        BTreeMap::new(),
+        scene::WidgetPosition { row: 0, col: 0 },
+        scene::WidgetPlacement::Fullscreen,
+    );
+    combined.widgets.insert(tile.id, tile);
+    deck.put_scene(combined).await;
+
+    let weather = listed_as(&deck.listed().await, "widget-weather");
+
+    assert_eq!(weather.used_in_scenes, ["Weather", "Combined Scene"]);
     deck.shut_down().await;
 }
