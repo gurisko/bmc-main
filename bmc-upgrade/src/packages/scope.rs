@@ -36,8 +36,9 @@ pub fn is_user_widget(name: &str, package: &ManifestPackage) -> bool {
     package.installed_by == InstalledBy::User && is_widget_package(name, package)
 }
 
-/// A user widget no system update promotes to a built-in.
-fn is_non_builtin_user_widget(name: &str, package: &ManifestPackage) -> bool {
+/// A user widget that is not a built-in, so the owner may remove it
+/// and no system update promotes it.
+pub(super) fn is_removable_widget(name: &str, package: &ManifestPackage) -> bool {
     is_user_widget(name, package) && !BUILTIN_PACKAGES.contains(&name)
 }
 
@@ -59,7 +60,7 @@ pub fn plan_scope(scope: &UpgradeScope, manifest: &Manifest) -> PlanScope {
             held: manifest
                 .packages
                 .iter()
-                .filter(|(name, package)| is_non_builtin_user_widget(name, package))
+                .filter(|(name, package)| is_removable_widget(name, package))
                 .map(|(name, _)| name.clone())
                 .collect(),
             promote_to_system: builtin_promotions(),
@@ -98,7 +99,7 @@ pub fn widget_compatibility(
 ) -> WidgetCompatibility {
     let mut compatibility = WidgetCompatibility::default();
     for (name, package) in &manifest.packages {
-        if !is_non_builtin_user_widget(name, package) {
+        if !is_removable_widget(name, package) {
             continue;
         }
         let Some(installed) = installed_major(name, package, merged) else {

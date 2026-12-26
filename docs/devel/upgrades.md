@@ -142,8 +142,14 @@ including `bmc-nix-cli` and `bos-avahi`. Packages outside the scope are held at 
 
 `BUILTIN_PACKAGES` lists the packages every Deck carries, today `widget-clock`. A `System` or `All` plan promotes them
 to `installed_by: system`, so a Deck that had the clock as `user`, or had removed it, ends up with it installed by the
-system. Restoring one clears its `removed_by_user` record. The owner cannot remove a built-in package, and an uploaded
-widget named like one is refused. A clock uploaded earlier is replaced by the index build on the next system update.
+system. On a Deck upgraded from older firmware this happens on the first core update the new firmware performs; until
+then the clock stays as it was. A promotion that moves no version is still listed in the preview, with the same version
+on both sides, so the offer is never empty. Restoring one clears its `removed_by_user` record. The owner cannot remove a
+built-in package, even one still installed by the user, and an uploaded widget named like one is refused.
+
+A built-in installed by the system is trusted as it is, whatever its `installed_from`: a factory profile records every
+package as `local`. A clock installed by the user moves to the index build like any other package, so one uploaded
+earlier is replaced on the next system update unless it is newer than the index build.
 
 A built-in package must come from the index, since an installed copy would never be replaced otherwise. A `System` or
 `All` plan fails with `MissingSystemPackages` when the index lacks one.

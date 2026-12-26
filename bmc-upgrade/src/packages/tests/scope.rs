@@ -425,31 +425,61 @@ async fn an_upload_named_like_the_clock_is_refused() {
     assert!(!rig.profile_dir.join("2-link").exists());
 }
 
-#[tokio::test]
-async fn system_scope_replaces_a_local_clock_with_the_index_build() {
-    let rig = Rig::new();
-    install_into_rig(
-        &rig,
-        "widget-clock",
-        clock_package(InstalledBy::User, "local", "9.0.0"),
-    );
+fn installed_clock(rig: &Rig) -> ManifestPackage {
+    bmc_nix::manifest::read_current_manifest(&rig.profile_dir)
+        .expect("BUG: the profile has a current manifest")
+        .packages
+        .remove("widget-clock")
+        .expect("BUG: the clock stays installed")
+}
 
+async fn apply_system_scope(rig: &Rig) {
     rig.upgrader
         .apply(
-            rig_index(&rig, true),
+            rig_index(rig, true),
             Vec::new(),
             UpgradeScope::System,
             Arc::new(SilentProgress),
         )
         .await
         .expect("BUG: the apply succeeds");
+}
 
-    let manifest = bmc_nix::manifest::read_current_manifest(&rig.profile_dir)
-        .expect("BUG: the profile has a current manifest");
-    let clock = manifest
-        .packages
-        .get("widget-clock")
-        .expect("BUG: the clock stays installed");
+/// Serves the rig's core and its clock build at 1.0.0 from an index server.
+async fn serve_rig_index(rig: &Rig) {
+    let core = rig.store_dir.join("core");
+    let index = index_json_raw(&[
+        ("core", "1.0.0", core.to_str().expect("BUG: UTF-8 path")),
+        ("widget-clock", "1.0.0", &clock_build(rig)),
+    ]);
+    write_enabled_server(
+        &rig.dir.path().join("servers.json"),
+        &spawn_index_server(index).await,
+    );
+}
+
+/// A clock build the index does not hold, at `version`.
+fn unindexed_clock(rig: &Rig, installed_by: InstalledBy, version: &str) -> ManifestPackage {
+    let path = rig.store_dir.join("unindexed-clock");
+    std::fs::create_dir_all(&path).expect("BUG: clock store dir");
+    ManifestPackage {
+        store_path: path.to_str().expect("BUG: UTF-8 path").to_owned(),
+        ..clock_package(installed_by, "local", version)
+    }
+}
+
+#[tokio::test]
+async fn system_scope_replaces_a_local_clock_with_the_index_build() {
+    let rig = Rig::new();
+    install_into_rig(
+        &rig,
+        "widget-clock",
+        unindexed_clock(&rig, InstalledBy::User, "0.9.0"),
+    );
+
+    apply_system_scope(&rig).await;
+
+    let clock = installed_clock(&rig);
     assert_eq!(
         (
             clock.version.as_str(),
@@ -458,6 +488,112 @@ async fn system_scope_replaces_a_local_clock_with_the_index_build() {
         ),
         ("1.0.0", &InstalledBy::System, "srv")
     );
+}
+
+#[tokio::test]
+async fn system_scope_keeps_a_local_clock_newer_than_the_index() {
+    let rig = Rig::new();
+    install_into_rig(
+        &rig,
+        "widget-clock",
+        unindexed_clock(&rig, InstalledBy::User, "9.0.0"),
+    );
+
+    apply_system_scope(&rig).await;
+
+    let clock = installed_clock(&rig);
+    assert_eq!(
+        (clock.version.as_str(), &clock.installed_by),
+        ("9.0.0", &InstalledBy::System)
+    );
+}
+
+#[tokio::test]
+async fn a_factory_installed_clock_needs_no_system_update() {
+    let rig = Rig::new();
+    install_into_rig(
+        &rig,
+        "widget-clock",
+        ManifestPackage {
+            store_path: clock_build(&rig),
+            ..clock_package(InstalledBy::System, "local", "1.0.0")
+        },
+    );
+    serve_rig_index(&rig).await;
+
+    let probe = rig
+        .upgrader
+        .probe(None, EstimateMode::Skip, &[], &UpgradeScope::System)
+        .await;
+
+    assert!(matches!(probe, PackageProbe::UpToDate), "got {probe:?}");
+}
+
+#[tokio::test]
+async fn a_factory_clock_newer_than_the_index_is_not_downgraded() {
+    let rig = Rig::new();
+    install_into_rig(
+        &rig,
+        "widget-clock",
+        unindexed_clock(&rig, InstalledBy::System, "2.0.0"),
+    );
+
+    apply_system_scope(&rig).await;
+
+    assert_eq!(installed_clock(&rig).version, "2.0.0");
+}
+
+#[tokio::test]
+async fn a_promotion_alone_is_listed_in_the_offer() {
+    let rig = Rig::new();
+    install_into_rig(
+        &rig,
+        "widget-clock",
+        ManifestPackage {
+            store_path: clock_build(&rig),
+            ..clock_package(InstalledBy::User, "srv", "1.0.0")
+        },
+    );
+    serve_rig_index(&rig).await;
+
+    let preview = offered_preview(
+        rig.upgrader
+            .probe(None, EstimateMode::Skip, &[], &UpgradeScope::System)
+            .await,
+    );
+
+    assert_eq!(
+        preview
+            .changes
+            .iter()
+            .map(|change| (
+                change.name.as_str(),
+                change.version_from.as_deref(),
+                change.version_to.as_deref()
+            ))
+            .collect::<Vec<_>>(),
+        [("widget-clock", Some("1.0.0"), Some("1.0.0"))]
+    );
+}
+
+#[tokio::test]
+async fn a_user_installed_clock_is_not_removable() {
+    let dir = tempfile::tempdir().expect("BUG: tempdir");
+    write_manifest(
+        &dir.path().join("profile"),
+        &[
+            ("widget-clock", "1.0.0", InstalledBy::User),
+            ("widget-weather", "1.0.0", InstalledBy::User),
+        ],
+    );
+    let upgrader = upgrader_serving(dir.path(), &[]).await;
+
+    let removable = upgrader
+        .removable_widget_packages()
+        .await
+        .expect("BUG: the profile reads");
+
+    assert_eq!(removable, ["widget-weather"]);
 }
 
 /// Entries of `(name, version, wasm protocol major)`, each at `/nix/store/<name>-<version>`.

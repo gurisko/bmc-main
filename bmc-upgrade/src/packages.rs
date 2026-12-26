@@ -45,9 +45,6 @@ pub use scope::{
 pub use widget_install::{SavedUpload, StagingArea, StagingDir, package_error};
 use widget_install::{StagedUpload, blocking, install_outcome};
 
-/// `installed_from` of a package that came from an upload, not from an index.
-const LOCAL_PACKAGE_SOURCE: &str = "local";
-
 /// Package-index fetches run under the upgrade run gate: a hung index
 /// server must time out instead of wedging every check/start in
 /// `UpgradeInProgress`.
@@ -704,7 +701,7 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
         };
 
         let plan = match bmc_nix::manifest::compute_scoped_upgrade_plan(
-            change.base.as_ref().unwrap_or(&base),
+            &base,
             Some(&merged),
             &installs,
             bmc_nix::manifest::DowngradePolicy::KeepInstalled,
@@ -804,7 +801,7 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
             &lock,
             &self.nix,
             &self.config.profile_dir,
-            change.base,
+            None,
             Some(&merged),
             &installs,
             bmc_nix::manifest::DowngradePolicy::KeepInstalled,
@@ -936,7 +933,7 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
         Ok(manifest
             .packages
             .into_iter()
-            .filter(|(name, package)| is_user_widget(name, package))
+            .filter(|(name, package)| scope::is_removable_widget(name, package))
             .map(|(name, _)| name)
             .collect())
     }
@@ -1051,10 +1048,6 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
 struct ScopedChange {
     /// The requested names plus the built-in packages the index must supply.
     install: Vec<String>,
-    /// The profile to plan against when it differs from the installed one:
-    /// a built-in package from a local upload is dropped, so the index build replaces it
-    /// whatever its version.
-    base: Option<bmc_nix::types::Manifest>,
     plan_scope: bmc_nix::types::PlanScope,
     /// Built-in packages this change adds or promotes, whose removal record no longer holds.
     restored: Vec<String>,
@@ -1083,17 +1076,21 @@ impl ScopedChange {
                 );
             }
             UpgradeScope::All | UpgradeScope::System => {
-                let base = change.base.as_ref().unwrap_or(manifest);
-                let Some(target) = target_core_major(base, merged) else {
+                let Some(target) = target_core_major(manifest, merged) else {
                     warn!("The index has no build of the core, assuming widgets survive");
                     return Ok(change);
                 };
-                let compatibility = widget_compatibility(base, merged, target);
+                let compatibility = widget_compatibility(manifest, merged, target);
                 for name in &compatibility.carried {
                     change.plan_scope.held.remove(name);
                 }
                 // All holds no widget, so this keeps each off a build for another major.
-                hold_widgets_needing_system_update(base, merged, &mut change.plan_scope, target);
+                hold_widgets_needing_system_update(
+                    manifest,
+                    merged,
+                    &mut change.plan_scope,
+                    target,
+                );
                 change.widgets_stop_working = compatibility.stop_working;
             }
         }
@@ -1102,6 +1099,8 @@ impl ScopedChange {
 
     /// Under a scope that moves the system every built-in package must come from the index;
     /// one it lacks would stay as it is, a copy no upgrade replaces.
+    /// A built-in the system installed is trusted, wherever it came from:
+    /// a factory profile records every package as `local`.
     fn with_builtins(
         install: &[String],
         merged: &bmc_nix::types::MergedIndex,
@@ -1110,7 +1109,6 @@ impl ScopedChange {
     ) -> Result<Self, PackageProbeError> {
         let mut change = Self {
             install: install.to_vec(),
-            base: None,
             plan_scope: plan_scope(scope, manifest),
             restored: Vec::new(),
             widgets_stop_working: Vec::new(),
@@ -1120,14 +1118,11 @@ impl ScopedChange {
             return Ok(change);
         }
         let mut missing = Vec::new();
-        let mut base = manifest.clone();
         for name in BUILTIN_PACKAGES {
             let installed = manifest.packages.get(*name);
-            let from_system = installed.is_some_and(|package| {
-                package.installed_by == bmc_nix::types::InstalledBy::System
-                    && package.installed_from != LOCAL_PACKAGE_SOURCE
-            });
-            if from_system {
+            if installed
+                .is_some_and(|package| package.installed_by == bmc_nix::types::InstalledBy::System)
+            {
                 continue;
             }
             if !merged.by_name.contains_key(*name) {
@@ -1135,12 +1130,8 @@ impl ScopedChange {
                 continue;
             }
             change.restored.push((*name).to_owned());
-            if installed.is_none_or(|package| package.installed_from == LOCAL_PACKAGE_SOURCE) {
-                base.packages.remove(*name);
-                change.base = Some(base.clone());
-                if !change.install.iter().any(|requested| requested == name) {
-                    change.install.push((*name).to_owned());
-                }
+            if installed.is_none() && !change.install.iter().any(|requested| requested == name) {
+                change.install.push((*name).to_owned());
             }
         }
         if !missing.is_empty() {
@@ -1148,7 +1139,6 @@ impl ScopedChange {
                 PackagePlanFailure::MissingSystemPackages { names: missing },
             ));
         }
-        change.plan_scope = plan_scope(scope, change.base.as_ref().unwrap_or(manifest));
         Ok(change)
     }
 }
@@ -1301,6 +1291,22 @@ pub fn build_packages_preview(
             version_from: Some(removed.version.clone()),
             version_to: None,
             category: None,
+            changelog: None,
+        });
+    }
+    // A promotion moves no version, but the offer must still name what it changes.
+    for name in &plan.promoted {
+        if changes.iter().any(|change| &change.name == name) {
+            continue;
+        }
+        let Some(resolved) = resolved_by_name.get(name.as_str()) else {
+            continue;
+        };
+        changes.push(SystemPackageChange {
+            name: name.clone(),
+            version_from: Some(resolved.version.clone()),
+            version_to: Some(resolved.version.clone()),
+            category: resolved.category.clone(),
             changelog: None,
         });
     }
