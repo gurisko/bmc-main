@@ -156,6 +156,23 @@ The compositor can accept connections only after activation, and the manager can
 validation with a matching permit. Pause and shutdown clear all prepared permits; resume preserves only the permits
 prepared during its `Paused` phase. This prevents widgets from returning from stale pre-upgrade configuration.
 
+## Widget Package Updates
+
+A widget package changes in four ways. None pauses all widgets: only a firmware upgrade does that (see
+[Upgrade Pause and Resume](#upgrade-pause-and-resume)).
+
+- **Widget update.** A `Widgets`-scope upgrade replaces the widget's build in the profile. When the package run ends,
+  the widget registry refreshes and the coordinator replaces each changed widget stop-before-start, as in
+  [Start and replacement](#start-and-replacement). See [`upgrades.md`](upgrades.md#upgrade-scopes) for what each scope
+  may move.
+- **Install.** `InstallWidget` adds a catalogue widget. A widget built for another protocol major than the running core
+  is refused.
+- **Removal.** `RemoveWidgetPackage` and a widget-requested removal share one function. It takes the widget off every
+  scene and then removes the package. The built-in clock has no removal.
+- **System update.** A widget with no build for the new core's protocol major is held at its installed version and
+  listed in the update preview as `widgets_stop_working`. Its wrapper execs the launcher for its own major
+  (`bmc-wasm-thin-v<major>`) from the active profile, so it can run only while the core ships that launcher.
+
 ## Terminal Shutdown
 
 Terminal application shutdown begins after the web service and configuration-reload task have finished. The coordinator

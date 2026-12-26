@@ -100,8 +100,17 @@ pub(crate) async fn fixture() -> (tempfile::TempDir, Fixture) {
 pub(crate) async fn fixture_with(
     params: impl IntoIterator<Item = (ParamKey, ParamDefinition)>,
 ) -> (tempfile::TempDir, Fixture) {
+    fixture_seeded(params, |_| ()).await
+}
+
+/// [`fixture_with`], once `seed` has written more widget packages under the root it is given.
+pub(crate) async fn fixture_seeded(
+    params: impl IntoIterator<Item = (ParamKey, ParamDefinition)>,
+    seed: impl FnOnce(&std::path::Path),
+) -> (tempfile::TempDir, Fixture) {
     let temp = tempfile::tempdir().expect("BUG: tempdir");
     let widget_uid = write_package(&temp.path().join("widget-package"), params);
+    seed(temp.path());
     let uploads_dir = temp.path().join("uploads");
     std::fs::create_dir(&uploads_dir).expect("BUG: create the uploads dir");
     let secrets_dir = temp.path().join("secrets");

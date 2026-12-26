@@ -56,7 +56,7 @@ async fn an_automatic_upgrade_is_displayed_without_an_id() {
     let display = service.subscribe_run_status();
 
     let run = service
-        .start_automatic_upgrade()
+        .start_automatic_upgrade(UpgradeScope::System)
         .await
         .expect("BUG: the stub index offers a firmware release");
     assert!(run.is_some(), "the offered release is dispatched");

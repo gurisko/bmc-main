@@ -78,11 +78,11 @@ impl bmc_nix::store::StoreOperations for RecordingStore {
 /// beside `widget-weather`.
 async fn feed_with_a_rebuilt_core(dir: &Path) -> NixUpgradeConfig {
     let servers = dir.join("servers.json");
-    write_base_manifest(
+    write_base_manifest_raw(
         &dir.join("profile"),
         &[("core", "1.0.0", "/nix/store/core-installed")],
     );
-    let base_url = spawn_index_server(index_json(&[
+    let base_url = spawn_index_server(index_json_raw(&[
         ("core", "1.0.0", "/nix/store/core-rebuilt"),
         ("widget-weather", "1.0.0", "/nix/store/widget-weather"),
     ]))
@@ -121,16 +121,36 @@ async fn an_install_fetches_only_the_package_it_names() {
 #[tokio::test]
 async fn an_install_of_an_installed_package_leaves_it_at_its_build() {
     let dir = tempfile::tempdir().expect("BUG: tempdir");
+    let servers = dir.path().join("servers.json");
+    write_base_manifest_raw(
+        &dir.path().join("profile"),
+        &[(
+            "widget-weather",
+            "1.0.0",
+            "/nix/store/widget-weather-installed",
+        )],
+    );
+    write_enabled_server(
+        &servers,
+        &spawn_index_server(index_json_raw(&[(
+            "widget-weather",
+            "1.0.0",
+            "/nix/store/widget-weather-rebuilt",
+        )]))
+        .await,
+    );
     let store = RecordingStore::default();
     let upgrader =
-        PackageUpgrader::with_store(feed_with_a_rebuilt_core(dir.path()).await, store.clone());
+        PackageUpgrader::with_store(test_nix_config(dir.path(), &servers), store.clone());
 
-    let result = upgrader.install_packages(None, &["core".to_owned()]).await;
+    let result = upgrader
+        .install_packages(None, &["widget-weather".to_owned()])
+        .await;
 
     assert!(result.is_ok(), "got {result:?}");
     assert!(
         store.realized().is_empty(),
-        "core is installed, so the feed's rebuild must not be fetched"
+        "the widget is installed, so the feed's rebuild must not be fetched"
     );
 }
 
@@ -434,5 +454,153 @@ async fn asking_for_a_removed_package_clears_its_record() {
             .expect("BUG: the record reads")
             .is_empty(),
         "the user asked for it, whether or not this install succeeds"
+    );
+}
+
+#[test]
+fn catalogue_skips_examples() {
+    let merged = merged_with(&[
+        ("widget-weather", "widget", None),
+        (
+            "widget-hello-widget",
+            "widget",
+            Some(serde_json::json!({"widget": {"example": true}})),
+        ),
+    ]);
+    let names: Vec<String> = installable_packages_from(&merged, &std::collections::BTreeSet::new())
+        .into_iter()
+        .map(|package| package.name)
+        .collect();
+    assert_eq!(names, ["widget-weather"]);
+}
+
+#[test]
+fn protocol_major_defaults_to_zero() {
+    let metadata = |value: serde_json::Value| -> BTreeMap<String, serde_json::Value> {
+        serde_json::from_value(value).expect("BUG: metadata is a JSON object")
+    };
+    assert_eq!(protocol_major(&metadata(serde_json::json!({}))), 0);
+    assert_eq!(
+        protocol_major(&metadata(serde_json::json!({"wasm_protocol_major": 3}))),
+        3
+    );
+    assert_eq!(
+        protocol_major(&metadata(serde_json::json!({"wasm_protocol_major": "x"}))),
+        0
+    );
+}
+
+/// A profile holding `core`, and a feed serving `widget-weather` built for protocol `major`.
+async fn feed_with_weather_for_major(dir: &Path, major: u16) -> NixUpgradeConfig {
+    let servers = dir.join("servers.json");
+    write_base_manifest_raw(
+        &dir.join("profile"),
+        &[("core", "1.0.0", "/nix/store/core-installed")],
+    );
+    let index = format!(
+        r#"{{"version":{},"provenance":null,"indexes":[],"caches":[],"packages":[{{"name":"widget-weather","version":"1.0.0","store_path":"/nix/store/widget-weather","metadata":{{"wasm_protocol_major":{major}}}}}]}}"#,
+        bmc_nix::index::PACKAGE_INDEX_VERSION,
+    );
+    let base_url = spawn_index_server(index).await;
+    write_enabled_server(&servers, &base_url);
+    test_nix_config(dir, &servers)
+}
+
+#[tokio::test]
+async fn an_install_of_a_widget_for_another_protocol_major_needs_a_system_update() {
+    let dir = tempfile::tempdir().expect("BUG: tempdir");
+    let store = RecordingStore::default();
+    let upgrader = PackageUpgrader::with_store(
+        feed_with_weather_for_major(dir.path(), WASM_PROTOCOL_MAJOR + 1).await,
+        store.clone(),
+    );
+
+    let result = upgrader
+        .install_packages(None, &["widget-weather".to_owned()])
+        .await;
+
+    assert!(
+        matches!(&result, Err(ApplyError::NeedsSystemUpdate { package }) if package == "widget-weather"),
+        "got {result:?}"
+    );
+    assert!(
+        store.realized().is_empty(),
+        "a refused install fetches nothing"
+    );
+}
+
+#[tokio::test]
+async fn an_install_of_a_major_0_widget_under_a_major_1_core_awaits_a_widget_update() {
+    let dir = tempfile::tempdir().expect("BUG: tempdir");
+    let mut upgrader = PackageUpgrader::with_store(
+        feed_with_weather_for_major(dir.path(), 0).await,
+        RecordingStore::default(),
+    );
+    upgrader.running_major = 1;
+
+    let result = upgrader
+        .install_packages(None, &["widget-weather".to_owned()])
+        .await;
+
+    assert!(
+        matches!(&result, Err(ApplyError::NotUpdatedForThisSystem { package }) if package == "widget-weather"),
+        "got {result:?}"
+    );
+}
+
+#[tokio::test]
+async fn an_install_of_a_widget_for_the_running_major_goes_ahead() {
+    let dir = tempfile::tempdir().expect("BUG: tempdir");
+    let upgrader = PackageUpgrader::with_store(
+        feed_with_weather_for_major(dir.path(), WASM_PROTOCOL_MAJOR).await,
+        RecordingStore::default(),
+    );
+
+    let result = upgrader
+        .install_packages(None, &["widget-weather".to_owned()])
+        .await;
+
+    assert!(
+        matches!(result, Err(ApplyError::Install(_))),
+        "the scripted store fails the realization, got {result:?}"
+    );
+}
+
+#[tokio::test]
+async fn an_install_of_a_package_that_is_not_a_widget_is_refused() {
+    let dir = tempfile::tempdir().expect("BUG: tempdir");
+    let servers = dir.path().join("servers.json");
+    write_base_manifest_raw(
+        &dir.path().join("profile"),
+        &[("core", "1.0.0", "/nix/store/core-installed")],
+    );
+    write_enabled_server(
+        &servers,
+        &spawn_index_server(index_json_raw(&[(
+            "bos-avahi",
+            "1.0.0",
+            "/nix/store/bos-avahi",
+        )]))
+        .await,
+    );
+    let store = RecordingStore::default();
+    let upgrader =
+        PackageUpgrader::with_store(test_nix_config(dir.path(), &servers), store.clone());
+
+    let result = upgrader
+        .install_packages(None, &["bos-avahi".to_owned()])
+        .await;
+
+    assert!(
+        matches!(
+            &result,
+            Err(ApplyError::Resolve(PackageProbeError::InstallTargetUnavailable { package }))
+                if package == "bos-avahi"
+        ),
+        "got {result:?}"
+    );
+    assert!(
+        store.realized().is_empty(),
+        "a refused install fetches nothing"
     );
 }

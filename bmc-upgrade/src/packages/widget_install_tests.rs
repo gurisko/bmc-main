@@ -40,7 +40,7 @@ use bmc_nix::types::ResolvedPackage;
 /// hashed over the tree like nix, and refuses to delete a path a profile
 /// generation still links to, as nix does.
 #[derive(Debug)]
-struct DiskStore {
+pub(super) struct DiskStore {
     root: PathBuf,
     profile_dir: PathBuf,
     free_bytes: u64,
@@ -219,15 +219,15 @@ fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-struct Rig {
-    dir: tempfile::TempDir,
-    profile_dir: PathBuf,
-    store_dir: PathBuf,
-    upgrader: PackageUpgrader<DiskStore>,
+pub(super) struct Rig {
+    pub(super) dir: tempfile::TempDir,
+    pub(super) profile_dir: PathBuf,
+    pub(super) store_dir: PathBuf,
+    pub(super) upgrader: PackageUpgrader<DiskStore>,
 }
 
 impl Rig {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self::with_activation(Activation::MovesCurrent)
     }
 
@@ -269,7 +269,10 @@ impl Rig {
     }
 
     /// Install `nar` announced at its true size, as a browser upload is.
-    async fn install(&self, nar: Vec<u8>) -> Result<InstalledWidget, WidgetInstallError> {
+    pub(super) async fn install(
+        &self,
+        nar: Vec<u8>,
+    ) -> Result<InstalledWidget, WidgetInstallError> {
         self.install_with(nar, None).await
     }
 
@@ -1060,6 +1063,6 @@ async fn installing_a_removed_widget_again_clears_its_record() {
 
     assert!(
         rig.removed_by_user().is_empty(),
-        "the auto-install may add back what the user installed again"
+        "a widget installed again leaves the removed record"
     );
 }

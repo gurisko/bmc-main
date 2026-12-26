@@ -23,7 +23,7 @@
 # `profile` and `openwrtFeatures` are supplied by the caller so a debug build
 # can flip on the compositor's `profiling` feature (ii-stopwatch timing + the
 # mesh::profile observability channel) without forking this file.
-{ bmc, armv7Pkgs, deps, profile, wasmLauncher, wasmHost, widgets, openwrtFeatures ? [ ], bmcVersion ? null }:
+{ bmc, armv7Pkgs, deps, profile, wasmLauncher, wasmHost, openwrtFeatures ? [ ], bmcVersion ? null }:
 assert armv7Pkgs.lib.assertMsg
   (bmcVersion == null || builtins.match "[[:space:]]*" bmcVersion == null)
   "core: bmcVersion must not be blank, an empty /etc/bmc_version reads as no version";
@@ -325,18 +325,7 @@ let
     ];
   };
 
-  widgetAutoinstall = import ../widget-autoinstall {
-    inherit bmc armv7Pkgs widgets orchestratorService;
-    bmcNixCli = selectBmcNixBin "bmc-nix-cli";
-  };
-  joinWidgetAutoinstall = autoinstall: armv7Pkgs.symlinkJoin {
-    inherit (corePackage) name;
-    paths = [ corePackage autoinstall ];
-  };
-  unstamped =
-    if widgetAutoinstall.pkg == null
-    then corePackage
-    else joinWidgetAutoinstall widgetAutoinstall.pkg;
+  unstamped = corePackage;
 
   # Joined on top rather than listed in copyFiles, so a different version
   # moves only this farm and every path core links to stays the same.
@@ -349,22 +338,6 @@ let
         inherit (corePackage) name;
         paths = [ unstamped versionFile ];
       };
-
-  widgetAutoinstallJoinTest =
-    let
-      probeCore = joinWidgetAutoinstall widgetAutoinstall.probe;
-      step = widgetAutoinstall.activationScript;
-    in
-    armv7Pkgs.runCommand "widget-autoinstall-join-test" { listed = widgetAutoinstall.pkg != null; } ''
-      test -x ${probeCore}/${step}
-      test -x ${probeCore}/core/activation/scripts/999-signal-widget-reload
-      if [ -n "$listed" ]; then
-        test -x ${package}/${step}
-      else
-        test ! -e ${package}/${step}
-      fi
-      touch $out
-    '';
 
   activationLayoutTest = armv7Pkgs.runCommand "core-activation-layout-test" { } ''
     scripts=${package}/core/activation/scripts
@@ -398,6 +371,10 @@ let
     test -x "$scripts/052-nix-conf-activation"
     test -x "$scripts/055-bmc-activation-copy-files"
 
+    for candidate in "$scripts"/*widget-autoinstall*; do
+      test ! -e "$candidate"
+    done
+
     set -- "$scripts"/999-*-999-activated
     test -e "$1"
     for candidate in "$scripts"/999-*-signal-widget-reload; do
@@ -409,7 +386,7 @@ let
 
   packageWithTests = package.overrideAttrs (old: {
     passthru = (old.passthru or { }) // {
-      inherit bmcSystemConfig wasmHost wasmLauncher widgetAutoinstall unstamped;
+      inherit bmcSystemConfig wasmHost wasmLauncher unstamped;
       tests.activation = nixConfActivationTest;
       tests.activator = nixActivatorTest;
       tests.factory-copy-activation = factoryCopyActivationTest;
@@ -417,7 +394,6 @@ let
       tests.firmware-init-services = firmwareInitServicesTest;
       tests.signal-widget-reload = signalWidgetReloadTest;
       tests.activation-layout = activationLayoutTest;
-      tests.widget-autoinstall-join = widgetAutoinstallJoinTest;
     };
   });
 in
@@ -428,6 +404,6 @@ in
   description = "Core system package (bmc-openwrt + activation/hooks)";
   upgrade_strategy = null;
   install_strategy = null;
-} // armv7Pkgs.lib.optionalAttrs (bmcVersion != null) {
-  metadata = { bmc_version = bmcVersion; };
+  metadata = { wasm_protocol_major = wasmLauncher.protocolMajor; }
+    // armv7Pkgs.lib.optionalAttrs (bmcVersion != null) { bmc_version = bmcVersion; };
 }

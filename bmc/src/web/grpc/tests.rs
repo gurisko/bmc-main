@@ -49,6 +49,7 @@ mod metadata;
 mod network;
 mod number_format;
 mod production;
+mod widget_packages;
 
 /// Binds `$request` to the `ServiceRequest` of `$message`, decoded from its own wire bytes
 /// as the dispatcher hands it over; the bytes and the view live in the caller's scope.

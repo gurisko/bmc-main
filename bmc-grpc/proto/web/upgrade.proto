@@ -25,6 +25,7 @@ package braiins.bmc.web;
 
 import "google/protobuf/empty.proto";
 import "google/protobuf/timestamp.proto";
+import "google/protobuf/wrappers.proto";
 import "web/scene_management.proto";
 
 message ReleaseInfo {
@@ -54,6 +55,10 @@ message PackageUpgradePlan {
   optional uint64 download_size_bytes = 2;
   optional string bmc_version = 3;
   optional string bmc_changelog = 4;
+  // Package names of user widgets the core update leaves without a build for its protocol.
+  repeated string widgets_stop_working = 5;
+  // Package names of widgets held back because their new build needs a system update first.
+  repeated string widgets_need_system_update = 6;
 }
 
 enum UpgradeDisruption {
@@ -74,8 +79,22 @@ message CheckForUpgradeResponse {
   UpgradeDisruption disruption = 4;
 }
 
+// Which installed packages an upgrade may move.
+enum UpgradeScope {
+  // The core and every widget.
+  UPGRADE_SCOPE_UNSPECIFIED = 0;
+  // The core and the built-in widgets.
+  // A user's widget moves only where the new core needs a new build of it.
+  UPGRADE_SCOPE_SYSTEM = 1;
+  // The user's widgets only, within the running system: no firmware is offered.
+  UPGRADE_SCOPE_WIDGETS = 2;
+}
+
 message CheckForUpgradeRequest {
   repeated string install_packages = 1;
+  UpgradeScope scope = 2;
+  // WIDGETS scope only: the package names to update; empty updates every widget with an update.
+  repeated string update_widgets = 3;
 }
 
 message InstallablePreview {
@@ -101,6 +120,29 @@ message InstallableWidget {
 
 message GetInstallableWidgetsResponse {
   repeated InstallableWidget widgets = 1;
+}
+
+message InstalledWidget {
+  string package_name = 1;
+  // Empty when the device cannot tell which widget the package holds.
+  string uid = 2;
+  string display_name = 3;
+  optional string icon = 4;
+  string version = 5;
+  // Absent when there is no update, or the package index was unreachable.
+  optional string available_version = 6;
+  // Installed with the system: updated by a system update, never removed.
+  bool builtin = 7;
+  // The available version needs a system update first.
+  bool needs_system_update = 8;
+  // Display names of the scenes the widget is on.
+  repeated string used_in_scenes = 9;
+}
+
+message ListInstalledWidgetsResponse {
+  repeated InstalledWidget widgets = 1;
+  // False when the package index was unreachable, so no available version is known.
+  bool catalog_reachable = 2;
 }
 
 message StartUpgradeRequest {
@@ -162,4 +204,12 @@ service UpgradeService {
   rpc SetAutoUpgrade(SetAutoUpgradeRequest) returns (google.protobuf.Empty);
   // Returns the persisted automatic-upgrade preference.
   rpc GetAutoUpgrade(google.protobuf.Empty) returns (GetAutoUpgradeResponse);
+  // The installed widget packages, with the updates the running system's index offers.
+  rpc ListInstalledWidgets(google.protobuf.Empty) returns (ListInstalledWidgetsResponse);
+  // Installs the catalogue widget package of this name for the running system.
+  // FAILED_PRECONDITION when another upgrade runs or the widget needs a system update first.
+  rpc InstallWidget(google.protobuf.StringValue) returns (google.protobuf.Empty);
+  // Takes the widget off every scene and removes its package.
+  // NOT_FOUND for a package that is not a widget the user installed, a built-in one included.
+  rpc RemoveWidgetPackage(google.protobuf.StringValue) returns (google.protobuf.Empty);
 }

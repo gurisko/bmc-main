@@ -33,8 +33,6 @@ use bmc_nix::types::{
 use bmc_nix::upgrade::ActivationMode;
 use clap::{Parser, Subcommand};
 
-#[path = "cli/add_missing.rs"]
-mod add_missing;
 #[path = "cli/progress.rs"]
 mod progress;
 
@@ -291,16 +289,6 @@ enum Commands {
         /// `latest`, or a positive integer generation number.
         #[arg(long, default_value = "current")]
         base: BaseSelector,
-
-        /// Install only the names the profile does not have yet and the user
-        /// did not remove, and change nothing while a next-boot generation is staged.
-        #[arg(long, conflicts_with_all = ["base", "no_activate"])]
-        if_missing: bool,
-
-        /// With --if-missing: change nothing unless `current` is this
-        /// generation (a `<profile>/<N>-link` path).
-        #[arg(long, requires = "if_missing", value_name = "GENERATION")]
-        if_current: Option<PathBuf>,
 
         #[command(flatten)]
         common: ProfileCommonArgs,
@@ -834,6 +822,7 @@ async fn cmd_build_profile(
         Some(&progress),
         &hooks_dir,
         hooks_override_path.as_deref(),
+        &bmc_nix::types::PlanScope::default(),
     )
     .await?;
 
@@ -879,6 +868,7 @@ async fn cmd_add_packages(
         Some(&progress),
         &hooks_dir,
         hooks_override_path.as_deref(),
+        &bmc_nix::types::PlanScope::default(),
     )
     .await?;
 
@@ -951,6 +941,7 @@ async fn cmd_remove_packages(
         Some(&progress),
         &hooks_dir,
         hooks_override_path.as_deref(),
+        &bmc_nix::types::PlanScope::default(),
     )
     .await?;
 
@@ -990,6 +981,7 @@ async fn cmd_reset_profile(
         Some(&progress),
         &hooks_dir,
         hooks_override_path.as_deref(),
+        &bmc_nix::types::PlanScope::default(),
     )
     .await?;
 
@@ -1093,6 +1085,7 @@ async fn cmd_upgrade(
         Some(&progress),
         &hooks_dir,
         hooks_override_path.as_deref(),
+        &bmc_nix::types::PlanScope::default(),
     )
     .await?;
 
@@ -1542,34 +1535,20 @@ async fn run(cli: Cli) -> anyhow::Result<()> {
             version,
             store_path,
             base,
-            if_missing,
-            if_current,
             common,
         } => {
-            if if_missing {
-                add_missing::cmd_add_missing_packages(
-                    local_packages(name, version, store_path)?,
-                    if_current,
-                    common.profile_dir,
-                    common.hooks_dir,
-                    common.hooks_override_path,
-                    log_format,
-                )
-                .await
-            } else {
-                cmd_add_packages(
-                    name,
-                    version,
-                    store_path,
-                    common.profile_dir,
-                    common.hooks_dir,
-                    common.hooks_override_path,
-                    base,
-                    common.no_activate,
-                    log_format,
-                )
-                .await
-            }
+            cmd_add_packages(
+                name,
+                version,
+                store_path,
+                common.profile_dir,
+                common.hooks_dir,
+                common.hooks_override_path,
+                base,
+                common.no_activate,
+                log_format,
+            )
+            .await
         }
 
         Commands::RemovePackages {

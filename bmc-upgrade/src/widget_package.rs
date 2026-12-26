@@ -844,6 +844,18 @@ fn check_wrapper(
     }
 }
 
+/// The protocol major the widget package at `root` was built for, read from its wrapper.
+pub(crate) fn installed_protocol_major(root: &Path) -> Option<u16> {
+    let widget = single_widget_dir(root).ok()?;
+    let wrapper = read_capped(
+        &widget.path,
+        &format!("bin/{}", widget.name),
+        MAX_WRAPPER_BYTES,
+    )
+    .ok()?;
+    wrapper_protocol_major(&widget.name, &wrapper)
+}
+
 /// The protocol major of a wrapper that is the template in every other byte.
 fn wrapper_protocol_major(name: &str, contents: &[u8]) -> Option<u16> {
     let template = WRAPPER_TEMPLATE.replace("@name@", name);

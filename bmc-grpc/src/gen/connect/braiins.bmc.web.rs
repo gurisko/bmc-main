@@ -15288,6 +15288,12 @@ pub type OwnedSetAutoUpgradeRequestView = ::buffa::view::OwnedView<
 pub type OwnedGetAutoUpgradeResponseView = ::buffa::view::OwnedView<
     crate::proto::braiins::bmc::web::__buffa::view::GetAutoUpgradeResponseView<'static>,
 >;
+///Shorthand for `OwnedView<ListInstalledWidgetsResponseView<'static>>`.
+pub type OwnedListInstalledWidgetsResponseView = ::buffa::view::OwnedView<
+    crate::proto::braiins::bmc::web::__buffa::view::ListInstalledWidgetsResponseView<
+        'static,
+    >,
+>;
 impl ::connectrpc::Encodable<crate::proto::braiins::bmc::web::CheckForUpgradeResponse>
 for crate::proto::braiins::bmc::web::__buffa::view::CheckForUpgradeResponseView<'_> {
     fn encode(
@@ -15432,6 +15438,48 @@ for ::buffa::view::OwnedView<
         )
     }
 }
+impl ::connectrpc::Encodable<
+    crate::proto::braiins::bmc::web::ListInstalledWidgetsResponse,
+>
+for crate::proto::braiins::bmc::web::__buffa::view::ListInstalledWidgetsResponseView<
+    '_,
+> {
+    fn encode(
+        &self,
+        codec: ::connectrpc::CodecFormat,
+    ) -> ::std::result::Result<::buffa::bytes::Bytes, ::connectrpc::ConnectError> {
+        ::connectrpc::__codegen::encode_view_body(self, codec)
+    }
+}
+impl ::connectrpc::Encodable<
+    crate::proto::braiins::bmc::web::ListInstalledWidgetsResponse,
+>
+for ::buffa::view::OwnedView<
+    crate::proto::braiins::bmc::web::__buffa::view::ListInstalledWidgetsResponseView<
+        'static,
+    >,
+> {
+    fn encode(
+        &self,
+        codec: ::connectrpc::CodecFormat,
+    ) -> ::std::result::Result<::buffa::bytes::Bytes, ::connectrpc::ConnectError> {
+        ::connectrpc::__codegen::encode_view_body(self.reborrow(), codec)
+    }
+    /// An `OwnedView` still holds the buffer it was decoded from, so
+    /// its large fields can be handed to the response body by
+    /// reference count instead of copied. The bare view impl above
+    /// cannot do this: it has borrows but no buffer to name.
+    fn encode_segments(
+        &self,
+        codec: ::connectrpc::CodecFormat,
+    ) -> ::std::result::Result<::connectrpc::EncodedBody, ::connectrpc::ConnectError> {
+        ::connectrpc::__codegen::encode_view_body_segments(
+            self.reborrow(),
+            self.bytes(),
+            codec,
+        )
+    }
+}
 /// Full service name for this service.
 pub const UPGRADE_SERVICE_SERVICE_NAME: &str = "braiins.bmc.web.UpgradeService";
 /// Static [`Spec`](::connectrpc::Spec) for the `CheckForUpgrade` RPC, as seen by the server; the generated client passes it with [`origin`](::connectrpc::Spec::origin) `Client` (compare across sides with [`Spec::same_method`](::connectrpc::Spec::same_method)).
@@ -15461,6 +15509,24 @@ pub const UPGRADE_SERVICE_SET_AUTO_UPGRADE_SPEC: ::connectrpc::Spec = ::connectr
 /// Static [`Spec`](::connectrpc::Spec) for the `GetAutoUpgrade` RPC, as seen by the server; the generated client passes it with [`origin`](::connectrpc::Spec::origin) `Client` (compare across sides with [`Spec::same_method`](::connectrpc::Spec::same_method)).
 pub const UPGRADE_SERVICE_GET_AUTO_UPGRADE_SPEC: ::connectrpc::Spec = ::connectrpc::Spec::server(
         "/braiins.bmc.web.UpgradeService/GetAutoUpgrade",
+        ::connectrpc::StreamType::Unary,
+    )
+    .with_idempotency_level(::connectrpc::IdempotencyLevel::Unknown);
+/// Static [`Spec`](::connectrpc::Spec) for the `ListInstalledWidgets` RPC, as seen by the server; the generated client passes it with [`origin`](::connectrpc::Spec::origin) `Client` (compare across sides with [`Spec::same_method`](::connectrpc::Spec::same_method)).
+pub const UPGRADE_SERVICE_LIST_INSTALLED_WIDGETS_SPEC: ::connectrpc::Spec = ::connectrpc::Spec::server(
+        "/braiins.bmc.web.UpgradeService/ListInstalledWidgets",
+        ::connectrpc::StreamType::Unary,
+    )
+    .with_idempotency_level(::connectrpc::IdempotencyLevel::Unknown);
+/// Static [`Spec`](::connectrpc::Spec) for the `InstallWidget` RPC, as seen by the server; the generated client passes it with [`origin`](::connectrpc::Spec::origin) `Client` (compare across sides with [`Spec::same_method`](::connectrpc::Spec::same_method)).
+pub const UPGRADE_SERVICE_INSTALL_WIDGET_SPEC: ::connectrpc::Spec = ::connectrpc::Spec::server(
+        "/braiins.bmc.web.UpgradeService/InstallWidget",
+        ::connectrpc::StreamType::Unary,
+    )
+    .with_idempotency_level(::connectrpc::IdempotencyLevel::Unknown);
+/// Static [`Spec`](::connectrpc::Spec) for the `RemoveWidgetPackage` RPC, as seen by the server; the generated client passes it with [`origin`](::connectrpc::Spec::origin) `Client` (compare across sides with [`Spec::same_method`](::connectrpc::Spec::same_method)).
+pub const UPGRADE_SERVICE_REMOVE_WIDGET_PACKAGE_SPEC: ::connectrpc::Spec = ::connectrpc::Spec::server(
+        "/braiins.bmc.web.UpgradeService/RemoveWidgetPackage",
         ::connectrpc::StreamType::Unary,
     )
     .with_idempotency_level(::connectrpc::IdempotencyLevel::Unknown);
@@ -15624,6 +15690,74 @@ pub trait UpgradeService: Send + Sync + 'static {
         Output = ::connectrpc::ServiceResult<
             impl ::connectrpc::Encodable<
                 crate::proto::braiins::bmc::web::GetAutoUpgradeResponse,
+            > + Send + use<'a, Self>,
+        >,
+    > + Send;
+    /// The installed widget packages, with the updates the running system's index offers.
+    ///
+    /// `'a` lets the response body borrow from `&self` (e.g. server-resident state).
+    ///
+    /// `request` is borrowed from the request body and is valid for the
+    /// duration of the call; message fields are read directly on it
+    /// (zero-copy). The response cannot borrow from `request` — use
+    /// `.to_owned_message()` (or copy the specific fields) for anything
+    /// returned, stored, or moved into `tokio::spawn`.
+    fn list_installed_widgets<'a>(
+        &'a self,
+        ctx: ::connectrpc::RequestContext,
+        request: ::connectrpc::ServiceRequest<'_, ::buffa_types::google::protobuf::Empty>,
+    ) -> impl ::std::future::Future<
+        Output = ::connectrpc::ServiceResult<
+            impl ::connectrpc::Encodable<
+                crate::proto::braiins::bmc::web::ListInstalledWidgetsResponse,
+            > + Send + use<'a, Self>,
+        >,
+    > + Send;
+    /// Installs the catalogue widget package of this name for the running system.
+    /// FAILED_PRECONDITION when another upgrade runs or the widget needs a system update first.
+    ///
+    /// `'a` lets the response body borrow from `&self` (e.g. server-resident state).
+    ///
+    /// `request` is borrowed from the request body and is valid for the
+    /// duration of the call; message fields are read directly on it
+    /// (zero-copy). The response cannot borrow from `request` — use
+    /// `.to_owned_message()` (or copy the specific fields) for anything
+    /// returned, stored, or moved into `tokio::spawn`.
+    fn install_widget<'a>(
+        &'a self,
+        ctx: ::connectrpc::RequestContext,
+        request: ::connectrpc::ServiceRequest<
+            '_,
+            ::buffa_types::google::protobuf::StringValue,
+        >,
+    ) -> impl ::std::future::Future<
+        Output = ::connectrpc::ServiceResult<
+            impl ::connectrpc::Encodable<
+                ::buffa_types::google::protobuf::Empty,
+            > + Send + use<'a, Self>,
+        >,
+    > + Send;
+    /// Takes the widget off every scene and removes its package.
+    /// NOT_FOUND for a package that is not a widget the user installed, a built-in one included.
+    ///
+    /// `'a` lets the response body borrow from `&self` (e.g. server-resident state).
+    ///
+    /// `request` is borrowed from the request body and is valid for the
+    /// duration of the call; message fields are read directly on it
+    /// (zero-copy). The response cannot borrow from `request` — use
+    /// `.to_owned_message()` (or copy the specific fields) for anything
+    /// returned, stored, or moved into `tokio::spawn`.
+    fn remove_widget_package<'a>(
+        &'a self,
+        ctx: ::connectrpc::RequestContext,
+        request: ::connectrpc::ServiceRequest<
+            '_,
+            ::buffa_types::google::protobuf::StringValue,
+        >,
+    ) -> impl ::std::future::Future<
+        Output = ::connectrpc::ServiceResult<
+            impl ::connectrpc::Encodable<
+                ::buffa_types::google::protobuf::Empty,
             > + Send + use<'a, Self>,
         >,
     > + Send;
@@ -15801,6 +15935,89 @@ impl<S: UpgradeService> UpgradeServiceExt for S {
                 },
             )
             .with_spec(UPGRADE_SERVICE_GET_AUTO_UPGRADE_SPEC)
+            .route_view(
+                UPGRADE_SERVICE_SERVICE_NAME,
+                "ListInstalledWidgets",
+                {
+                    let svc = ::std::sync::Arc::clone(&self);
+                    ::connectrpc::view_handler_fn(move |
+                        ctx,
+                        req: ::buffa::view::OwnedView<
+                            ::buffa_types::google::protobuf::__buffa::view::EmptyView<
+                                'static,
+                            >,
+                        >,
+                        format|
+                    {
+                        let svc = ::std::sync::Arc::clone(&svc);
+                        async move {
+                            let sreq = ::connectrpc::ServiceRequest::<
+                                ::buffa_types::google::protobuf::Empty,
+                            >::from_parts(req.reborrow(), req.bytes());
+                            svc.list_installed_widgets(ctx, sreq)
+                                .await?
+                                .encode::<
+                                    crate::proto::braiins::bmc::web::ListInstalledWidgetsResponse,
+                                >(format)
+                        }
+                    })
+                },
+            )
+            .with_spec(UPGRADE_SERVICE_LIST_INSTALLED_WIDGETS_SPEC)
+            .route_view(
+                UPGRADE_SERVICE_SERVICE_NAME,
+                "InstallWidget",
+                {
+                    let svc = ::std::sync::Arc::clone(&self);
+                    ::connectrpc::view_handler_fn(move |
+                        ctx,
+                        req: ::buffa::view::OwnedView<
+                            ::buffa_types::google::protobuf::__buffa::view::StringValueView<
+                                'static,
+                            >,
+                        >,
+                        format|
+                    {
+                        let svc = ::std::sync::Arc::clone(&svc);
+                        async move {
+                            let sreq = ::connectrpc::ServiceRequest::<
+                                ::buffa_types::google::protobuf::StringValue,
+                            >::from_parts(req.reborrow(), req.bytes());
+                            svc.install_widget(ctx, sreq)
+                                .await?
+                                .encode::<::buffa_types::google::protobuf::Empty>(format)
+                        }
+                    })
+                },
+            )
+            .with_spec(UPGRADE_SERVICE_INSTALL_WIDGET_SPEC)
+            .route_view(
+                UPGRADE_SERVICE_SERVICE_NAME,
+                "RemoveWidgetPackage",
+                {
+                    let svc = ::std::sync::Arc::clone(&self);
+                    ::connectrpc::view_handler_fn(move |
+                        ctx,
+                        req: ::buffa::view::OwnedView<
+                            ::buffa_types::google::protobuf::__buffa::view::StringValueView<
+                                'static,
+                            >,
+                        >,
+                        format|
+                    {
+                        let svc = ::std::sync::Arc::clone(&svc);
+                        async move {
+                            let sreq = ::connectrpc::ServiceRequest::<
+                                ::buffa_types::google::protobuf::StringValue,
+                            >::from_parts(req.reborrow(), req.bytes());
+                            svc.remove_widget_package(ctx, sreq)
+                                .await?
+                                .encode::<::buffa_types::google::protobuf::Empty>(format)
+                        }
+                    })
+                },
+            )
+            .with_spec(UPGRADE_SERVICE_REMOVE_WIDGET_PACKAGE_SPEC)
     }
 }
 /// Type-inference marker used by [`Router::add_service`](::connectrpc::Router::add_service).
@@ -15883,6 +16100,24 @@ impl<T: UpgradeService> ::connectrpc::Dispatcher for UpgradeServiceServer<T> {
                 Some(
                     ::connectrpc::dispatcher::codegen::MethodDescriptor::unary(false)
                         .with_spec(UPGRADE_SERVICE_GET_AUTO_UPGRADE_SPEC),
+                )
+            }
+            "ListInstalledWidgets" => {
+                Some(
+                    ::connectrpc::dispatcher::codegen::MethodDescriptor::unary(false)
+                        .with_spec(UPGRADE_SERVICE_LIST_INSTALLED_WIDGETS_SPEC),
+                )
+            }
+            "InstallWidget" => {
+                Some(
+                    ::connectrpc::dispatcher::codegen::MethodDescriptor::unary(false)
+                        .with_spec(UPGRADE_SERVICE_INSTALL_WIDGET_SPEC),
+                )
+            }
+            "RemoveWidgetPackage" => {
+                Some(
+                    ::connectrpc::dispatcher::codegen::MethodDescriptor::unary(false)
+                        .with_spec(UPGRADE_SERVICE_REMOVE_WIDGET_PACKAGE_SPEC),
                 )
             }
             _ => None,
@@ -15984,6 +16219,68 @@ impl<T: UpgradeService> ::connectrpc::Dispatcher for UpgradeServiceServer<T> {
                         .encode::<
                             crate::proto::braiins::bmc::web::GetAutoUpgradeResponse,
                         >(format)
+                })
+            }
+            "ListInstalledWidgets" => {
+                let svc = ::std::sync::Arc::clone(&self.inner);
+                Box::pin(async move {
+                    let body = ::connectrpc::dispatcher::codegen::request_proto_bytes::<
+                        ::buffa_types::google::protobuf::Empty,
+                    >(request.encoded()?, format)?;
+                    let req: ::buffa_types::google::protobuf::__buffa::view::EmptyView<
+                        '_,
+                    > = ::connectrpc::dispatcher::codegen::decode_borrowed_request_view(
+                        &body,
+                        ctx.decode_options(),
+                    )?;
+                    let req = ::connectrpc::ServiceRequest::<
+                        ::buffa_types::google::protobuf::Empty,
+                    >::from_parts(&req, &body);
+                    svc.list_installed_widgets(ctx, req)
+                        .await?
+                        .encode::<
+                            crate::proto::braiins::bmc::web::ListInstalledWidgetsResponse,
+                        >(format)
+                })
+            }
+            "InstallWidget" => {
+                let svc = ::std::sync::Arc::clone(&self.inner);
+                Box::pin(async move {
+                    let body = ::connectrpc::dispatcher::codegen::request_proto_bytes::<
+                        ::buffa_types::google::protobuf::StringValue,
+                    >(request.encoded()?, format)?;
+                    let req: ::buffa_types::google::protobuf::__buffa::view::StringValueView<
+                        '_,
+                    > = ::connectrpc::dispatcher::codegen::decode_borrowed_request_view(
+                        &body,
+                        ctx.decode_options(),
+                    )?;
+                    let req = ::connectrpc::ServiceRequest::<
+                        ::buffa_types::google::protobuf::StringValue,
+                    >::from_parts(&req, &body);
+                    svc.install_widget(ctx, req)
+                        .await?
+                        .encode::<::buffa_types::google::protobuf::Empty>(format)
+                })
+            }
+            "RemoveWidgetPackage" => {
+                let svc = ::std::sync::Arc::clone(&self.inner);
+                Box::pin(async move {
+                    let body = ::connectrpc::dispatcher::codegen::request_proto_bytes::<
+                        ::buffa_types::google::protobuf::StringValue,
+                    >(request.encoded()?, format)?;
+                    let req: ::buffa_types::google::protobuf::__buffa::view::StringValueView<
+                        '_,
+                    > = ::connectrpc::dispatcher::codegen::decode_borrowed_request_view(
+                        &body,
+                        ctx.decode_options(),
+                    )?;
+                    let req = ::connectrpc::ServiceRequest::<
+                        ::buffa_types::google::protobuf::StringValue,
+                    >::from_parts(&req, &body);
+                    svc.remove_widget_package(ctx, req)
+                        .await?
+                        .encode::<::buffa_types::google::protobuf::Empty>(format)
                 })
             }
             _ => ::connectrpc::dispatcher::codegen::unimplemented_unary(path),
@@ -16351,6 +16648,133 @@ where
                 &self.transport,
                 &self.config,
                 UPGRADE_SERVICE_GET_AUTO_UPGRADE_SPEC
+                    .with_origin(::connectrpc::SpecOrigin::Client),
+                request,
+                options,
+            )
+            .await
+    }
+    /// Call the ListInstalledWidgets RPC. Sends a request to /braiins.bmc.web.UpgradeService/ListInstalledWidgets.
+    pub async fn list_installed_widgets(
+        &self,
+        request: ::buffa_types::google::protobuf::Empty,
+    ) -> Result<
+        ::connectrpc::client::UnaryResponse<
+            ::buffa::view::OwnedView<
+                crate::proto::braiins::bmc::web::__buffa::view::ListInstalledWidgetsResponseView<
+                    'static,
+                >,
+            >,
+        >,
+        ::connectrpc::ConnectError,
+    > {
+        self.list_installed_widgets_with_options(
+                request,
+                ::connectrpc::client::CallOptions::default(),
+            )
+            .await
+    }
+    /// Call the ListInstalledWidgets RPC with explicit per-call options. Options override [`ClientConfig`](::connectrpc::client::ClientConfig) defaults.
+    pub async fn list_installed_widgets_with_options(
+        &self,
+        request: ::buffa_types::google::protobuf::Empty,
+        options: ::connectrpc::client::CallOptions,
+    ) -> Result<
+        ::connectrpc::client::UnaryResponse<
+            ::buffa::view::OwnedView<
+                crate::proto::braiins::bmc::web::__buffa::view::ListInstalledWidgetsResponseView<
+                    'static,
+                >,
+            >,
+        >,
+        ::connectrpc::ConnectError,
+    > {
+        ::connectrpc::client::call_unary(
+                &self.transport,
+                &self.config,
+                UPGRADE_SERVICE_LIST_INSTALLED_WIDGETS_SPEC
+                    .with_origin(::connectrpc::SpecOrigin::Client),
+                request,
+                options,
+            )
+            .await
+    }
+    /// Call the InstallWidget RPC. Sends a request to /braiins.bmc.web.UpgradeService/InstallWidget.
+    pub async fn install_widget(
+        &self,
+        request: ::buffa_types::google::protobuf::StringValue,
+    ) -> Result<
+        ::connectrpc::client::UnaryResponse<
+            ::buffa::view::OwnedView<
+                ::buffa_types::google::protobuf::__buffa::view::EmptyView<'static>,
+            >,
+        >,
+        ::connectrpc::ConnectError,
+    > {
+        self.install_widget_with_options(
+                request,
+                ::connectrpc::client::CallOptions::default(),
+            )
+            .await
+    }
+    /// Call the InstallWidget RPC with explicit per-call options. Options override [`ClientConfig`](::connectrpc::client::ClientConfig) defaults.
+    pub async fn install_widget_with_options(
+        &self,
+        request: ::buffa_types::google::protobuf::StringValue,
+        options: ::connectrpc::client::CallOptions,
+    ) -> Result<
+        ::connectrpc::client::UnaryResponse<
+            ::buffa::view::OwnedView<
+                ::buffa_types::google::protobuf::__buffa::view::EmptyView<'static>,
+            >,
+        >,
+        ::connectrpc::ConnectError,
+    > {
+        ::connectrpc::client::call_unary(
+                &self.transport,
+                &self.config,
+                UPGRADE_SERVICE_INSTALL_WIDGET_SPEC
+                    .with_origin(::connectrpc::SpecOrigin::Client),
+                request,
+                options,
+            )
+            .await
+    }
+    /// Call the RemoveWidgetPackage RPC. Sends a request to /braiins.bmc.web.UpgradeService/RemoveWidgetPackage.
+    pub async fn remove_widget_package(
+        &self,
+        request: ::buffa_types::google::protobuf::StringValue,
+    ) -> Result<
+        ::connectrpc::client::UnaryResponse<
+            ::buffa::view::OwnedView<
+                ::buffa_types::google::protobuf::__buffa::view::EmptyView<'static>,
+            >,
+        >,
+        ::connectrpc::ConnectError,
+    > {
+        self.remove_widget_package_with_options(
+                request,
+                ::connectrpc::client::CallOptions::default(),
+            )
+            .await
+    }
+    /// Call the RemoveWidgetPackage RPC with explicit per-call options. Options override [`ClientConfig`](::connectrpc::client::ClientConfig) defaults.
+    pub async fn remove_widget_package_with_options(
+        &self,
+        request: ::buffa_types::google::protobuf::StringValue,
+        options: ::connectrpc::client::CallOptions,
+    ) -> Result<
+        ::connectrpc::client::UnaryResponse<
+            ::buffa::view::OwnedView<
+                ::buffa_types::google::protobuf::__buffa::view::EmptyView<'static>,
+            >,
+        >,
+        ::connectrpc::ConnectError,
+    > {
+        ::connectrpc::client::call_unary(
+                &self.transport,
+                &self.config,
+                UPGRADE_SERVICE_REMOVE_WIDGET_PACKAGE_SPEC
                     .with_origin(::connectrpc::SpecOrigin::Client),
                 request,
                 options,

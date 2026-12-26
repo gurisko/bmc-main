@@ -16849,6 +16849,76 @@ impl ::buffa::Enumeration for UpgradeDisruption {
         ]
     }
 }
+/// Which installed packages an upgrade may move.
+#[allow(non_camel_case_types)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[repr(i32)]
+pub enum UpgradeScope {
+    /// The core and every widget.
+    UPGRADE_SCOPE_UNSPECIFIED = 0i32,
+    /// The core and the built-in widgets.
+    /// A user's widget moves only where the new core needs a new build of it.
+    UPGRADE_SCOPE_SYSTEM = 1i32,
+    /// The user's widgets only, within the running system: no firmware is offered.
+    UPGRADE_SCOPE_WIDGETS = 2i32,
+}
+impl UpgradeScope {
+    ///Idiomatic alias for [`Self::UPGRADE_SCOPE_UNSPECIFIED`]; `Debug` prints the variant name.
+    #[allow(non_upper_case_globals)]
+    pub const Unspecified: Self = Self::UPGRADE_SCOPE_UNSPECIFIED;
+    ///Idiomatic alias for [`Self::UPGRADE_SCOPE_SYSTEM`]; `Debug` prints the variant name.
+    #[allow(non_upper_case_globals)]
+    pub const System: Self = Self::UPGRADE_SCOPE_SYSTEM;
+    ///Idiomatic alias for [`Self::UPGRADE_SCOPE_WIDGETS`]; `Debug` prints the variant name.
+    #[allow(non_upper_case_globals)]
+    pub const Widgets: Self = Self::UPGRADE_SCOPE_WIDGETS;
+}
+impl ::core::default::Default for UpgradeScope {
+    fn default() -> Self {
+        Self::UPGRADE_SCOPE_UNSPECIFIED
+    }
+}
+impl ::buffa::Enumeration for UpgradeScope {
+    fn from_i32(value: i32) -> ::core::option::Option<Self> {
+        match value {
+            0i32 => ::core::option::Option::Some(Self::UPGRADE_SCOPE_UNSPECIFIED),
+            1i32 => ::core::option::Option::Some(Self::UPGRADE_SCOPE_SYSTEM),
+            2i32 => ::core::option::Option::Some(Self::UPGRADE_SCOPE_WIDGETS),
+            _ => ::core::option::Option::None,
+        }
+    }
+    fn to_i32(&self) -> i32 {
+        *self as i32
+    }
+    fn proto_name(&self) -> &'static str {
+        match self {
+            Self::UPGRADE_SCOPE_UNSPECIFIED => "UPGRADE_SCOPE_UNSPECIFIED",
+            Self::UPGRADE_SCOPE_SYSTEM => "UPGRADE_SCOPE_SYSTEM",
+            Self::UPGRADE_SCOPE_WIDGETS => "UPGRADE_SCOPE_WIDGETS",
+        }
+    }
+    fn from_proto_name(name: &str) -> ::core::option::Option<Self> {
+        match name {
+            "UPGRADE_SCOPE_UNSPECIFIED" => {
+                ::core::option::Option::Some(Self::UPGRADE_SCOPE_UNSPECIFIED)
+            }
+            "UPGRADE_SCOPE_SYSTEM" => {
+                ::core::option::Option::Some(Self::UPGRADE_SCOPE_SYSTEM)
+            }
+            "UPGRADE_SCOPE_WIDGETS" => {
+                ::core::option::Option::Some(Self::UPGRADE_SCOPE_WIDGETS)
+            }
+            _ => ::core::option::Option::None,
+        }
+    }
+    fn values() -> &'static [Self] {
+        &[
+            Self::UPGRADE_SCOPE_UNSPECIFIED,
+            Self::UPGRADE_SCOPE_SYSTEM,
+            Self::UPGRADE_SCOPE_WIDGETS,
+        ]
+    }
+}
 #[allow(non_camel_case_types)]
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 #[repr(i32)]
@@ -17545,6 +17615,16 @@ pub struct PackageUpgradePlan {
     pub bmc_version: ::core::option::Option<::buffa::alloc::string::String>,
     /// Field 4: `bmc_changelog`
     pub bmc_changelog: ::core::option::Option<::buffa::alloc::string::String>,
+    /// Package names of user widgets the core update leaves without a build for its protocol.
+    ///
+    /// Field 5: `widgets_stop_working`
+    pub widgets_stop_working: ::buffa::alloc::vec::Vec<::buffa::alloc::string::String>,
+    /// Package names of widgets held back because their new build needs a system update first.
+    ///
+    /// Field 6: `widgets_need_system_update`
+    pub widgets_need_system_update: ::buffa::alloc::vec::Vec<
+        ::buffa::alloc::string::String,
+    >,
 }
 impl ::core::fmt::Debug for PackageUpgradePlan {
     fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
@@ -17553,6 +17633,8 @@ impl ::core::fmt::Debug for PackageUpgradePlan {
             .field("download_size_bytes", &self.download_size_bytes)
             .field("bmc_version", &self.bmc_version)
             .field("bmc_changelog", &self.bmc_changelog)
+            .field("widgets_stop_working", &self.widgets_stop_working)
+            .field("widgets_need_system_update", &self.widgets_need_system_update)
             .finish()
     }
 }
@@ -17629,6 +17711,12 @@ impl ::buffa::Message for PackageUpgradePlan {
         if let Some(ref v) = self.bmc_changelog {
             size += 1u64 + ::buffa::types::string_encoded_len(v) as u64;
         }
+        for v in &self.widgets_stop_working {
+            size += 1u64 + ::buffa::types::string_encoded_len(v) as u64;
+        }
+        for v in &self.widgets_need_system_update {
+            size += 1u64 + ::buffa::types::string_encoded_len(v) as u64;
+        }
         ::buffa::saturate_size(size)
     }
     fn write_to(
@@ -17654,6 +17742,12 @@ impl ::buffa::Message for PackageUpgradePlan {
         }
         if let Some(ref v) = self.bmc_changelog {
             ::buffa::types::put_string_field(4u32, v, buf);
+        }
+        for v in &self.widgets_stop_working {
+            ::buffa::types::put_string_field(5u32, v, buf);
+        }
+        for v in &self.widgets_need_system_update {
+            ::buffa::types::put_string_field(6u32, v, buf);
         }
     }
     fn merge_field(
@@ -17712,6 +17806,28 @@ impl ::buffa::Message for PackageUpgradePlan {
                     buf,
                 )?;
             }
+            5u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::LengthDelimited,
+                )?;
+                let __elem = ::buffa::types::decode_string(buf)?;
+                ctx.register_element_memory(
+                    ::buffa::__private::element_footprint(&__elem),
+                )?;
+                self.widgets_stop_working.push(__elem);
+            }
+            6u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::LengthDelimited,
+                )?;
+                let __elem = ::buffa::types::decode_string(buf)?;
+                ctx.register_element_memory(
+                    ::buffa::__private::element_footprint(&__elem),
+                )?;
+                self.widgets_need_system_update.push(__elem);
+            }
             _ => {
                 ::buffa::encoding::skip_field_depth(tag, buf, ctx.depth())?;
             }
@@ -17723,6 +17839,8 @@ impl ::buffa::Message for PackageUpgradePlan {
         self.download_size_bytes = ::core::option::Option::None;
         self.bmc_version = ::core::option::Option::None;
         self.bmc_changelog = ::core::option::Option::None;
+        self.widgets_stop_working.clear();
+        self.widgets_need_system_update.clear();
     }
 }
 #[derive(Clone, PartialEq, Default)]
@@ -17928,11 +18046,19 @@ impl ::buffa::Message for CheckForUpgradeResponse {
 pub struct CheckForUpgradeRequest {
     /// Field 1: `install_packages`
     pub install_packages: ::buffa::alloc::vec::Vec<::buffa::alloc::string::String>,
+    /// Field 2: `scope`
+    pub scope: ::buffa::EnumValue<UpgradeScope>,
+    /// WIDGETS scope only: the package names to update; empty updates every widget with an update.
+    ///
+    /// Field 3: `update_widgets`
+    pub update_widgets: ::buffa::alloc::vec::Vec<::buffa::alloc::string::String>,
 }
 impl ::core::fmt::Debug for CheckForUpgradeRequest {
     fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         f.debug_struct("CheckForUpgradeRequest")
             .field("install_packages", &self.install_packages)
+            .field("scope", &self.scope)
+            .field("update_widgets", &self.update_widgets)
             .finish()
     }
 }
@@ -17966,6 +18092,15 @@ impl ::buffa::Message for CheckForUpgradeRequest {
         for v in &self.install_packages {
             size += 1u64 + ::buffa::types::string_encoded_len(v) as u64;
         }
+        {
+            let val = self.scope.to_i32();
+            if val != 0 {
+                size += 1u64 + ::buffa::types::int32_encoded_len(val) as u64;
+            }
+        }
+        for v in &self.update_widgets {
+            size += 1u64 + ::buffa::types::string_encoded_len(v) as u64;
+        }
         ::buffa::saturate_size(size)
     }
     fn write_to(
@@ -17977,6 +18112,15 @@ impl ::buffa::Message for CheckForUpgradeRequest {
         use ::buffa::Enumeration as _;
         for v in &self.install_packages {
             ::buffa::types::put_string_field(1u32, v, buf);
+        }
+        {
+            let val = self.scope.to_i32();
+            if val != 0 {
+                ::buffa::types::put_int32_field(2u32, val, buf);
+            }
+        }
+        for v in &self.update_widgets {
+            ::buffa::types::put_string_field(3u32, v, buf);
         }
     }
     fn merge_field(
@@ -18001,6 +18145,26 @@ impl ::buffa::Message for CheckForUpgradeRequest {
                 )?;
                 self.install_packages.push(__elem);
             }
+            2u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::Varint,
+                )?;
+                self.scope = ::buffa::EnumValue::from(
+                    ::buffa::types::decode_int32(buf)?,
+                );
+            }
+            3u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::LengthDelimited,
+                )?;
+                let __elem = ::buffa::types::decode_string(buf)?;
+                ctx.register_element_memory(
+                    ::buffa::__private::element_footprint(&__elem),
+                )?;
+                self.update_widgets.push(__elem);
+            }
             _ => {
                 ::buffa::encoding::skip_field_depth(tag, buf, ctx.depth())?;
             }
@@ -18009,6 +18173,8 @@ impl ::buffa::Message for CheckForUpgradeRequest {
     }
     fn clear(&mut self) {
         self.install_packages.clear();
+        self.scope = ::buffa::EnumValue::from(0);
+        self.update_widgets.clear();
     }
 }
 #[derive(Clone, PartialEq, Default)]
@@ -18558,6 +18724,386 @@ impl ::buffa::Message for GetInstallableWidgetsResponse {
     }
     fn clear(&mut self) {
         self.widgets.clear();
+    }
+}
+#[derive(Clone, PartialEq, Default)]
+pub struct InstalledWidget {
+    /// Field 1: `package_name`
+    pub package_name: ::buffa::alloc::string::String,
+    /// Empty when the device cannot tell which widget the package holds.
+    ///
+    /// Field 2: `uid`
+    pub uid: ::buffa::alloc::string::String,
+    /// Field 3: `display_name`
+    pub display_name: ::buffa::alloc::string::String,
+    /// Field 4: `icon`
+    pub icon: ::core::option::Option<::buffa::alloc::string::String>,
+    /// Field 5: `version`
+    pub version: ::buffa::alloc::string::String,
+    /// Absent when there is no update, or the package index was unreachable.
+    ///
+    /// Field 6: `available_version`
+    pub available_version: ::core::option::Option<::buffa::alloc::string::String>,
+    /// Installed with the system: updated by a system update, never removed.
+    ///
+    /// Field 7: `builtin`
+    pub builtin: bool,
+    /// The available version needs a system update first.
+    ///
+    /// Field 8: `needs_system_update`
+    pub needs_system_update: bool,
+    /// Display names of the scenes the widget is on.
+    ///
+    /// Field 9: `used_in_scenes`
+    pub used_in_scenes: ::buffa::alloc::vec::Vec<::buffa::alloc::string::String>,
+}
+impl ::core::fmt::Debug for InstalledWidget {
+    fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+        f.debug_struct("InstalledWidget")
+            .field("package_name", &self.package_name)
+            .field("uid", &self.uid)
+            .field("display_name", &self.display_name)
+            .field("icon", &self.icon)
+            .field("version", &self.version)
+            .field("available_version", &self.available_version)
+            .field("builtin", &self.builtin)
+            .field("needs_system_update", &self.needs_system_update)
+            .field("used_in_scenes", &self.used_in_scenes)
+            .finish()
+    }
+}
+impl InstalledWidget {
+    /// Protobuf type URL for this message, for use with `Any::pack` and
+    /// `Any::unpack_if`.
+    ///
+    /// Format: `type.googleapis.com/<fully.qualified.TypeName>`
+    pub const TYPE_URL: &'static str = "type.googleapis.com/braiins.bmc.web.InstalledWidget";
+}
+impl InstalledWidget {
+    #[must_use = "with_* setters return `self` by value; assign or chain the result"]
+    #[inline]
+    ///Sets [`Self::icon`] to `Some(value)`, consuming and returning `self`.
+    pub fn with_icon(
+        mut self,
+        value: impl Into<::buffa::alloc::string::String>,
+    ) -> Self {
+        self.icon = Some(value.into());
+        self
+    }
+    #[must_use = "with_* setters return `self` by value; assign or chain the result"]
+    #[inline]
+    ///Sets [`Self::available_version`] to `Some(value)`, consuming and returning `self`.
+    pub fn with_available_version(
+        mut self,
+        value: impl Into<::buffa::alloc::string::String>,
+    ) -> Self {
+        self.available_version = Some(value.into());
+        self
+    }
+}
+::buffa::impl_default_instance!(InstalledWidget);
+impl ::buffa::MessageName for InstalledWidget {
+    const PACKAGE: &'static str = "braiins.bmc.web";
+    const NAME: &'static str = "InstalledWidget";
+    const FULL_NAME: &'static str = "braiins.bmc.web.InstalledWidget";
+    const TYPE_URL: &'static str = "type.googleapis.com/braiins.bmc.web.InstalledWidget";
+}
+impl ::buffa::Message for InstalledWidget {
+    /// Returns the total encoded size in bytes.
+    ///
+    /// Accumulates in `u64` (which cannot overflow for in-memory
+    /// data) and saturates to `u32` at return, so a message whose
+    /// encoded size exceeds the 2 GiB protobuf limit yields a value
+    /// above [`::buffa::MAX_MESSAGE_BYTES`] that the encode entry
+    /// points reject, never a silently wrapped size.
+    #[allow(clippy::let_and_return)]
+    fn compute_size(&self, _cache: &mut ::buffa::SizeCache) -> u32 {
+        #[allow(unused_imports)]
+        use ::buffa::Enumeration as _;
+        let mut size = 0u64;
+        if !self.package_name.is_empty() {
+            size += 1u64 + ::buffa::types::string_encoded_len(&self.package_name) as u64;
+        }
+        if !self.uid.is_empty() {
+            size += 1u64 + ::buffa::types::string_encoded_len(&self.uid) as u64;
+        }
+        if !self.display_name.is_empty() {
+            size += 1u64 + ::buffa::types::string_encoded_len(&self.display_name) as u64;
+        }
+        if let Some(ref v) = self.icon {
+            size += 1u64 + ::buffa::types::string_encoded_len(v) as u64;
+        }
+        if !self.version.is_empty() {
+            size += 1u64 + ::buffa::types::string_encoded_len(&self.version) as u64;
+        }
+        if let Some(ref v) = self.available_version {
+            size += 1u64 + ::buffa::types::string_encoded_len(v) as u64;
+        }
+        if self.builtin {
+            size += 1u64 + ::buffa::types::BOOL_ENCODED_LEN as u64;
+        }
+        if self.needs_system_update {
+            size += 1u64 + ::buffa::types::BOOL_ENCODED_LEN as u64;
+        }
+        for v in &self.used_in_scenes {
+            size += 1u64 + ::buffa::types::string_encoded_len(v) as u64;
+        }
+        ::buffa::saturate_size(size)
+    }
+    fn write_to(
+        &self,
+        _cache: &mut ::buffa::SizeCache,
+        buf: &mut impl ::buffa::EncodeSink,
+    ) {
+        #[allow(unused_imports)]
+        use ::buffa::Enumeration as _;
+        if !self.package_name.is_empty() {
+            ::buffa::types::put_string_field(1u32, &self.package_name, buf);
+        }
+        if !self.uid.is_empty() {
+            ::buffa::types::put_string_field(2u32, &self.uid, buf);
+        }
+        if !self.display_name.is_empty() {
+            ::buffa::types::put_string_field(3u32, &self.display_name, buf);
+        }
+        if let Some(ref v) = self.icon {
+            ::buffa::types::put_string_field(4u32, v, buf);
+        }
+        if !self.version.is_empty() {
+            ::buffa::types::put_string_field(5u32, &self.version, buf);
+        }
+        if let Some(ref v) = self.available_version {
+            ::buffa::types::put_string_field(6u32, v, buf);
+        }
+        if self.builtin {
+            ::buffa::types::put_bool_field(7u32, self.builtin, buf);
+        }
+        if self.needs_system_update {
+            ::buffa::types::put_bool_field(8u32, self.needs_system_update, buf);
+        }
+        for v in &self.used_in_scenes {
+            ::buffa::types::put_string_field(9u32, v, buf);
+        }
+    }
+    fn merge_field(
+        &mut self,
+        tag: ::buffa::encoding::Tag,
+        buf: &mut impl ::buffa::bytes::Buf,
+        ctx: ::buffa::DecodeContext<'_>,
+    ) -> ::core::result::Result<(), ::buffa::DecodeError> {
+        #[allow(unused_imports)]
+        use ::buffa::bytes::Buf as _;
+        #[allow(unused_imports)]
+        use ::buffa::Enumeration as _;
+        match tag.field_number() {
+            1u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::LengthDelimited,
+                )?;
+                ::buffa::types::merge_string(&mut self.package_name, buf)?;
+            }
+            2u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::LengthDelimited,
+                )?;
+                ::buffa::types::merge_string(&mut self.uid, buf)?;
+            }
+            3u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::LengthDelimited,
+                )?;
+                ::buffa::types::merge_string(&mut self.display_name, buf)?;
+            }
+            4u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::LengthDelimited,
+                )?;
+                ::buffa::types::merge_string(
+                    self.icon.get_or_insert_with(::buffa::alloc::string::String::new),
+                    buf,
+                )?;
+            }
+            5u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::LengthDelimited,
+                )?;
+                ::buffa::types::merge_string(&mut self.version, buf)?;
+            }
+            6u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::LengthDelimited,
+                )?;
+                ::buffa::types::merge_string(
+                    self
+                        .available_version
+                        .get_or_insert_with(::buffa::alloc::string::String::new),
+                    buf,
+                )?;
+            }
+            7u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::Varint,
+                )?;
+                self.builtin = ::buffa::types::decode_bool(buf)?;
+            }
+            8u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::Varint,
+                )?;
+                self.needs_system_update = ::buffa::types::decode_bool(buf)?;
+            }
+            9u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::LengthDelimited,
+                )?;
+                let __elem = ::buffa::types::decode_string(buf)?;
+                ctx.register_element_memory(
+                    ::buffa::__private::element_footprint(&__elem),
+                )?;
+                self.used_in_scenes.push(__elem);
+            }
+            _ => {
+                ::buffa::encoding::skip_field_depth(tag, buf, ctx.depth())?;
+            }
+        }
+        ::core::result::Result::Ok(())
+    }
+    fn clear(&mut self) {
+        self.package_name.clear();
+        self.uid.clear();
+        self.display_name.clear();
+        self.icon = ::core::option::Option::None;
+        self.version.clear();
+        self.available_version = ::core::option::Option::None;
+        self.builtin = false;
+        self.needs_system_update = false;
+        self.used_in_scenes.clear();
+    }
+}
+#[derive(Clone, PartialEq, Default)]
+pub struct ListInstalledWidgetsResponse {
+    /// Field 1: `widgets`
+    pub widgets: ::buffa::alloc::vec::Vec<InstalledWidget>,
+    /// False when the package index was unreachable, so no available version is known.
+    ///
+    /// Field 2: `catalog_reachable`
+    pub catalog_reachable: bool,
+}
+impl ::core::fmt::Debug for ListInstalledWidgetsResponse {
+    fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+        f.debug_struct("ListInstalledWidgetsResponse")
+            .field("widgets", &self.widgets)
+            .field("catalog_reachable", &self.catalog_reachable)
+            .finish()
+    }
+}
+impl ListInstalledWidgetsResponse {
+    /// Protobuf type URL for this message, for use with `Any::pack` and
+    /// `Any::unpack_if`.
+    ///
+    /// Format: `type.googleapis.com/<fully.qualified.TypeName>`
+    pub const TYPE_URL: &'static str = "type.googleapis.com/braiins.bmc.web.ListInstalledWidgetsResponse";
+}
+::buffa::impl_default_instance!(ListInstalledWidgetsResponse);
+impl ::buffa::MessageName for ListInstalledWidgetsResponse {
+    const PACKAGE: &'static str = "braiins.bmc.web";
+    const NAME: &'static str = "ListInstalledWidgetsResponse";
+    const FULL_NAME: &'static str = "braiins.bmc.web.ListInstalledWidgetsResponse";
+    const TYPE_URL: &'static str = "type.googleapis.com/braiins.bmc.web.ListInstalledWidgetsResponse";
+}
+impl ::buffa::Message for ListInstalledWidgetsResponse {
+    /// Returns the total encoded size in bytes.
+    ///
+    /// Accumulates in `u64` (which cannot overflow for in-memory
+    /// data) and saturates to `u32` at return, so a message whose
+    /// encoded size exceeds the 2 GiB protobuf limit yields a value
+    /// above [`::buffa::MAX_MESSAGE_BYTES`] that the encode entry
+    /// points reject, never a silently wrapped size.
+    #[allow(clippy::let_and_return)]
+    fn compute_size(&self, __cache: &mut ::buffa::SizeCache) -> u32 {
+        #[allow(unused_imports)]
+        use ::buffa::Enumeration as _;
+        let mut size = 0u64;
+        for v in &self.widgets {
+            let __slot = __cache.reserve();
+            let inner_size = v.compute_size(__cache);
+            __cache.set(__slot, inner_size);
+            size
+                += 1u64 + ::buffa::encoding::varint_len(inner_size as u64) as u64
+                    + inner_size as u64;
+        }
+        if self.catalog_reachable {
+            size += 1u64 + ::buffa::types::BOOL_ENCODED_LEN as u64;
+        }
+        ::buffa::saturate_size(size)
+    }
+    fn write_to(
+        &self,
+        __cache: &mut ::buffa::SizeCache,
+        buf: &mut impl ::buffa::EncodeSink,
+    ) {
+        #[allow(unused_imports)]
+        use ::buffa::Enumeration as _;
+        for v in &self.widgets {
+            ::buffa::types::put_len_delimited_header(
+                1u32,
+                u64::from(__cache.consume_next()),
+                buf,
+            );
+            v.write_to(__cache, buf);
+        }
+        if self.catalog_reachable {
+            ::buffa::types::put_bool_field(2u32, self.catalog_reachable, buf);
+        }
+    }
+    fn merge_field(
+        &mut self,
+        tag: ::buffa::encoding::Tag,
+        buf: &mut impl ::buffa::bytes::Buf,
+        ctx: ::buffa::DecodeContext<'_>,
+    ) -> ::core::result::Result<(), ::buffa::DecodeError> {
+        #[allow(unused_imports)]
+        use ::buffa::bytes::Buf as _;
+        #[allow(unused_imports)]
+        use ::buffa::Enumeration as _;
+        match tag.field_number() {
+            1u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::LengthDelimited,
+                )?;
+                let mut elem = ::core::default::Default::default();
+                ctx.register_element_memory(
+                    ::buffa::__private::element_footprint(&elem),
+                )?;
+                ::buffa::Message::merge_length_delimited(&mut elem, buf, ctx)?;
+                self.widgets.push(elem);
+            }
+            2u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::Varint,
+                )?;
+                self.catalog_reachable = ::buffa::types::decode_bool(buf)?;
+            }
+            _ => {
+                ::buffa::encoding::skip_field_depth(tag, buf, ctx.depth())?;
+            }
+        }
+        ::core::result::Result::Ok(())
+    }
+    fn clear(&mut self) {
+        self.widgets.clear();
+        self.catalog_reachable = false;
     }
 }
 #[derive(Clone, PartialEq, Default)]
@@ -53599,6 +54145,14 @@ pub mod __buffa {
             pub bmc_version: ::core::option::Option<&'a str>,
             /// Field 4: `bmc_changelog`
             pub bmc_changelog: ::core::option::Option<&'a str>,
+            /// Package names of user widgets the core update leaves without a build for its protocol.
+            ///
+            /// Field 5: `widgets_stop_working`
+            pub widgets_stop_working: ::buffa::RepeatedView<'a, &'a str>,
+            /// Package names of widgets held back because their new build needs a system update first.
+            ///
+            /// Field 6: `widgets_need_system_update`
+            pub widgets_need_system_update: ::buffa::RepeatedView<'a, &'a str>,
         }
         impl<'a> ::buffa::MessageView<'a> for PackageUpgradePlanView<'a> {
             type Owned = super::super::PackageUpgradePlan;
@@ -53679,6 +54233,28 @@ pub mod __buffa {
                                 )?,
                             );
                     }
+                    5u32 => {
+                        ::buffa::encoding::check_wire_type(
+                            tag,
+                            ::buffa::encoding::WireType::LengthDelimited,
+                        )?;
+                        let __elem = ::buffa::types::borrow_str(&mut cur)?;
+                        ctx.register_element_memory(
+                            ::buffa::__private::element_footprint(&__elem),
+                        )?;
+                        view.widgets_stop_working.push(__elem);
+                    }
+                    6u32 => {
+                        ::buffa::encoding::check_wire_type(
+                            tag,
+                            ::buffa::encoding::WireType::LengthDelimited,
+                        )?;
+                        let __elem = ::buffa::types::borrow_str(&mut cur)?;
+                        ctx.register_element_memory(
+                            ::buffa::__private::element_footprint(&__elem),
+                        )?;
+                        view.widgets_need_system_update.push(__elem);
+                    }
                     _ => {
                         ::buffa::encoding::skip_field_depth(tag, &mut cur, ctx.depth())?;
                     }
@@ -53713,6 +54289,16 @@ pub mod __buffa {
                     download_size_bytes: self.download_size_bytes,
                     bmc_version: self.bmc_version.map(|s| s.to_string()),
                     bmc_changelog: self.bmc_changelog.map(|s| s.to_string()),
+                    widgets_stop_working: self
+                        .widgets_stop_working
+                        .iter()
+                        .map(|s| s.to_string())
+                        .collect(),
+                    widgets_need_system_update: self
+                        .widgets_need_system_update
+                        .iter()
+                        .map(|s| s.to_string())
+                        .collect(),
                     ..::core::default::Default::default()
                 })
             }
@@ -53738,6 +54324,12 @@ pub mod __buffa {
                     size += 1u64 + ::buffa::types::string_encoded_len(v) as u64;
                 }
                 if let Some(ref v) = self.bmc_changelog {
+                    size += 1u64 + ::buffa::types::string_encoded_len(v) as u64;
+                }
+                for v in &self.widgets_stop_working {
+                    size += 1u64 + ::buffa::types::string_encoded_len(v) as u64;
+                }
+                for v in &self.widgets_need_system_update {
                     size += 1u64 + ::buffa::types::string_encoded_len(v) as u64;
                 }
                 ::buffa::saturate_size(size)
@@ -53766,6 +54358,12 @@ pub mod __buffa {
                 }
                 if let Some(ref v) = self.bmc_changelog {
                     ::buffa::types::put_string_field(4u32, v, buf);
+                }
+                for v in &self.widgets_stop_working {
+                    ::buffa::types::put_string_field(5u32, v, buf);
+                }
+                for v in &self.widgets_need_system_update {
+                    ::buffa::types::put_string_field(6u32, v, buf);
                 }
             }
         }
@@ -53885,6 +54483,22 @@ pub mod __buffa {
             #[must_use]
             pub fn bmc_changelog(&self) -> ::core::option::Option<&'_ str> {
                 self.0.reborrow().bmc_changelog
+            }
+            /// Package names of user widgets the core update leaves without a build for its protocol.
+            ///
+            /// Field 5: `widgets_stop_working`
+            #[must_use]
+            pub fn widgets_stop_working(&self) -> &::buffa::RepeatedView<'_, &'_ str> {
+                &self.0.reborrow().widgets_stop_working
+            }
+            /// Package names of widgets held back because their new build needs a system update first.
+            ///
+            /// Field 6: `widgets_need_system_update`
+            #[must_use]
+            pub fn widgets_need_system_update(
+                &self,
+            ) -> &::buffa::RepeatedView<'_, &'_ str> {
+                &self.0.reborrow().widgets_need_system_update
             }
         }
         impl ::core::convert::From<::buffa::OwnedView<PackageUpgradePlanView<'static>>>
@@ -54313,6 +54927,12 @@ pub mod __buffa {
         pub struct CheckForUpgradeRequestView<'a> {
             /// Field 1: `install_packages`
             pub install_packages: ::buffa::RepeatedView<'a, &'a str>,
+            /// Field 2: `scope`
+            pub scope: ::buffa::EnumValue<super::super::UpgradeScope>,
+            /// WIDGETS scope only: the package names to update; empty updates every widget with an update.
+            ///
+            /// Field 3: `update_widgets`
+            pub update_widgets: ::buffa::RepeatedView<'a, &'a str>,
         }
         impl<'a> ::buffa::MessageView<'a> for CheckForUpgradeRequestView<'a> {
             type Owned = super::super::CheckForUpgradeRequest;
@@ -54350,6 +54970,15 @@ pub mod __buffa {
                 let view = self;
                 let mut cur = cur;
                 match tag.field_number() {
+                    2u32 => {
+                        ::buffa::encoding::check_wire_type(
+                            tag,
+                            ::buffa::encoding::WireType::Varint,
+                        )?;
+                        view.scope = ::buffa::EnumValue::from(
+                            ::buffa::types::decode_int32(&mut cur)?,
+                        );
+                    }
                     1u32 => {
                         ::buffa::encoding::check_wire_type(
                             tag,
@@ -54360,6 +54989,17 @@ pub mod __buffa {
                             ::buffa::__private::element_footprint(&__elem),
                         )?;
                         view.install_packages.push(__elem);
+                    }
+                    3u32 => {
+                        ::buffa::encoding::check_wire_type(
+                            tag,
+                            ::buffa::encoding::WireType::LengthDelimited,
+                        )?;
+                        let __elem = ::buffa::types::borrow_str(&mut cur)?;
+                        ctx.register_element_memory(
+                            ::buffa::__private::element_footprint(&__elem),
+                        )?;
+                        view.update_widgets.push(__elem);
                     }
                     _ => {
                         ::buffa::encoding::skip_field_depth(tag, &mut cur, ctx.depth())?;
@@ -54392,6 +55032,12 @@ pub mod __buffa {
                         .iter()
                         .map(|s| s.to_string())
                         .collect(),
+                    scope: self.scope,
+                    update_widgets: self
+                        .update_widgets
+                        .iter()
+                        .map(|s| s.to_string())
+                        .collect(),
                     ..::core::default::Default::default()
                 })
             }
@@ -54403,6 +55049,15 @@ pub mod __buffa {
                 use ::buffa::Enumeration as _;
                 let mut size = 0u64;
                 for v in &self.install_packages {
+                    size += 1u64 + ::buffa::types::string_encoded_len(v) as u64;
+                }
+                {
+                    let val = self.scope.to_i32();
+                    if val != 0 {
+                        size += 1u64 + ::buffa::types::int32_encoded_len(val) as u64;
+                    }
+                }
+                for v in &self.update_widgets {
                     size += 1u64 + ::buffa::types::string_encoded_len(v) as u64;
                 }
                 ::buffa::saturate_size(size)
@@ -54417,6 +55072,15 @@ pub mod __buffa {
                 use ::buffa::Enumeration as _;
                 for v in &self.install_packages {
                     ::buffa::types::put_string_field(1u32, v, buf);
+                }
+                {
+                    let val = self.scope.to_i32();
+                    if val != 0 {
+                        ::buffa::types::put_int32_field(2u32, val, buf);
+                    }
+                }
+                for v in &self.update_widgets {
+                    ::buffa::types::put_string_field(3u32, v, buf);
                 }
             }
         }
@@ -54516,6 +55180,18 @@ pub mod __buffa {
             #[must_use]
             pub fn install_packages(&self) -> &::buffa::RepeatedView<'_, &'_ str> {
                 &self.0.reborrow().install_packages
+            }
+            /// Field 2: `scope`
+            #[must_use]
+            pub fn scope(&self) -> ::buffa::EnumValue<super::super::UpgradeScope> {
+                self.0.reborrow().scope
+            }
+            /// WIDGETS scope only: the package names to update; empty updates every widget with an update.
+            ///
+            /// Field 3: `update_widgets`
+            #[must_use]
+            pub fn update_widgets(&self) -> &::buffa::RepeatedView<'_, &'_ str> {
+                &self.0.reborrow().update_widgets
             }
         }
         impl ::core::convert::From<
@@ -55582,6 +56258,732 @@ pub mod __buffa {
         impl ::buffa::HasMessageView for super::super::GetInstallableWidgetsResponse {
             type View<'a> = GetInstallableWidgetsResponseView<'a>;
             type ViewHandle = GetInstallableWidgetsResponseOwnedView;
+        }
+        #[derive(Clone, Debug, Default)]
+        pub struct InstalledWidgetView<'a> {
+            /// Field 1: `package_name`
+            pub package_name: &'a str,
+            /// Empty when the device cannot tell which widget the package holds.
+            ///
+            /// Field 2: `uid`
+            pub uid: &'a str,
+            /// Field 3: `display_name`
+            pub display_name: &'a str,
+            /// Field 4: `icon`
+            pub icon: ::core::option::Option<&'a str>,
+            /// Field 5: `version`
+            pub version: &'a str,
+            /// Absent when there is no update, or the package index was unreachable.
+            ///
+            /// Field 6: `available_version`
+            pub available_version: ::core::option::Option<&'a str>,
+            /// Installed with the system: updated by a system update, never removed.
+            ///
+            /// Field 7: `builtin`
+            pub builtin: bool,
+            /// The available version needs a system update first.
+            ///
+            /// Field 8: `needs_system_update`
+            pub needs_system_update: bool,
+            /// Display names of the scenes the widget is on.
+            ///
+            /// Field 9: `used_in_scenes`
+            pub used_in_scenes: ::buffa::RepeatedView<'a, &'a str>,
+        }
+        impl<'a> ::buffa::MessageView<'a> for InstalledWidgetView<'a> {
+            type Owned = super::super::InstalledWidget;
+            fn decode_view(
+                buf: &'a [u8],
+            ) -> ::core::result::Result<Self, ::buffa::DecodeError> {
+                let __limit = ::core::cell::Cell::new(
+                    ::buffa::DEFAULT_UNKNOWN_FIELD_LIMIT,
+                );
+                let __elem = ::core::cell::Cell::new(
+                    ::buffa::DEFAULT_ELEMENT_MEMORY_LIMIT,
+                );
+                <Self as ::buffa::MessageView>::decode_view_ctx(
+                    buf,
+                    ::buffa::DecodeContext::new(::buffa::RECURSION_LIMIT, &__limit)
+                        .with_element_memory(&__elem),
+                )
+            }
+            fn decode_view_with_ctx(
+                buf: &'a [u8],
+                ctx: ::buffa::DecodeContext<'_>,
+            ) -> ::core::result::Result<Self, ::buffa::DecodeError> {
+                <Self as ::buffa::MessageView>::decode_view_ctx(buf, ctx)
+            }
+            #[inline]
+            fn merge_view_field(
+                &mut self,
+                tag: ::buffa::encoding::Tag,
+                cur: &'a [u8],
+                _before_tag: &'a [u8],
+                ctx: ::buffa::DecodeContext<'_>,
+            ) -> ::core::result::Result<&'a [u8], ::buffa::DecodeError> {
+                let _ = ctx;
+                #[allow(unused_variables)]
+                let view = self;
+                let mut cur = cur;
+                match tag.field_number() {
+                    1u32 => {
+                        ::buffa::encoding::check_wire_type(
+                            tag,
+                            ::buffa::encoding::WireType::LengthDelimited,
+                        )?;
+                        view.package_name = ::buffa::types::borrow_str(&mut cur)?;
+                    }
+                    2u32 => {
+                        ::buffa::encoding::check_wire_type(
+                            tag,
+                            ::buffa::encoding::WireType::LengthDelimited,
+                        )?;
+                        view.uid = ::buffa::types::borrow_str(&mut cur)?;
+                    }
+                    3u32 => {
+                        ::buffa::encoding::check_wire_type(
+                            tag,
+                            ::buffa::encoding::WireType::LengthDelimited,
+                        )?;
+                        view.display_name = ::buffa::types::borrow_str(&mut cur)?;
+                    }
+                    4u32 => {
+                        ::buffa::encoding::check_wire_type(
+                            tag,
+                            ::buffa::encoding::WireType::LengthDelimited,
+                        )?;
+                        view.icon = Some(::buffa::types::borrow_str(&mut cur)?);
+                    }
+                    5u32 => {
+                        ::buffa::encoding::check_wire_type(
+                            tag,
+                            ::buffa::encoding::WireType::LengthDelimited,
+                        )?;
+                        view.version = ::buffa::types::borrow_str(&mut cur)?;
+                    }
+                    6u32 => {
+                        ::buffa::encoding::check_wire_type(
+                            tag,
+                            ::buffa::encoding::WireType::LengthDelimited,
+                        )?;
+                        view.available_version = Some(
+                            ::buffa::types::borrow_str(&mut cur)?,
+                        );
+                    }
+                    7u32 => {
+                        ::buffa::encoding::check_wire_type(
+                            tag,
+                            ::buffa::encoding::WireType::Varint,
+                        )?;
+                        view.builtin = ::buffa::types::decode_bool(&mut cur)?;
+                    }
+                    8u32 => {
+                        ::buffa::encoding::check_wire_type(
+                            tag,
+                            ::buffa::encoding::WireType::Varint,
+                        )?;
+                        view.needs_system_update = ::buffa::types::decode_bool(
+                            &mut cur,
+                        )?;
+                    }
+                    9u32 => {
+                        ::buffa::encoding::check_wire_type(
+                            tag,
+                            ::buffa::encoding::WireType::LengthDelimited,
+                        )?;
+                        let __elem = ::buffa::types::borrow_str(&mut cur)?;
+                        ctx.register_element_memory(
+                            ::buffa::__private::element_footprint(&__elem),
+                        )?;
+                        view.used_in_scenes.push(__elem);
+                    }
+                    _ => {
+                        ::buffa::encoding::skip_field_depth(tag, &mut cur, ctx.depth())?;
+                    }
+                }
+                ::core::result::Result::Ok(cur)
+            }
+            fn to_owned_message(
+                &self,
+            ) -> ::core::result::Result<
+                super::super::InstalledWidget,
+                ::buffa::DecodeError,
+            > {
+                self.to_owned_from_source(None)
+            }
+            #[allow(clippy::useless_conversion, clippy::needless_update)]
+            fn to_owned_from_source(
+                &self,
+                __buffa_src: ::core::option::Option<&::buffa::bytes::Bytes>,
+            ) -> ::core::result::Result<
+                super::super::InstalledWidget,
+                ::buffa::DecodeError,
+            > {
+                #[allow(unused_imports)]
+                use ::buffa::alloc::string::ToString as _;
+                let _ = __buffa_src;
+                ::core::result::Result::Ok(super::super::InstalledWidget {
+                    package_name: self.package_name.to_string(),
+                    uid: self.uid.to_string(),
+                    display_name: self.display_name.to_string(),
+                    icon: self.icon.map(|s| s.to_string()),
+                    version: self.version.to_string(),
+                    available_version: self.available_version.map(|s| s.to_string()),
+                    builtin: self.builtin,
+                    needs_system_update: self.needs_system_update,
+                    used_in_scenes: self
+                        .used_in_scenes
+                        .iter()
+                        .map(|s| s.to_string())
+                        .collect(),
+                    ..::core::default::Default::default()
+                })
+            }
+        }
+        impl<'a> ::buffa::ViewEncode<'a> for InstalledWidgetView<'a> {
+            #[allow(clippy::needless_borrow, clippy::let_and_return)]
+            fn compute_size(&self, _cache: &mut ::buffa::SizeCache) -> u32 {
+                #[allow(unused_imports)]
+                use ::buffa::Enumeration as _;
+                let mut size = 0u64;
+                if !self.package_name.is_empty() {
+                    size
+                        += 1u64
+                            + ::buffa::types::string_encoded_len(&self.package_name)
+                                as u64;
+                }
+                if !self.uid.is_empty() {
+                    size += 1u64 + ::buffa::types::string_encoded_len(&self.uid) as u64;
+                }
+                if !self.display_name.is_empty() {
+                    size
+                        += 1u64
+                            + ::buffa::types::string_encoded_len(&self.display_name)
+                                as u64;
+                }
+                if let Some(ref v) = self.icon {
+                    size += 1u64 + ::buffa::types::string_encoded_len(v) as u64;
+                }
+                if !self.version.is_empty() {
+                    size
+                        += 1u64
+                            + ::buffa::types::string_encoded_len(&self.version) as u64;
+                }
+                if let Some(ref v) = self.available_version {
+                    size += 1u64 + ::buffa::types::string_encoded_len(v) as u64;
+                }
+                if self.builtin {
+                    size += 1u64 + ::buffa::types::BOOL_ENCODED_LEN as u64;
+                }
+                if self.needs_system_update {
+                    size += 1u64 + ::buffa::types::BOOL_ENCODED_LEN as u64;
+                }
+                for v in &self.used_in_scenes {
+                    size += 1u64 + ::buffa::types::string_encoded_len(v) as u64;
+                }
+                ::buffa::saturate_size(size)
+            }
+            #[allow(clippy::needless_borrow)]
+            fn write_to(
+                &self,
+                _cache: &mut ::buffa::SizeCache,
+                buf: &mut impl ::buffa::EncodeSink,
+            ) {
+                #[allow(unused_imports)]
+                use ::buffa::Enumeration as _;
+                if !self.package_name.is_empty() {
+                    ::buffa::types::put_string_field(1u32, &self.package_name, buf);
+                }
+                if !self.uid.is_empty() {
+                    ::buffa::types::put_string_field(2u32, &self.uid, buf);
+                }
+                if !self.display_name.is_empty() {
+                    ::buffa::types::put_string_field(3u32, &self.display_name, buf);
+                }
+                if let Some(ref v) = self.icon {
+                    ::buffa::types::put_string_field(4u32, v, buf);
+                }
+                if !self.version.is_empty() {
+                    ::buffa::types::put_string_field(5u32, &self.version, buf);
+                }
+                if let Some(ref v) = self.available_version {
+                    ::buffa::types::put_string_field(6u32, v, buf);
+                }
+                if self.builtin {
+                    ::buffa::types::put_bool_field(7u32, self.builtin, buf);
+                }
+                if self.needs_system_update {
+                    ::buffa::types::put_bool_field(8u32, self.needs_system_update, buf);
+                }
+                for v in &self.used_in_scenes {
+                    ::buffa::types::put_string_field(9u32, v, buf);
+                }
+            }
+        }
+        impl<'a> ::buffa::MessageName for InstalledWidgetView<'a> {
+            const PACKAGE: &'static str = "braiins.bmc.web";
+            const NAME: &'static str = "InstalledWidget";
+            const FULL_NAME: &'static str = "braiins.bmc.web.InstalledWidget";
+            const TYPE_URL: &'static str = "type.googleapis.com/braiins.bmc.web.InstalledWidget";
+        }
+        ::buffa::impl_default_view_instance!(InstalledWidgetView);
+        ::buffa::impl_view_reborrow!(InstalledWidgetView);
+        /** Self-contained, `'static` owned view of a `InstalledWidget` message.
+
+ Wraps [`::buffa::OwnedView`]`<`[`InstalledWidgetView`]`<'static>>`: the decoded view and the [`::buffa::bytes::Bytes`] buffer it borrows from travel together, so the handle is `'static` and `Send + Sync` — suitable for async handlers, spawned tasks, and anywhere a `'static` bound is required.
+
+ Field accessors return borrows tied to `&self`. Use [`Self::view`] to get the full [`InstalledWidgetView`] when you need struct patterns, iteration helpers, or to pass the view to lifetime-parameterised code.*/
+        #[derive(Clone, Debug)]
+        pub struct InstalledWidgetOwnedView(
+            ::buffa::OwnedView<InstalledWidgetView<'static>>,
+        );
+        impl InstalledWidgetOwnedView {
+            /// Decode an owned view from a [`::buffa::bytes::Bytes`] buffer.
+            ///
+            /// The view borrows directly from the buffer's data; the buffer is
+            /// retained inside the returned handle.
+            ///
+            /// # Errors
+            ///
+            /// Returns [`::buffa::DecodeError`] if the buffer contains invalid
+            /// protobuf data.
+            pub fn decode(
+                bytes: ::buffa::bytes::Bytes,
+            ) -> ::core::result::Result<Self, ::buffa::DecodeError> {
+                ::core::result::Result::Ok(
+                    InstalledWidgetOwnedView(::buffa::OwnedView::decode(bytes)?),
+                )
+            }
+            /// Decode with custom [`::buffa::DecodeOptions`] (recursion limit,
+            /// max message size).
+            ///
+            /// # Errors
+            ///
+            /// Returns [`::buffa::DecodeError`] if the buffer is invalid or
+            /// exceeds the configured limits.
+            pub fn decode_with_options(
+                bytes: ::buffa::bytes::Bytes,
+                opts: &::buffa::DecodeOptions,
+            ) -> ::core::result::Result<Self, ::buffa::DecodeError> {
+                ::core::result::Result::Ok(
+                    InstalledWidgetOwnedView(
+                        ::buffa::OwnedView::decode_with_options(bytes, opts)?,
+                    ),
+                )
+            }
+            /// Build from an owned message via an encode → decode round-trip.
+            ///
+            /// # Errors
+            ///
+            /// Returns [`::buffa::DecodeError::MessageTooLarge`] if the
+            /// message's encoded size exceeds the 2 GiB protobuf limit, or
+            /// another [`::buffa::DecodeError`] if the re-encoded bytes are
+            /// somehow invalid (should not happen for well-formed messages).
+            pub fn from_owned(
+                msg: &super::super::InstalledWidget,
+            ) -> ::core::result::Result<Self, ::buffa::DecodeError> {
+                ::core::result::Result::Ok(
+                    InstalledWidgetOwnedView(::buffa::OwnedView::from_owned(msg)?),
+                )
+            }
+            /// Borrow the full [`InstalledWidgetView`] with its lifetime tied to `&self`.
+            #[must_use]
+            pub fn view(&self) -> &InstalledWidgetView<'_> {
+                self.0.reborrow()
+            }
+            /// Convert to the owned message type.
+            ///
+            /// Infallible: this type's constructors wire-decode their
+            /// buffer, and a view produced by wire decoding always
+            /// converts. Delegates to [`::buffa::OwnedView::to_owned_message`],
+            /// whose contract also governs handles converted from a raw
+            /// [`::buffa::OwnedView`].
+            #[must_use]
+            pub fn to_owned_message(&self) -> super::super::InstalledWidget {
+                self.0.to_owned_message()
+            }
+            /// The underlying bytes buffer.
+            #[must_use]
+            pub fn bytes(&self) -> &::buffa::bytes::Bytes {
+                self.0.bytes()
+            }
+            /// Consume the handle, returning the underlying bytes buffer.
+            #[must_use]
+            pub fn into_bytes(self) -> ::buffa::bytes::Bytes {
+                self.0.into_bytes()
+            }
+            /// Field 1: `package_name`
+            #[must_use]
+            pub fn package_name(&self) -> &'_ str {
+                self.0.reborrow().package_name
+            }
+            /// Empty when the device cannot tell which widget the package holds.
+            ///
+            /// Field 2: `uid`
+            #[must_use]
+            pub fn uid(&self) -> &'_ str {
+                self.0.reborrow().uid
+            }
+            /// Field 3: `display_name`
+            #[must_use]
+            pub fn display_name(&self) -> &'_ str {
+                self.0.reborrow().display_name
+            }
+            /// Field 4: `icon`
+            #[must_use]
+            pub fn icon(&self) -> ::core::option::Option<&'_ str> {
+                self.0.reborrow().icon
+            }
+            /// Field 5: `version`
+            #[must_use]
+            pub fn version(&self) -> &'_ str {
+                self.0.reborrow().version
+            }
+            /// Absent when there is no update, or the package index was unreachable.
+            ///
+            /// Field 6: `available_version`
+            #[must_use]
+            pub fn available_version(&self) -> ::core::option::Option<&'_ str> {
+                self.0.reborrow().available_version
+            }
+            /// Installed with the system: updated by a system update, never removed.
+            ///
+            /// Field 7: `builtin`
+            #[must_use]
+            pub fn builtin(&self) -> bool {
+                self.0.reborrow().builtin
+            }
+            /// The available version needs a system update first.
+            ///
+            /// Field 8: `needs_system_update`
+            #[must_use]
+            pub fn needs_system_update(&self) -> bool {
+                self.0.reborrow().needs_system_update
+            }
+            /// Display names of the scenes the widget is on.
+            ///
+            /// Field 9: `used_in_scenes`
+            #[must_use]
+            pub fn used_in_scenes(&self) -> &::buffa::RepeatedView<'_, &'_ str> {
+                &self.0.reborrow().used_in_scenes
+            }
+        }
+        impl ::core::convert::From<::buffa::OwnedView<InstalledWidgetView<'static>>>
+        for InstalledWidgetOwnedView {
+            fn from(inner: ::buffa::OwnedView<InstalledWidgetView<'static>>) -> Self {
+                InstalledWidgetOwnedView(inner)
+            }
+        }
+        impl ::core::convert::From<InstalledWidgetOwnedView>
+        for ::buffa::OwnedView<InstalledWidgetView<'static>> {
+            fn from(wrapper: InstalledWidgetOwnedView) -> Self {
+                wrapper.0
+            }
+        }
+        impl ::core::convert::AsRef<::buffa::OwnedView<InstalledWidgetView<'static>>>
+        for InstalledWidgetOwnedView {
+            fn as_ref(&self) -> &::buffa::OwnedView<InstalledWidgetView<'static>> {
+                &self.0
+            }
+        }
+        impl ::buffa::HasMessageView for super::super::InstalledWidget {
+            type View<'a> = InstalledWidgetView<'a>;
+            type ViewHandle = InstalledWidgetOwnedView;
+        }
+        #[derive(Clone, Debug, Default)]
+        pub struct ListInstalledWidgetsResponseView<'a> {
+            /// Field 1: `widgets`
+            pub widgets: ::buffa::RepeatedView<
+                'a,
+                super::super::__buffa::view::InstalledWidgetView<'a>,
+            >,
+            /// False when the package index was unreachable, so no available version is known.
+            ///
+            /// Field 2: `catalog_reachable`
+            pub catalog_reachable: bool,
+        }
+        impl<'a> ::buffa::MessageView<'a> for ListInstalledWidgetsResponseView<'a> {
+            type Owned = super::super::ListInstalledWidgetsResponse;
+            fn decode_view(
+                buf: &'a [u8],
+            ) -> ::core::result::Result<Self, ::buffa::DecodeError> {
+                let __limit = ::core::cell::Cell::new(
+                    ::buffa::DEFAULT_UNKNOWN_FIELD_LIMIT,
+                );
+                let __elem = ::core::cell::Cell::new(
+                    ::buffa::DEFAULT_ELEMENT_MEMORY_LIMIT,
+                );
+                <Self as ::buffa::MessageView>::decode_view_ctx(
+                    buf,
+                    ::buffa::DecodeContext::new(::buffa::RECURSION_LIMIT, &__limit)
+                        .with_element_memory(&__elem),
+                )
+            }
+            fn decode_view_with_ctx(
+                buf: &'a [u8],
+                ctx: ::buffa::DecodeContext<'_>,
+            ) -> ::core::result::Result<Self, ::buffa::DecodeError> {
+                <Self as ::buffa::MessageView>::decode_view_ctx(buf, ctx)
+            }
+            #[inline]
+            fn merge_view_field(
+                &mut self,
+                tag: ::buffa::encoding::Tag,
+                cur: &'a [u8],
+                _before_tag: &'a [u8],
+                ctx: ::buffa::DecodeContext<'_>,
+            ) -> ::core::result::Result<&'a [u8], ::buffa::DecodeError> {
+                let _ = ctx;
+                #[allow(unused_variables)]
+                let view = self;
+                let mut cur = cur;
+                match tag.field_number() {
+                    2u32 => {
+                        ::buffa::encoding::check_wire_type(
+                            tag,
+                            ::buffa::encoding::WireType::Varint,
+                        )?;
+                        view.catalog_reachable = ::buffa::types::decode_bool(&mut cur)?;
+                    }
+                    1u32 => {
+                        ::buffa::encoding::check_wire_type(
+                            tag,
+                            ::buffa::encoding::WireType::LengthDelimited,
+                        )?;
+                        let __sub_ctx = ctx.descend()?;
+                        let sub = ::buffa::types::borrow_bytes(&mut cur)?;
+                        ctx.register_element_memory(
+                            ::core::mem::size_of::<
+                                super::super::__buffa::view::InstalledWidgetView,
+                            >(),
+                        )?;
+                        view.widgets
+                            .push(
+                                <super::super::__buffa::view::InstalledWidgetView as ::buffa::MessageView>::decode_view_ctx(
+                                    sub,
+                                    __sub_ctx,
+                                )?,
+                            );
+                    }
+                    _ => {
+                        ::buffa::encoding::skip_field_depth(tag, &mut cur, ctx.depth())?;
+                    }
+                }
+                ::core::result::Result::Ok(cur)
+            }
+            fn to_owned_message(
+                &self,
+            ) -> ::core::result::Result<
+                super::super::ListInstalledWidgetsResponse,
+                ::buffa::DecodeError,
+            > {
+                self.to_owned_from_source(None)
+            }
+            #[allow(clippy::useless_conversion, clippy::needless_update)]
+            fn to_owned_from_source(
+                &self,
+                __buffa_src: ::core::option::Option<&::buffa::bytes::Bytes>,
+            ) -> ::core::result::Result<
+                super::super::ListInstalledWidgetsResponse,
+                ::buffa::DecodeError,
+            > {
+                #[allow(unused_imports)]
+                use ::buffa::alloc::string::ToString as _;
+                let _ = __buffa_src;
+                ::core::result::Result::Ok(super::super::ListInstalledWidgetsResponse {
+                    widgets: self
+                        .widgets
+                        .iter()
+                        .map(|v| v.to_owned_from_source(__buffa_src))
+                        .collect::<::core::result::Result<_, ::buffa::DecodeError>>()?,
+                    catalog_reachable: self.catalog_reachable,
+                    ..::core::default::Default::default()
+                })
+            }
+        }
+        impl<'a> ::buffa::ViewEncode<'a> for ListInstalledWidgetsResponseView<'a> {
+            #[allow(clippy::needless_borrow, clippy::let_and_return)]
+            fn compute_size(&self, __cache: &mut ::buffa::SizeCache) -> u32 {
+                #[allow(unused_imports)]
+                use ::buffa::Enumeration as _;
+                let mut size = 0u64;
+                for v in &self.widgets {
+                    let __slot = __cache.reserve();
+                    let inner_size = v.compute_size(__cache);
+                    __cache.set(__slot, inner_size);
+                    size
+                        += 1u64 + ::buffa::encoding::varint_len(inner_size as u64) as u64
+                            + inner_size as u64;
+                }
+                if self.catalog_reachable {
+                    size += 1u64 + ::buffa::types::BOOL_ENCODED_LEN as u64;
+                }
+                ::buffa::saturate_size(size)
+            }
+            #[allow(clippy::needless_borrow)]
+            fn write_to(
+                &self,
+                __cache: &mut ::buffa::SizeCache,
+                buf: &mut impl ::buffa::EncodeSink,
+            ) {
+                #[allow(unused_imports)]
+                use ::buffa::Enumeration as _;
+                for v in &self.widgets {
+                    ::buffa::types::put_len_delimited_header(
+                        1u32,
+                        u64::from(__cache.consume_next()),
+                        buf,
+                    );
+                    v.write_to(__cache, buf);
+                }
+                if self.catalog_reachable {
+                    ::buffa::types::put_bool_field(2u32, self.catalog_reachable, buf);
+                }
+            }
+        }
+        impl<'a> ::buffa::MessageName for ListInstalledWidgetsResponseView<'a> {
+            const PACKAGE: &'static str = "braiins.bmc.web";
+            const NAME: &'static str = "ListInstalledWidgetsResponse";
+            const FULL_NAME: &'static str = "braiins.bmc.web.ListInstalledWidgetsResponse";
+            const TYPE_URL: &'static str = "type.googleapis.com/braiins.bmc.web.ListInstalledWidgetsResponse";
+        }
+        ::buffa::impl_default_view_instance!(ListInstalledWidgetsResponseView);
+        ::buffa::impl_view_reborrow!(ListInstalledWidgetsResponseView);
+        /** Self-contained, `'static` owned view of a `ListInstalledWidgetsResponse` message.
+
+ Wraps [`::buffa::OwnedView`]`<`[`ListInstalledWidgetsResponseView`]`<'static>>`: the decoded view and the [`::buffa::bytes::Bytes`] buffer it borrows from travel together, so the handle is `'static` and `Send + Sync` — suitable for async handlers, spawned tasks, and anywhere a `'static` bound is required.
+
+ Field accessors return borrows tied to `&self`. Use [`Self::view`] to get the full [`ListInstalledWidgetsResponseView`] when you need struct patterns, iteration helpers, or to pass the view to lifetime-parameterised code.*/
+        #[derive(Clone, Debug)]
+        pub struct ListInstalledWidgetsResponseOwnedView(
+            ::buffa::OwnedView<ListInstalledWidgetsResponseView<'static>>,
+        );
+        impl ListInstalledWidgetsResponseOwnedView {
+            /// Decode an owned view from a [`::buffa::bytes::Bytes`] buffer.
+            ///
+            /// The view borrows directly from the buffer's data; the buffer is
+            /// retained inside the returned handle.
+            ///
+            /// # Errors
+            ///
+            /// Returns [`::buffa::DecodeError`] if the buffer contains invalid
+            /// protobuf data.
+            pub fn decode(
+                bytes: ::buffa::bytes::Bytes,
+            ) -> ::core::result::Result<Self, ::buffa::DecodeError> {
+                ::core::result::Result::Ok(
+                    ListInstalledWidgetsResponseOwnedView(
+                        ::buffa::OwnedView::decode(bytes)?,
+                    ),
+                )
+            }
+            /// Decode with custom [`::buffa::DecodeOptions`] (recursion limit,
+            /// max message size).
+            ///
+            /// # Errors
+            ///
+            /// Returns [`::buffa::DecodeError`] if the buffer is invalid or
+            /// exceeds the configured limits.
+            pub fn decode_with_options(
+                bytes: ::buffa::bytes::Bytes,
+                opts: &::buffa::DecodeOptions,
+            ) -> ::core::result::Result<Self, ::buffa::DecodeError> {
+                ::core::result::Result::Ok(
+                    ListInstalledWidgetsResponseOwnedView(
+                        ::buffa::OwnedView::decode_with_options(bytes, opts)?,
+                    ),
+                )
+            }
+            /// Build from an owned message via an encode → decode round-trip.
+            ///
+            /// # Errors
+            ///
+            /// Returns [`::buffa::DecodeError::MessageTooLarge`] if the
+            /// message's encoded size exceeds the 2 GiB protobuf limit, or
+            /// another [`::buffa::DecodeError`] if the re-encoded bytes are
+            /// somehow invalid (should not happen for well-formed messages).
+            pub fn from_owned(
+                msg: &super::super::ListInstalledWidgetsResponse,
+            ) -> ::core::result::Result<Self, ::buffa::DecodeError> {
+                ::core::result::Result::Ok(
+                    ListInstalledWidgetsResponseOwnedView(
+                        ::buffa::OwnedView::from_owned(msg)?,
+                    ),
+                )
+            }
+            /// Borrow the full [`ListInstalledWidgetsResponseView`] with its lifetime tied to `&self`.
+            #[must_use]
+            pub fn view(&self) -> &ListInstalledWidgetsResponseView<'_> {
+                self.0.reborrow()
+            }
+            /// Convert to the owned message type.
+            ///
+            /// Infallible: this type's constructors wire-decode their
+            /// buffer, and a view produced by wire decoding always
+            /// converts. Delegates to [`::buffa::OwnedView::to_owned_message`],
+            /// whose contract also governs handles converted from a raw
+            /// [`::buffa::OwnedView`].
+            #[must_use]
+            pub fn to_owned_message(
+                &self,
+            ) -> super::super::ListInstalledWidgetsResponse {
+                self.0.to_owned_message()
+            }
+            /// The underlying bytes buffer.
+            #[must_use]
+            pub fn bytes(&self) -> &::buffa::bytes::Bytes {
+                self.0.bytes()
+            }
+            /// Consume the handle, returning the underlying bytes buffer.
+            #[must_use]
+            pub fn into_bytes(self) -> ::buffa::bytes::Bytes {
+                self.0.into_bytes()
+            }
+            /// Field 1: `widgets`
+            #[must_use]
+            pub fn widgets(
+                &self,
+            ) -> &::buffa::RepeatedView<
+                '_,
+                super::super::__buffa::view::InstalledWidgetView<'_>,
+            > {
+                &self.0.reborrow().widgets
+            }
+            /// False when the package index was unreachable, so no available version is known.
+            ///
+            /// Field 2: `catalog_reachable`
+            #[must_use]
+            pub fn catalog_reachable(&self) -> bool {
+                self.0.reborrow().catalog_reachable
+            }
+        }
+        impl ::core::convert::From<
+            ::buffa::OwnedView<ListInstalledWidgetsResponseView<'static>>,
+        > for ListInstalledWidgetsResponseOwnedView {
+            fn from(
+                inner: ::buffa::OwnedView<ListInstalledWidgetsResponseView<'static>>,
+            ) -> Self {
+                ListInstalledWidgetsResponseOwnedView(inner)
+            }
+        }
+        impl ::core::convert::From<ListInstalledWidgetsResponseOwnedView>
+        for ::buffa::OwnedView<ListInstalledWidgetsResponseView<'static>> {
+            fn from(wrapper: ListInstalledWidgetsResponseOwnedView) -> Self {
+                wrapper.0
+            }
+        }
+        impl ::core::convert::AsRef<
+            ::buffa::OwnedView<ListInstalledWidgetsResponseView<'static>>,
+        > for ListInstalledWidgetsResponseOwnedView {
+            fn as_ref(
+                &self,
+            ) -> &::buffa::OwnedView<ListInstalledWidgetsResponseView<'static>> {
+                &self.0
+            }
+        }
+        impl ::buffa::HasMessageView for super::super::ListInstalledWidgetsResponse {
+            type View<'a> = ListInstalledWidgetsResponseView<'a>;
+            type ViewHandle = ListInstalledWidgetsResponseOwnedView;
         }
         #[derive(Clone, Debug, Default)]
         pub struct StartUpgradeRequestView<'a> {
@@ -58206,6 +59608,14 @@ pub use self::__buffa::view::InstallableWidgetOwnedView;
 pub use self::__buffa::view::GetInstallableWidgetsResponseView;
 #[doc(inline)]
 pub use self::__buffa::view::GetInstallableWidgetsResponseOwnedView;
+#[doc(inline)]
+pub use self::__buffa::view::InstalledWidgetView;
+#[doc(inline)]
+pub use self::__buffa::view::InstalledWidgetOwnedView;
+#[doc(inline)]
+pub use self::__buffa::view::ListInstalledWidgetsResponseView;
+#[doc(inline)]
+pub use self::__buffa::view::ListInstalledWidgetsResponseOwnedView;
 #[doc(inline)]
 pub use self::__buffa::view::StartUpgradeRequestView;
 #[doc(inline)]

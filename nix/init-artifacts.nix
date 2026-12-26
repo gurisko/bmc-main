@@ -41,24 +41,23 @@ let
   defaultPkgsVersion = "20260715";
   defaultProfilePath = "/nix/var/nix/gcroots/profiles/bmc";
 
-  # Ship every widget package alongside the core runtime.
-  widgetNames =
-    lib.attrNames (lib.filterAttrs (_: p: (p.category or "") == "widget") packages);
-
   defaultInitPackageNames = [
     "core"
     "bmc-nix-cli"
     "nix"
     "bos-avahi"
-  ] ++ widgetNames;
+    "widget-clock"
+    "widget-weather"
+  ];
 
   # Minted as installed_by: system in the tarball's profile manifest.
   # Their absence from a later package index aborts the upgrade; every
-  # other shipped package (widgets included) is user-owned and merely
-  # goes stale when it disappears from the indexes.
+  # other shipped package (the weather widget included) is user-owned
+  # and merely goes stale when it disappears from the indexes.
   requiredPackageNames = [
     "core"
     "nix"
+    "widget-clock"
   ];
 
   mkInitArtifacts =
@@ -123,6 +122,7 @@ let
 in
 {
   inherit mkInitArtifacts;
+  factory = { inherit defaultInitPackageNames requiredPackageNames; };
   packages = mkInitArtifacts { } // {
     init-package-feed = packageFeed;
   };

@@ -36,9 +36,10 @@ pub(crate) use bmc_upgrade::arbitration::Disruption;
 use bmc_upgrade::autoupgrade::{AutoUpgrade, AutoUpgradeConfig};
 use bmc_upgrade::firmware::{FirmwareDownloadError, FirmwareIndex, UpgradeDetail};
 use bmc_upgrade::offers::{UpgradeOffer, UpgradeOfferCache, UpgradePreparation, prepare};
+pub(crate) use bmc_upgrade::packages::InstalledWidgetPackage;
 use bmc_upgrade::packages::{
     EstimateMode, InstalledWidget, PackageBackend, PackageGcRequest, PackageProbe,
-    PackageProbeError, WidgetInstallError,
+    PackageProbeError, UpgradeScope, WidgetInstallError,
 };
 pub(crate) use bmc_upgrade::packages::{PackagesPreview, SystemPackageChange};
 use bmc_upgrade::upgrader::{
@@ -634,6 +635,7 @@ fn spawn_packages_run(
     widget_lifecycle: Arc<dyn WidgetLifecycle>,
     merged: bmc_nix::types::MergedIndex,
     install: Vec<String>,
+    scope: UpgradeScope,
     download_size_bytes: Option<u64>,
     state_service: StateService,
 ) -> UpgradeRunStream {
@@ -644,7 +646,7 @@ fn spawn_packages_run(
         });
         let adapter: Arc<dyn bmc_nix::upgrade::UpgradeProgress> =
             Arc::new(ChannelUpgradeProgress::new(tx.clone(), state_service));
-        match package_backend.apply(merged, install, adapter).await {
+        match package_backend.apply(merged, install, scope, adapter).await {
             Ok(()) => {
                 info!("Package upgrade finished");
                 // Re-scan so a just-installed widget is available without a
@@ -686,9 +688,11 @@ fn spawn_packages_run(
                     bmc_upgrade::packages::ApplyError::Failed(message) => {
                         SystemUpgradeError::PackageUpgradeFailed(message)
                     }
-                    busy @ bmc_upgrade::packages::ApplyError::ProfileBusy => {
-                        SystemUpgradeError::PackageUpgradeFailed(busy.to_string())
-                    }
+                    refused @ (bmc_upgrade::packages::ApplyError::ProfileBusy
+                    | bmc_upgrade::packages::ApplyError::NeedsSystemUpdate { .. }
+                    | bmc_upgrade::packages::ApplyError::NotUpdatedForThisSystem {
+                        ..
+                    }) => SystemUpgradeError::PackageUpgradeFailed(refused.to_string()),
                 };
                 _ = tx.send(UpgradeRunState::Failed(failure));
             }
@@ -855,6 +859,28 @@ where
     }
 }
 
+/// Runs the core, then the widgets; a firmware upgrade ends the run before the widgets.
+async fn run_automatic_steps<F, Fut>(mut run_step: F) -> Result<(), SystemUpgradeError>
+where
+    F: FnMut(UpgradeScope) -> Fut,
+    Fut: std::future::Future<Output = Result<Option<UpgradeKind>, SystemUpgradeError>>,
+{
+    if run_step(UpgradeScope::System).await? == Some(UpgradeKind::Firmware) {
+        debug!("Firmware upgrade started, widgets wait for the next trigger");
+        return Ok(());
+    }
+
+    match run_step(UpgradeScope::Widgets { only: Vec::new() }).await {
+        Ok(_) => {}
+        // A manual run took the gate between the steps; the next trigger retries.
+        Err(SystemUpgradeError::UpgradeInProgress) => {
+            debug!("Automatic widget upgrade skipped, another upgrade is running");
+        }
+        Err(err) => warn!(error = %err, "Automatic widget upgrade failed"),
+    }
+    Ok(())
+}
+
 impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
     #[expect(clippy::too_many_arguments)]
     pub(crate) fn new(
@@ -907,6 +933,7 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
     pub(crate) async fn check_for_upgrade(
         &self,
         install: Vec<String>,
+        scope: UpgradeScope,
     ) -> Result<CheckOutcome, SystemUpgradeError> {
         let _gate = self.run_gate.try_lock().map_err(|_| {
             warn!("Upgrade already in progress");
@@ -914,7 +941,7 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
         })?;
 
         let mut offers = self.system_upgrades.lock().await;
-        let prepared = self.prepare_upgrade(install).await?;
+        let prepared = self.prepare_upgrade(install, scope).await?;
         let outcome = offers.cache(prepared);
         Ok(CheckOutcome {
             firmware: outcome.firmware,
@@ -924,18 +951,28 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
         })
     }
 
+    /// A widget update moves widgets within the running core's index, so it asks for no firmware.
     async fn prepare_upgrade(
         &self,
         install: Vec<String>,
+        scope: UpgradeScope,
     ) -> Result<UpgradePreparation<UpgradeDetail>, SystemUpgradeError> {
-        let firmware = self.probe_firmware().await?;
+        let firmware = match scope {
+            UpgradeScope::Widgets { .. } => None,
+            UpgradeScope::All | UpgradeScope::System => self.probe_firmware().await?,
+        };
         let target_firmware = firmware
             .as_ref()
             .map(|detail| detail.latest_release.version.clone());
         prepare(install.clone(), firmware, async move {
             match self
                 .package_backend
-                .probe(target_firmware.as_deref(), EstimateMode::Estimate, &install)
+                .probe(
+                    target_firmware.as_deref(),
+                    EstimateMode::Estimate,
+                    &install,
+                    &scope,
+                )
                 .await
             {
                 PackageProbe::Available(offer) => Ok(Some(offer)),
@@ -1027,6 +1064,17 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
                     warn!(package, "Another writer kept the profile locked");
                     Err(CatalogueChangeError::Busy)
                 }
+                Err(bmc_upgrade::packages::ApplyError::NeedsSystemUpdate { .. }) => {
+                    warn!(
+                        package,
+                        "The package needs a newer core than the running one"
+                    );
+                    Err(CatalogueChangeError::NeedsSystemUpdate)
+                }
+                Err(bmc_upgrade::packages::ApplyError::NotUpdatedForThisSystem { .. }) => {
+                    warn!(package, "The package has no build for the running core yet");
+                    Err(CatalogueChangeError::NotUpdatedForThisSystem)
+                }
                 Err(error) => {
                     error!(
                         error = &error as &dyn std::error::Error,
@@ -1037,6 +1085,30 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
             }
         })
         .await
+    }
+
+    /// Every installed widget package, and whether the running firmware's index was reachable
+    /// to say which of them has an update.
+    pub(crate) async fn list_installed_widgets(
+        &self,
+    ) -> Result<(Vec<InstalledWidgetPackage>, bool), SystemUpgradeError> {
+        let manifest = self
+            .package_backend
+            .read_manifest()
+            .await
+            .map_err(SystemUpgradeError::PackageCheckFailed)?;
+        let merged = self
+            .package_backend
+            .fetch_index(None)
+            .await
+            .inspect_err(|error| warn!(%error, "Listing installed widgets without the index"))
+            .ok();
+        let widgets = bmc_upgrade::packages::installed_widget_packages(
+            &manifest,
+            merged.as_ref(),
+            bmc_upgrade::widget_package::WASM_PROTOCOL_MAJOR,
+        );
+        Ok((widgets, merged.is_some()))
     }
 
     /// Names of the installed widget packages a user may remove.
@@ -1185,6 +1257,7 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
                 | WidgetInstallError::FolderTaken { .. }
                 | WidgetInstallError::UidTaken { .. }
                 | WidgetInstallError::AlreadyInstalled { .. }
+                | WidgetInstallError::BuiltIn { .. }
                 | WidgetInstallError::UidOnScenes { .. } => {
                     warn!(error = %err, "Widget package refused");
                 }
@@ -1254,6 +1327,7 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
                         Arc::clone(&self.widget_lifecycle),
                         packages.index,
                         install,
+                        packages.scope,
                         download_size_bytes,
                         self.state_service.clone(),
                     ),
@@ -1281,12 +1355,25 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
 
     async fn start_automatic_upgrade(
         &self,
-    ) -> Result<Option<UpgradeRunStream>, SystemUpgradeError> {
+        scope: UpgradeScope,
+    ) -> Result<Option<(UpgradeKind, UpgradeRunStream)>, SystemUpgradeError> {
         let gate = Arc::clone(&self.run_gate)
             .try_lock_owned()
             .map_err(|_| SystemUpgradeError::UpgradeInProgress)?;
-        let Some(upgrade) = self.prepare_upgrade(Vec::new()).await?.upgrade else {
+        let Some(upgrade) = self.prepare_upgrade(Vec::new(), scope).await?.upgrade else {
             return Ok(None);
+        };
+        if let Some(preview) = upgrade.package_preview()
+            && !preview.widgets_stop_working.is_empty()
+        {
+            warn!(
+                widgets = ?preview.widgets_stop_working,
+                "The automatic update leaves widgets without a build for the new core"
+            );
+        }
+        let kind = match upgrade {
+            AvailableSystemUpgrade::Firmware { .. } => UpgradeKind::Firmware,
+            AvailableSystemUpgrade::Packages { .. } => UpgradeKind::Packages,
         };
         self.system_upgrades.lock().await.invalidate();
         let gate = match automatic_gc_preflight(
@@ -1297,9 +1384,12 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
         .await
         {
             Ok(gate) => gate,
-            Err(stream) => return Ok(Some(stream)),
+            Err(stream) => return Ok(Some((kind, stream))),
         };
-        Ok(Some(self.dispatch_claimed_upgrade(gate, None, upgrade)))
+        Ok(Some((
+            kind,
+            self.dispatch_claimed_upgrade(gate, None, upgrade),
+        )))
     }
 
     fn spawn_firmware_run(
@@ -1513,12 +1603,21 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
         }
 
         debug!("Auto-upgrade triggered");
-        let Some(mut run) = self.start_automatic_upgrade().await? else {
-            debug!("No upgrade available");
-            return Ok(());
+        run_automatic_steps(|scope| self.run_automatic_upgrade(scope)).await
+    }
+
+    /// The kind of upgrade that ran, or `None` when the scope had nothing to do.
+    async fn run_automatic_upgrade(
+        &self,
+        scope: UpgradeScope,
+    ) -> Result<Option<UpgradeKind>, SystemUpgradeError> {
+        let log_scope = format!("{scope:?}");
+        let Some((kind, mut run)) = self.start_automatic_upgrade(scope).await? else {
+            debug!(scope = log_scope, "No upgrade available");
+            return Ok(None);
         };
 
-        info!("Auto-upgrade started");
+        info!(scope = log_scope, ?kind, "Auto-upgrade started");
         while let Some(state) = run.next().await {
             match state {
                 UpgradeRunState::Phase(phase) => debug!(?phase, "Auto-upgrade phase"),
@@ -1526,14 +1625,14 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
                     downloaded_bytes,
                     total_bytes,
                 } => debug!(downloaded_bytes, total_bytes, "Auto-upgrade progress"),
-                UpgradeRunState::Finished => info!("Auto-upgrade finished"),
+                UpgradeRunState::Finished => info!(scope = log_scope, "Auto-upgrade finished"),
                 UpgradeRunState::Failed(err) => {
-                    error!(error = %err, "Auto-upgrade run failed");
+                    error!(scope = log_scope, error = %err, "Auto-upgrade run failed");
                     return Err(err);
                 }
             }
         }
-        Ok(())
+        Ok(Some(kind))
     }
 
     pub fn create_autoupgrade_config(&self, enabled: bool) -> anyhow::Result<AutoUpgradeConfig> {
@@ -1627,6 +1726,10 @@ pub(crate) enum CatalogueChangeError {
     Failed,
     #[error("the package is not an installed widget a user may remove")]
     NotInstalled,
+    #[error("the package is built for a newer core than the running one")]
+    NeedsSystemUpdate,
+    #[error("the package is built for an older core than the running one")]
+    NotUpdatedForThisSystem,
 }
 
 #[derive(Debug, Error, Clone, PartialEq)]
@@ -1867,6 +1970,7 @@ mod tests {
             _firmware: Option<&str>,
             _estimate: EstimateMode,
             _install: &[String],
+            _scope: &bmc_upgrade::packages::UpgradeScope,
         ) -> PackageProbe {
             PackageProbe::UpToDate
         }
@@ -1875,6 +1979,7 @@ mod tests {
             &self,
             _merged: bmc_nix::types::MergedIndex,
             _install: Vec<String>,
+            _scope: bmc_upgrade::packages::UpgradeScope,
             _progress: Arc<dyn bmc_nix::upgrade::UpgradeProgress>,
         ) -> Result<(), bmc_upgrade::packages::ApplyError> {
             Ok(())
@@ -1924,6 +2029,7 @@ mod tests {
             _firmware: Option<&str>,
             _estimate: EstimateMode,
             _install: &[String],
+            _scope: &bmc_upgrade::packages::UpgradeScope,
         ) -> PackageProbe {
             PackageProbe::UpToDate
         }
@@ -1932,6 +2038,7 @@ mod tests {
             &self,
             _merged: bmc_nix::types::MergedIndex,
             _install: Vec<String>,
+            _scope: bmc_upgrade::packages::UpgradeScope,
             _progress: Arc<dyn bmc_nix::upgrade::UpgradeProgress>,
         ) -> Result<(), bmc_upgrade::packages::ApplyError> {
             Err(match self.0 {
@@ -2095,6 +2202,7 @@ mod tests {
             _firmware: Option<&str>,
             _estimate: EstimateMode,
             _install: &[String],
+            _scope: &bmc_upgrade::packages::UpgradeScope,
         ) -> PackageProbe {
             PackageProbe::UpToDate
         }
@@ -2103,6 +2211,7 @@ mod tests {
             &self,
             _merged: bmc_nix::types::MergedIndex,
             _install: Vec<String>,
+            _scope: bmc_upgrade::packages::UpgradeScope,
             _progress: Arc<dyn bmc_nix::upgrade::UpgradeProgress>,
         ) -> Result<(), bmc_upgrade::packages::ApplyError> {
             self.events
@@ -2145,6 +2254,7 @@ mod tests {
             Arc::new(RecordingLifecycle::default()),
             empty_merged_index(),
             Vec::new(),
+            bmc_upgrade::packages::UpgradeScope::All,
             None,
             StateService::new(),
         );
@@ -2308,6 +2418,8 @@ mod tests {
                 unpacked_size_bytes: Some(10_000),
                 bmc_version: None,
                 bmc_changelog: None,
+                widgets_stop_working: Vec::new(),
+                widgets_need_system_update: Vec::new(),
             }),
             install: Vec::new(),
         };
@@ -2345,6 +2457,7 @@ mod tests {
             Arc::new(RecordingLifecycle::default()),
             empty_merged_index(),
             Vec::new(),
+            bmc_upgrade::packages::UpgradeScope::All,
             None,
             StateService::new(),
         );
@@ -2375,6 +2488,7 @@ mod tests {
             Arc::clone(&lifecycle) as Arc<dyn WidgetLifecycle>,
             empty_merged_index(),
             vec!["widget-flip-clock".to_owned()],
+            bmc_upgrade::packages::UpgradeScope::All,
             None,
             StateService::new(),
         );
@@ -2420,6 +2534,7 @@ mod tests {
             Arc::clone(&lifecycle) as Arc<dyn WidgetLifecycle>,
             empty_merged_index(),
             vec!["widget-flip-clock".to_owned()],
+            bmc_upgrade::packages::UpgradeScope::All,
             None,
             StateService::new(),
         );
@@ -2452,6 +2567,7 @@ mod tests {
             Arc::clone(&lifecycle) as Arc<dyn WidgetLifecycle>,
             empty_merged_index(),
             vec!["widget-flip-clock".to_owned()],
+            bmc_upgrade::packages::UpgradeScope::All,
             None,
             StateService::new(),
         );
@@ -2479,6 +2595,7 @@ mod tests {
             Arc::new(RecordingLifecycle::default()) as Arc<dyn WidgetLifecycle>,
             empty_merged_index(),
             Vec::new(),
+            bmc_upgrade::packages::UpgradeScope::All,
             None,
             StateService::new(),
         );
@@ -2855,9 +2972,11 @@ mod tests {
         };
         use tokio::sync::watch;
 
+        mod automatic;
         mod catalogue_widget;
         mod display_id;
         mod firmware_pause;
+        mod scope;
         mod widget_install;
         mod widget_uninstall;
 
@@ -2910,6 +3029,7 @@ mod tests {
                 firmware: Option<&str>,
                 estimate: EstimateMode,
                 _install: &[String],
+                _scope: &bmc_upgrade::packages::UpgradeScope,
             ) -> PackageProbe {
                 self.0
                     .as_ref()
@@ -2926,6 +3046,7 @@ mod tests {
                 &self,
                 _merged: bmc_nix::types::MergedIndex,
                 _install: Vec<String>,
+                _scope: bmc_upgrade::packages::UpgradeScope,
                 _progress: Arc<dyn bmc_nix::upgrade::UpgradeProgress>,
             ) -> Result<(), ApplyError> {
                 unimplemented!("{UNREACHABLE}")
@@ -3003,7 +3124,7 @@ mod tests {
                 let (service, _timezone) =
                     discovery_service(DiscoveryIndex(firmware), backend).await;
                 let id = firmware_offer(&service.system_upgrades).await;
-                let mut automatic = Box::pin(service.start_automatic_upgrade());
+                let mut automatic = Box::pin(service.start_automatic_upgrade(UpgradeScope::System));
                 assert!(futures::poll!(&mut automatic).is_pending());
                 assert!(
                     service.run_gate.try_lock().is_err(),
@@ -3036,7 +3157,7 @@ mod tests {
             .await;
             let id = firmware_offer(&service.system_upgrades).await;
             let checked = service
-                .check_for_upgrade(Vec::new())
+                .check_for_upgrade(Vec::new(), UpgradeScope::All)
                 .await
                 .expect("BUG: check must succeed");
             assert_eq!(checked.upgrade_id, Some(id.to_string()));
@@ -3050,7 +3171,12 @@ mod tests {
             )
             .await;
             let id = firmware_offer(&service.system_upgrades).await;
-            assert!(service.check_for_upgrade(Vec::new()).await.is_err());
+            assert!(
+                service
+                    .check_for_upgrade(Vec::new(), UpgradeScope::All)
+                    .await
+                    .is_err()
+            );
             assert!(service.system_upgrades.lock().await.claim(id).is_some());
         }
 
@@ -3060,7 +3186,7 @@ mod tests {
                 discovery_service(DiscoveryIndex(Ok(None)), Arc::new(StubBackend(None))).await;
             let id = firmware_offer(&service.system_upgrades).await;
             {
-                let mut check = Box::pin(service.check_for_upgrade(Vec::new()));
+                let mut check = Box::pin(service.check_for_upgrade(Vec::new(), UpgradeScope::All));
                 assert!(futures::poll!(&mut check).is_pending());
                 assert!(service.run_gate.try_lock().is_err());
             }
@@ -3074,7 +3200,7 @@ mod tests {
                 discovery_service(DiscoveryIndex(Ok(None)), Arc::new(StubBackend(None))).await;
             let id = firmware_offer(&service.system_upgrades).await;
             {
-                let mut automatic = Box::pin(service.start_automatic_upgrade());
+                let mut automatic = Box::pin(service.start_automatic_upgrade(UpgradeScope::System));
                 assert!(futures::poll!(&mut automatic).is_pending());
                 assert!(service.run_gate.try_lock().is_err());
             }
@@ -3094,7 +3220,7 @@ mod tests {
                 )
                 .await;
                 service
-                    .check_for_upgrade(Vec::new())
+                    .check_for_upgrade(Vec::new(), UpgradeScope::All)
                     .await
                     .expect("BUG: check must succeed");
                 service
@@ -3116,7 +3242,10 @@ mod tests {
             let calls = Arc::new(std::sync::Mutex::new(Vec::new()));
             let backend = Arc::new(StubBackend(Some(Arc::clone(&calls))));
             let (service, _timezone) = discovery_service(DiscoveryIndex(Ok(None)), backend).await;
-            assert!(matches!(service.start_automatic_upgrade().await, Ok(None)));
+            assert!(matches!(
+                service.start_automatic_upgrade(UpgradeScope::System).await,
+                Ok(None)
+            ));
             assert_eq!(
                 *calls.lock().expect("BUG: call log poisoned"),
                 vec![DiscoveryCall::Probe(None, RecordedEstimateMode::Estimate)]
@@ -3133,7 +3262,7 @@ mod tests {
             )
             .await;
             let (check, first, second) = tokio::join!(
-                service.check_for_upgrade(Vec::new()),
+                service.check_for_upgrade(Vec::new(), UpgradeScope::All),
                 service.list_installable_widgets(),
                 service.list_installable_widgets(),
             );

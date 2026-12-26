@@ -54,7 +54,11 @@ fn packages(version: &str) -> PackageOffer {
             unpacked_size_bytes: None,
             bmc_version: Some(version.to_owned()),
             bmc_changelog: None,
+            widgets_stop_working: Vec::new(),
+            widgets_need_system_update: Vec::new(),
         },
+        scope: crate::packages::UpgradeScope::All,
+        changes_nothing: false,
     }
 }
 
@@ -236,6 +240,56 @@ async fn a_different_installed_profile_retires_the_id() {
     let new = offer_id(&check(&mut offers, None, Some(changed)).await);
     assert_ne!(new, id);
     assert!(offers.claim(id).is_none());
+}
+
+#[tokio::test]
+async fn a_different_scope_retires_the_id() {
+    let mut offers = UpgradeOfferCache::default();
+    let id = offer_id(&check(&mut offers, None, Some(packages("same"))).await);
+    let mut widgets_only = packages("same");
+    widgets_only.scope = crate::packages::UpgradeScope::Widgets { only: Vec::new() };
+    let new = offer_id(&check(&mut offers, None, Some(widgets_only)).await);
+    assert_ne!(
+        new, id,
+        "an offer checked for one scope must not apply as another"
+    );
+}
+
+#[tokio::test]
+async fn an_offer_that_changes_nothing_shows_its_preview_without_an_id() {
+    let mut held = packages("held");
+    held.scope = crate::packages::UpgradeScope::Widgets { only: Vec::new() };
+    held.changes_nothing = true;
+    held.preview.widgets_need_system_update = vec!["widget-weather".to_owned()];
+    let result = check(&mut UpgradeOfferCache::default(), None, Some(held)).await;
+    assert_eq!(
+        (
+            result.upgrade_id,
+            result.disruption,
+            result
+                .packages
+                .map(|preview| preview.widgets_need_system_update),
+        ),
+        (
+            None,
+            Disruption::Unspecified,
+            Some(vec!["widget-weather".to_owned()])
+        )
+    );
+}
+
+#[tokio::test]
+async fn a_system_offer_that_changes_nothing_is_up_to_date() {
+    for scope in [
+        crate::packages::UpgradeScope::All,
+        crate::packages::UpgradeScope::System,
+    ] {
+        let mut held = packages("held");
+        held.scope = scope.clone();
+        held.changes_nothing = true;
+        let result = check(&mut UpgradeOfferCache::default(), None, Some(held)).await;
+        assert!(result.packages.is_none(), "{scope:?} shows no preview");
+    }
 }
 
 #[tokio::test]
