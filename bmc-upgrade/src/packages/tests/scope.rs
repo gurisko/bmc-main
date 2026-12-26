@@ -459,3 +459,134 @@ async fn system_scope_replaces_a_local_clock_with_the_index_build() {
         ("1.0.0", &InstalledBy::System, "srv")
     );
 }
+
+/// Entries of `(name, version, wasm protocol major)`, each at `/nix/store/<name>-<version>`.
+async fn upgrader_serving_majors(dir: &Path, entries: &[(&str, &str, u16)]) -> PackageUpgrader {
+    let packages: Vec<String> = entries
+        .iter()
+        .map(|(name, version, major)| {
+            format!(
+                r#"{{"name":"{name}","version":"{version}","store_path":"/nix/store/{name}-{version}","metadata":{{"wasm_protocol_major":{major}}}}}"#
+            )
+        })
+        .collect();
+    let index = format!(
+        r#"{{"version":{},"provenance":null,"indexes":[],"caches":[],"packages":[{}]}}"#,
+        bmc_nix::index::PACKAGE_INDEX_VERSION,
+        packages.join(",")
+    );
+    let servers = dir.join("servers.json");
+    write_enabled_server(&servers, &spawn_index_server(index).await);
+    PackageUpgrader::new(test_nix_config(dir, &servers))
+}
+
+fn offered_preview(probe: PackageProbe) -> PackagesPreview {
+    let PackageProbe::Available(offer) = probe else {
+        panic!("expected an offer, got {probe:?}");
+    };
+    offer.preview
+}
+
+/// The core moves from major 1 to major 2; weather has a build for major 2, news does not.
+async fn upgrader_moving_the_core_to_major_2(dir: &Path) -> PackageUpgrader {
+    write_manifest(
+        &dir.join("profile"),
+        &[
+            ("core", "1.0.0", InstalledBy::System),
+            ("widget-clock", "1.0.0", InstalledBy::System),
+            ("widget-weather", "1.0.0", InstalledBy::User),
+            ("widget-news", "1.0.0", InstalledBy::User),
+        ],
+    );
+    upgrader_serving_majors(
+        dir,
+        &[
+            ("core", "1.0.0", 1),
+            ("core", "2.0.0", 2),
+            ("widget-clock", "1.0.0", 1),
+            ("widget-clock", "2.0.0", 2),
+            ("widget-weather", "1.0.0", 1),
+            ("widget-weather", "2.0.0", 2),
+            ("widget-news", "1.0.0", 1),
+        ],
+    )
+    .await
+}
+
+#[tokio::test]
+async fn system_probe_carries_a_widget_built_for_the_new_core() {
+    let dir = tempfile::tempdir().expect("BUG: tempdir");
+    let upgrader = upgrader_moving_the_core_to_major_2(dir.path()).await;
+
+    let probe = upgrader
+        .probe(None, EstimateMode::Skip, &[], &UpgradeScope::System)
+        .await;
+
+    assert_eq!(
+        changed_names(probe),
+        ["core", "widget-clock", "widget-weather"]
+    );
+}
+
+#[tokio::test]
+async fn system_probe_reports_widgets_the_new_core_breaks() {
+    let dir = tempfile::tempdir().expect("BUG: tempdir");
+    let upgrader = upgrader_moving_the_core_to_major_2(dir.path()).await;
+
+    let probe = upgrader
+        .probe(None, EstimateMode::Skip, &[], &UpgradeScope::System)
+        .await;
+
+    assert_eq!(offered_preview(probe).widgets_stop_working, ["widget-news"]);
+}
+
+#[tokio::test]
+async fn widgets_probe_holds_a_widget_built_for_a_newer_core() {
+    let dir = tempfile::tempdir().expect("BUG: tempdir");
+    write_manifest(
+        &dir.path().join("profile"),
+        &[
+            ("core", "1.0.0", InstalledBy::System),
+            ("widget-weather", "1.0.0", InstalledBy::User),
+            ("widget-news", "1.0.0", InstalledBy::User),
+        ],
+    );
+    let running = crate::widget_package::WASM_PROTOCOL_MAJOR;
+    let upgrader = upgrader_serving_majors(
+        dir.path(),
+        &[
+            ("core", "1.0.0", running),
+            ("widget-weather", "1.0.0", running),
+            ("widget-weather", "2.0.0", running + 1),
+            ("widget-news", "1.0.0", running),
+            ("widget-news", "2.0.0", running),
+        ],
+    )
+    .await;
+
+    let preview = offered_preview(
+        upgrader
+            .probe(
+                None,
+                EstimateMode::Skip,
+                &[],
+                &UpgradeScope::Widgets { only: Vec::new() },
+            )
+            .await,
+    );
+
+    assert_eq!(
+        (
+            preview.widgets_need_system_update,
+            preview
+                .changes
+                .into_iter()
+                .map(|change| change.name)
+                .collect::<Vec<_>>()
+        ),
+        (
+            vec!["widget-weather".to_owned()],
+            vec!["widget-news".to_owned()]
+        )
+    );
+}

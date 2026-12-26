@@ -24,7 +24,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::widget_package::{
-    FolderClash, UPLOAD_DEADLINE_MINS, WidgetPackageError, WidgetUpload, shown,
+    FolderClash, UPLOAD_DEADLINE_MINS, WASM_PROTOCOL_MAJOR, WidgetPackageError, WidgetUpload, shown,
 };
 use bmc_nix::store::{ESTIMATE_TIMEOUT, StoreCommandError};
 use tracing::{info, warn};
@@ -36,7 +36,10 @@ pub use bmc_upgrade_types::{
 mod scope;
 mod widget_install;
 
-pub use scope::{BUILTIN_PACKAGES, UpgradeScope, is_user_widget, is_widget_package, plan_scope};
+pub use scope::{
+    BUILTIN_PACKAGES, UpgradeScope, WidgetCompatibility, hold_widgets_needing_system_update,
+    is_user_widget, is_widget_package, plan_scope, widget_compatibility,
+};
 
 pub use widget_install::{SavedUpload, StagingArea, StagingDir, package_error};
 use widget_install::{StagedUpload, blocking, install_outcome};
@@ -73,6 +76,10 @@ pub enum EstimateMode {
 }
 
 #[derive(Debug)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "one probe result per upgrade check, moved straight into an offer"
+)]
 pub enum PackageProbe {
     Available(crate::offers::PackageOffer),
     /// All package preconditions succeeded and the plan is empty.
@@ -735,7 +742,11 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
         PackageProbe::Available(crate::offers::PackageOffer {
             index: merged,
             manifest: base,
-            preview: build_packages_preview(&plan, realize_estimate),
+            preview: PackagesPreview {
+                widgets_stop_working: change.widgets_stop_working,
+                widgets_need_system_update: change.widgets_need_system_update,
+                ..build_packages_preview(&plan, realize_estimate)
+            },
             scope: scope.clone(),
         })
     }
@@ -998,12 +1009,48 @@ struct ScopedChange {
     plan_scope: bmc_nix::types::PlanScope,
     /// Built-in packages this change adds or promotes, whose removal record no longer holds.
     restored: Vec<String>,
+    /// User widgets the core update leaves without a build for its protocol major.
+    widgets_stop_working: Vec<String>,
+    /// Widgets held back because their new build needs a newer core.
+    widgets_need_system_update: Vec<String>,
 }
 
 impl ScopedChange {
+    fn plan(
+        install: &[String],
+        merged: &bmc_nix::types::MergedIndex,
+        manifest: &bmc_nix::types::Manifest,
+        scope: &UpgradeScope,
+    ) -> Result<Self, PackageProbeError> {
+        let mut change = Self::with_builtins(install, merged, manifest, scope)?;
+        match scope {
+            UpgradeScope::Widgets { .. } => {
+                change.widgets_need_system_update = hold_widgets_needing_system_update(
+                    manifest,
+                    merged,
+                    &mut change.plan_scope,
+                    WASM_PROTOCOL_MAJOR,
+                );
+            }
+            UpgradeScope::All | UpgradeScope::System => {
+                let base = change.base.as_ref().unwrap_or(manifest);
+                let Some(target) = target_core_major(base, merged) else {
+                    warn!("The planned core publishes no protocol major, assuming widgets survive");
+                    return Ok(change);
+                };
+                let compatibility = widget_compatibility(base, merged, target);
+                for name in &compatibility.carried {
+                    change.plan_scope.held.remove(name);
+                }
+                change.widgets_stop_working = compatibility.stop_working;
+            }
+        }
+        Ok(change)
+    }
+
     /// Under a scope that moves the system every built-in package must come from the index;
     /// one it lacks would stay as it is, a copy no upgrade replaces.
-    fn plan(
+    fn with_builtins(
         install: &[String],
         merged: &bmc_nix::types::MergedIndex,
         manifest: &bmc_nix::types::Manifest,
@@ -1014,6 +1061,8 @@ impl ScopedChange {
             base: None,
             plan_scope: plan_scope(scope, manifest),
             restored: Vec::new(),
+            widgets_stop_working: Vec::new(),
+            widgets_need_system_update: Vec::new(),
         };
         if matches!(scope, UpgradeScope::Widgets { .. }) {
             return Ok(change);
@@ -1050,6 +1099,17 @@ impl ScopedChange {
         change.plan_scope = plan_scope(scope, change.base.as_ref().unwrap_or(manifest));
         Ok(change)
     }
+}
+
+const CORE_PACKAGE: &str = "core";
+
+/// The protocol major of the core build a system plan moves to, `None` when it publishes none.
+fn target_core_major(
+    manifest: &bmc_nix::types::Manifest,
+    merged: &bmc_nix::types::MergedIndex,
+) -> Option<u16> {
+    let core = manifest.packages.get(CORE_PACKAGE)?;
+    scope::planned_major(CORE_PACKAGE, core, merged).filter(|&major| major != 0)
 }
 
 /// WASM protocol major a package was built against, `0` when the index entry
@@ -1192,7 +1252,7 @@ pub fn build_packages_preview(
         });
     }
 
-    let core = resolved_by_name.get("core");
+    let core = resolved_by_name.get(CORE_PACKAGE);
     let bmc_version = core.and_then(|package| {
         package
             .metadata
@@ -1214,6 +1274,8 @@ pub fn build_packages_preview(
         unpacked_size_bytes: realize_estimate.map(|estimate| estimate.unpacked_bytes),
         bmc_version,
         bmc_changelog,
+        widgets_stop_working: Vec::new(),
+        widgets_need_system_update: Vec::new(),
     }
 }
 

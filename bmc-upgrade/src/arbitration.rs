@@ -66,6 +66,8 @@ mod tests {
             unpacked_size_bytes: None,
             bmc_version: None,
             bmc_changelog: None,
+            widgets_stop_working: Vec::new(),
+            widgets_need_system_update: Vec::new(),
         }
     }
 

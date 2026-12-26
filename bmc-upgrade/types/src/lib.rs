@@ -199,6 +199,12 @@ pub struct PackagesPreview {
     pub unpacked_size_bytes: Option<u64>,
     pub bmc_version: Option<String>,
     pub bmc_changelog: Option<String>,
+    /// User widgets the update leaves without a build for the new core's protocol major.
+    #[serde(default)]
+    pub widgets_stop_working: Vec<String>,
+    /// Widgets held back because their new build needs a newer core.
+    #[serde(default)]
+    pub widgets_need_system_update: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]

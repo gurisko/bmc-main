@@ -54,6 +54,8 @@ fn packages(version: &str) -> PackageOffer {
             unpacked_size_bytes: None,
             bmc_version: Some(version.to_owned()),
             bmc_changelog: None,
+            widgets_stop_working: Vec::new(),
+            widgets_need_system_update: Vec::new(),
         },
         scope: crate::packages::UpgradeScope::All,
     }

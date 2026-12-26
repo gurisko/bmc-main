@@ -320,6 +320,8 @@ fn static_preview(estimate: EstimateMode) -> PackagesPreview {
         bmc_changelog: Some(
             "- improve upgrade progress reporting\n- fix alarm scheduling around DST".to_owned(),
         ),
+        widgets_stop_working: Vec::new(),
+        widgets_need_system_update: Vec::new(),
     }
 }
 
@@ -607,6 +609,8 @@ impl PackageBackend for MockPackageBackend {
                             },
                             bmc_version: None,
                             bmc_changelog: None,
+                            widgets_stop_working: Vec::new(),
+                            widgets_need_system_update: Vec::new(),
                         },
                         scope: scope.clone(),
                     })
