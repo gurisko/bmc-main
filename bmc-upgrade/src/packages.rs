@@ -490,6 +490,7 @@ impl<N> PackageUpgrader<N> {
             None,
             &self.config.hooks_dir,
             self.config.hooks_override_path.as_deref(),
+            &bmc_nix::types::PlanScope::default(),
         )
         .await
         .map(|_| ())
@@ -745,6 +746,7 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
             Some(progress.as_ref()),
             &self.config.hooks_dir,
             self.config.hooks_override_path.as_deref(),
+            &bmc_nix::types::PlanScope::default(),
         )
         .await
         .map(|_| ())
@@ -820,6 +822,7 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
             None,
             &self.config.hooks_dir,
             self.config.hooks_override_path.as_deref(),
+            &bmc_nix::types::PlanScope::default(),
         )
         .await
         .map(|_| ())
@@ -906,6 +909,7 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
             None,
             &self.config.hooks_dir,
             self.config.hooks_override_path.as_deref(),
+            &bmc_nix::types::PlanScope::default(),
         )
         .await;
         // A crash between the add and here leaves the path unreferenced

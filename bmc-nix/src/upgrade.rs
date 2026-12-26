@@ -22,7 +22,7 @@ use std::path::{Path, PathBuf};
 
 use crate::manifest::{ComputeUpgradePlanError, DowngradePolicy};
 use crate::types::{
-    GcConfig, InstallResult, Manifest, MergedIndex, ProfileGeneration, ResolvedPackage,
+    GcConfig, InstallResult, Manifest, MergedIndex, PlanScope, ProfileGeneration, ResolvedPackage,
     StrategySummary, UpgradePlan,
 };
 use crate::{activation, gc, manifest, profile, store};
@@ -219,6 +219,7 @@ pub async fn apply_profile_change(
     progress: Option<&dyn UpgradeProgress>,
     hooks_dir: &str,
     hooks_override_path: Option<&Path>,
+    scope: &PlanScope,
 ) -> Result<InstallResult, InstallError> {
     let lock = profile::lock_profile(profile_dir)
         .await
@@ -237,6 +238,7 @@ pub async fn apply_profile_change(
         progress,
         hooks_dir,
         hooks_override_path,
+        scope,
     )
     .await
 }
@@ -261,6 +263,7 @@ pub async fn apply_locked_profile_change(
     progress: Option<&dyn UpgradeProgress>,
     hooks_dir: &str,
     hooks_override_path: Option<&Path>,
+    scope: &PlanScope,
 ) -> Result<InstallResult, InstallError> {
     let (base, explicit_base) = resolve_base_manifest(profile_dir, base_manifest)?;
 
@@ -269,8 +272,14 @@ pub async fn apply_locked_profile_change(
     // restart planning, rollback) can read its manifest.
     let previous_generation = current_generation_number(profile_dir)?;
 
-    let plan =
-        manifest::compute_upgrade_plan(&base, merged, add_packages, downgrade, remove_packages)?;
+    let plan = manifest::compute_scoped_upgrade_plan(
+        &base,
+        merged,
+        add_packages,
+        downgrade,
+        remove_packages,
+        scope,
+    )?;
 
     // 3. No-op short-circuit — only applies on the default (None) base
     //    path. Explicit bases always build a new generation.
@@ -858,6 +867,7 @@ mod tests {
             None,
             "hooks",
             None,
+            &PlanScope::default(),
         )
         .await
         .expect("BUG: staged build must succeed");
@@ -909,6 +919,7 @@ mod tests {
             None,
             "hooks",
             None,
+            &PlanScope::default(),
         )
         .await
     }
@@ -1106,6 +1117,7 @@ mod tests {
             None,
             "hooks",
             None,
+            &PlanScope::default(),
         )
         .await;
 
@@ -1144,6 +1156,7 @@ mod tests {
             None,
             "hooks",
             None,
+            &PlanScope::default(),
         )
         .await
         .expect("BUG: no-op profile change must succeed");
@@ -1184,6 +1197,7 @@ mod tests {
             Some(&collector),
             "hooks",
             None,
+            &PlanScope::default(),
         )
         .await
         .expect("BUG: profile change should succeed");
@@ -1229,6 +1243,7 @@ mod tests {
             None,
             "hooks",
             None,
+            &PlanScope::default(),
         )
         .await
         .expect("BUG: profile change should succeed");

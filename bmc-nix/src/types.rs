@@ -18,7 +18,7 @@
 // under any terms, and such a grant shall be considered distinct from
 // the grant above.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use semver::Version;
@@ -458,6 +458,15 @@ impl Default for GcConfig {
             periodic: PeriodicGcMode::Enabled,
         }
     }
+}
+
+/// Narrows an upgrade plan to a subset of the installed packages.
+#[derive(Debug, Clone, Default)]
+pub struct PlanScope {
+    /// Installed packages carried at their installed version, never resolved against the index.
+    pub held: BTreeSet<String>,
+    /// Packages whose plan entry is minted `installed_by: system`, whether kept, replaced or added.
+    pub promote_to_system: BTreeSet<String>,
 }
 
 /// Output of computing an upgrade plan.

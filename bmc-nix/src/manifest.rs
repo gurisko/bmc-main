@@ -23,7 +23,7 @@ use std::path::Path;
 
 use crate::index::{self, ResolvePackageError};
 use crate::types::{
-    InstalledBy, Manifest, ManifestPackage, MergedIndex, PackageChange, PackageVersion,
+    InstalledBy, Manifest, ManifestPackage, MergedIndex, PackageChange, PackageVersion, PlanScope,
     ResolvedPackage, UpgradePlan,
 };
 
@@ -297,16 +297,41 @@ pub fn manifest_package_to_resolved(name: &str, mp: &ManifestPackage) -> Resolve
 /// absent from every merged index. Returns [`ComputeUpgradePlanError::Resolve`]
 /// when a kept package has an invalid version constraint or resolves
 /// ambiguously against the merged index.
-#[expect(
-    clippy::too_many_lines,
-    reason = "single-pass plan construction is clearer than splitting"
-)]
 pub fn compute_upgrade_plan(
     current: &Manifest,
     merged: Option<&MergedIndex>,
     add_packages: &[ResolvedPackage],
     downgrade: DowngradePolicy,
     remove_packages: &[String],
+) -> Result<UpgradePlan, ComputeUpgradePlanError> {
+    compute_scoped_upgrade_plan(
+        current,
+        merged,
+        add_packages,
+        downgrade,
+        remove_packages,
+        &PlanScope::default(),
+    )
+}
+
+/// [`compute_upgrade_plan`] over a subset of the installed packages.
+///
+/// Packages in `scope.held` are carried at their installed version, whatever
+/// `add_packages` or the index offer, and a held package absent from the index
+/// is no error. Packages in `scope.promote_to_system` are planned as
+/// `installed_by: system`, whether kept, replaced or added. A name in
+/// `remove_packages` is removed even when held.
+#[expect(
+    clippy::too_many_lines,
+    reason = "single-pass plan construction is clearer than splitting"
+)]
+pub fn compute_scoped_upgrade_plan(
+    current: &Manifest,
+    merged: Option<&MergedIndex>,
+    add_packages: &[ResolvedPackage],
+    downgrade: DowngradePolicy,
+    remove_packages: &[String],
+    scope: &PlanScope,
 ) -> Result<UpgradePlan, ComputeUpgradePlanError> {
     // 1. Reject names that appear in both add and remove lists.
     let remove_set: BTreeSet<&str> = remove_packages.iter().map(String::as_str).collect();
@@ -373,6 +398,11 @@ pub fn compute_upgrade_plan(
             continue;
         }
 
+        if scope.held.contains(name) {
+            packages.push(manifest_package_to_resolved(name, pkg));
+            continue;
+        }
+
         if let Some(&new_pkg) = add_by_name.get(name.as_str()) {
             // A malformed version on either side counts as no downgrade, never blocking the move.
             let is_downgrade = matches!(
@@ -402,6 +432,8 @@ pub fn compute_upgrade_plan(
             // System package to User would turn a later index missing that
             // package into a silent stale carry instead of the loud
             // `MissingSystemPackages` error that a broken image demands.
+            // `scope.promote_to_system` is the one deliberate exception,
+            // applied after planning.
             let mut replacement = new_pkg.clone();
             replacement.installed_by = pkg.installed_by.clone();
             replacement.category.clone_from(&pkg.category);
@@ -503,6 +535,12 @@ pub fn compute_upgrade_plan(
         }
     }
 
+    for pkg in &mut packages {
+        if scope.promote_to_system.contains(&pkg.name) {
+            pkg.installed_by = InstalledBy::System;
+        }
+    }
+
     Ok(UpgradePlan {
         packages,
         added,
@@ -593,6 +631,126 @@ mod tests {
 
     fn empty_merged_index() -> MergedIndex {
         merged_index_with(Vec::new())
+    }
+
+    fn user_manifest(entries: &[(&str, &str, InstalledBy)]) -> Manifest {
+        let mut manifest = build_manifest(&[]);
+        for (name, version, installed_by) in entries {
+            manifest.packages.insert(
+                (*name).into(),
+                ManifestPackage {
+                    store_path: format!("/nix/store/hash-{name}-{version}"),
+                    ..test_manifest_package_installed_by(
+                        version,
+                        "forge",
+                        None,
+                        installed_by.clone(),
+                    )
+                },
+            );
+        }
+        manifest
+    }
+
+    fn scope(held: &[&str], promote: &[&str]) -> PlanScope {
+        PlanScope {
+            held: held.iter().map(|n| (*n).into()).collect(),
+            promote_to_system: promote.iter().map(|n| (*n).into()).collect(),
+        }
+    }
+
+    fn plan_with_scope(
+        manifest: &Manifest,
+        merged: &MergedIndex,
+        add: &[ResolvedPackage],
+        scope: &PlanScope,
+    ) -> Result<UpgradePlan, ComputeUpgradePlanError> {
+        compute_scoped_upgrade_plan(
+            manifest,
+            Some(merged),
+            add,
+            DowngradePolicy::KeepInstalled,
+            &[],
+            scope,
+        )
+    }
+
+    #[test]
+    fn held_package_keeps_installed_version() {
+        let manifest = user_manifest(&[("widget-a", "1.0.0", InstalledBy::User)]);
+        let merged = merged_index_with(vec![merged_entry("widget-a", "2.0.0", 10)]);
+
+        let plan = plan_with_scope(&manifest, &merged, &[], &scope(&["widget-a"], &[]))
+            .expect("a held package is not resolved");
+
+        assert!(plan.changed.is_empty());
+        let planned = &plan.packages[0];
+        assert_eq!(
+            (planned.name.as_str(), planned.version.as_str()),
+            ("widget-a", "1.0.0")
+        );
+        assert_eq!(planned.store_path, "/nix/store/hash-widget-a-1.0.0");
+    }
+
+    #[test]
+    fn held_system_package_missing_from_index_is_not_an_error() {
+        let manifest = user_manifest(&[("core", "1.0.0", InstalledBy::System)]);
+
+        let plan = plan_with_scope(
+            &manifest,
+            &empty_merged_index(),
+            &[],
+            &scope(&["core"], &[]),
+        )
+        .expect("a held system package needs no index entry");
+
+        assert_eq!(plan.packages.len(), 1);
+        assert_eq!(plan.packages[0].name, "core");
+    }
+
+    #[test]
+    fn promote_to_system_mints_kept_package() {
+        let manifest = user_manifest(&[("widget-clock", "1.0.0", InstalledBy::User)]);
+        let merged = merged_index_with(vec![merged_entry("widget-clock", "1.0.0", 10)]);
+
+        let plan = plan_with_scope(&manifest, &merged, &[], &scope(&[], &["widget-clock"]))
+            .expect("the package resolves");
+
+        assert_eq!(plan.packages[0].installed_by, InstalledBy::System);
+    }
+
+    #[test]
+    fn promote_to_system_mints_added_package() {
+        let manifest = user_manifest(&[]);
+        let mut add = test_package("widget-clock", "/nix/store/hash-widget-clock-1.0.0");
+        add.installed_by = InstalledBy::User;
+
+        let plan = plan_with_scope(
+            &manifest,
+            &empty_merged_index(),
+            &[add],
+            &scope(&[], &["widget-clock"]),
+        )
+        .expect("an added package needs no index entry");
+
+        assert_eq!(plan.added.len(), 1);
+        assert_eq!(plan.packages[0].installed_by, InstalledBy::System);
+    }
+
+    #[test]
+    fn explicit_install_still_keeps_ownership_without_promotion() {
+        let manifest = user_manifest(&[("widget-clock", "1.0.0", InstalledBy::User)]);
+        let add = test_package("widget-clock", "/nix/store/hash-widget-clock-1.0.0");
+
+        let plan = plan_with_scope(
+            &manifest,
+            &empty_merged_index(),
+            &[add],
+            &PlanScope::default(),
+        )
+        .expect("an explicit install replaces the package");
+
+        assert_eq!(plan.packages[0].installed_by, InstalledBy::User);
     }
 
     /// A manifest minted from a factory index (the `build-profile` /

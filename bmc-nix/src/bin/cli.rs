@@ -834,6 +834,7 @@ async fn cmd_build_profile(
         Some(&progress),
         &hooks_dir,
         hooks_override_path.as_deref(),
+        &bmc_nix::types::PlanScope::default(),
     )
     .await?;
 
@@ -879,6 +880,7 @@ async fn cmd_add_packages(
         Some(&progress),
         &hooks_dir,
         hooks_override_path.as_deref(),
+        &bmc_nix::types::PlanScope::default(),
     )
     .await?;
 
@@ -951,6 +953,7 @@ async fn cmd_remove_packages(
         Some(&progress),
         &hooks_dir,
         hooks_override_path.as_deref(),
+        &bmc_nix::types::PlanScope::default(),
     )
     .await?;
 
@@ -990,6 +993,7 @@ async fn cmd_reset_profile(
         Some(&progress),
         &hooks_dir,
         hooks_override_path.as_deref(),
+        &bmc_nix::types::PlanScope::default(),
     )
     .await?;
 
@@ -1093,6 +1097,7 @@ async fn cmd_upgrade(
         Some(&progress),
         &hooks_dir,
         hooks_override_path.as_deref(),
+        &bmc_nix::types::PlanScope::default(),
     )
     .await?;
 

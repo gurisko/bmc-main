@@ -123,6 +123,7 @@ pub async fn add_missing_packages(
         progress,
         hooks_dir,
         hooks_override_path,
+        &crate::types::PlanScope::default(),
     )
     .await?;
     Ok(AddMissingOutcome::Installed(Box::new(result)))
