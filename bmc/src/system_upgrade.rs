@@ -1327,16 +1327,17 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
 
     async fn start_automatic_upgrade(
         &self,
-    ) -> Result<Option<UpgradeRunStream>, SystemUpgradeError> {
+        scope: UpgradeScope,
+    ) -> Result<Option<(UpgradeKind, UpgradeRunStream)>, SystemUpgradeError> {
         let gate = Arc::clone(&self.run_gate)
             .try_lock_owned()
             .map_err(|_| SystemUpgradeError::UpgradeInProgress)?;
-        let Some(upgrade) = self
-            .prepare_upgrade(Vec::new(), UpgradeScope::All)
-            .await?
-            .upgrade
-        else {
+        let Some(upgrade) = self.prepare_upgrade(Vec::new(), scope).await?.upgrade else {
             return Ok(None);
+        };
+        let kind = match upgrade {
+            AvailableSystemUpgrade::Firmware { .. } => UpgradeKind::Firmware,
+            AvailableSystemUpgrade::Packages { .. } => UpgradeKind::Packages,
         };
         self.system_upgrades.lock().await.invalidate();
         let gate = match automatic_gc_preflight(
@@ -1347,9 +1348,12 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
         .await
         {
             Ok(gate) => gate,
-            Err(stream) => return Ok(Some(stream)),
+            Err(stream) => return Ok(Some((kind, stream))),
         };
-        Ok(Some(self.dispatch_claimed_upgrade(gate, None, upgrade)))
+        Ok(Some((
+            kind,
+            self.dispatch_claimed_upgrade(gate, None, upgrade),
+        )))
     }
 
     fn spawn_firmware_run(
@@ -1563,12 +1567,29 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
         }
 
         debug!("Auto-upgrade triggered");
-        let Some(mut run) = self.start_automatic_upgrade().await? else {
-            debug!("No upgrade available");
+        if self.run_automatic_upgrade(UpgradeScope::System).await? == Some(UpgradeKind::Firmware) {
+            debug!("Firmware upgrade started, widgets wait for the next trigger");
             return Ok(());
+        }
+
+        let widgets = UpgradeScope::Widgets { only: Vec::new() };
+        if let Err(err) = self.run_automatic_upgrade(widgets).await {
+            warn!(error = %err, "Automatic widget upgrade failed");
+        }
+        Ok(())
+    }
+
+    /// The kind of upgrade that ran, or `None` when the scope had nothing to do.
+    async fn run_automatic_upgrade(
+        &self,
+        scope: UpgradeScope,
+    ) -> Result<Option<UpgradeKind>, SystemUpgradeError> {
+        let Some((kind, mut run)) = self.start_automatic_upgrade(scope).await? else {
+            debug!("No upgrade available");
+            return Ok(None);
         };
 
-        info!("Auto-upgrade started");
+        info!(?kind, "Auto-upgrade started");
         while let Some(state) = run.next().await {
             match state {
                 UpgradeRunState::Phase(phase) => debug!(?phase, "Auto-upgrade phase"),
@@ -1583,7 +1604,7 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
                 }
             }
         }
-        Ok(())
+        Ok(Some(kind))
     }
 
     pub fn create_autoupgrade_config(&self, enabled: bool) -> anyhow::Result<AutoUpgradeConfig> {
@@ -2921,6 +2942,7 @@ mod tests {
         };
         use tokio::sync::watch;
 
+        mod automatic;
         mod catalogue_widget;
         mod display_id;
         mod firmware_pause;
@@ -3072,7 +3094,7 @@ mod tests {
                 let (service, _timezone) =
                     discovery_service(DiscoveryIndex(firmware), backend).await;
                 let id = firmware_offer(&service.system_upgrades).await;
-                let mut automatic = Box::pin(service.start_automatic_upgrade());
+                let mut automatic = Box::pin(service.start_automatic_upgrade(UpgradeScope::System));
                 assert!(futures::poll!(&mut automatic).is_pending());
                 assert!(
                     service.run_gate.try_lock().is_err(),
@@ -3148,7 +3170,7 @@ mod tests {
                 discovery_service(DiscoveryIndex(Ok(None)), Arc::new(StubBackend(None))).await;
             let id = firmware_offer(&service.system_upgrades).await;
             {
-                let mut automatic = Box::pin(service.start_automatic_upgrade());
+                let mut automatic = Box::pin(service.start_automatic_upgrade(UpgradeScope::System));
                 assert!(futures::poll!(&mut automatic).is_pending());
                 assert!(service.run_gate.try_lock().is_err());
             }
@@ -3190,7 +3212,10 @@ mod tests {
             let calls = Arc::new(std::sync::Mutex::new(Vec::new()));
             let backend = Arc::new(StubBackend(Some(Arc::clone(&calls))));
             let (service, _timezone) = discovery_service(DiscoveryIndex(Ok(None)), backend).await;
-            assert!(matches!(service.start_automatic_upgrade().await, Ok(None)));
+            assert!(matches!(
+                service.start_automatic_upgrade(UpgradeScope::System).await,
+                Ok(None)
+            ));
             assert_eq!(
                 *calls.lock().expect("BUG: call log poisoned"),
                 vec![DiscoveryCall::Probe(None, RecordedEstimateMode::Estimate)]
