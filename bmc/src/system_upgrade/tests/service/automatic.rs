@@ -119,10 +119,32 @@ impl PackageBackend for ScopedBackend {
     }
 }
 
+/// Widgets that start and stop without a fuss, so a finished package run can refresh them.
+#[derive(Debug)]
+struct QuietLifecycle;
+
+#[async_trait::async_trait]
+impl WidgetLifecycle for QuietLifecycle {
+    async fn stop_all_widgets(&self) {}
+    async fn restart_widgets(&self) {}
+    async fn refresh_widgets(&self) {}
+}
+
 async fn trigger(widgets: Widgets) -> (Result<(), SystemUpgradeError>, Vec<Step>) {
     let backend = ScopedBackend::new(widgets);
-    let (service, _timezone) =
-        discovery_service(DiscoveryIndex(Ok(None)), Arc::clone(&backend) as _).await;
+    let (timezone, timezone_receiver) = watch::channel(Timezone::default());
+    let service = SystemUpgradeService::new(
+        DiscoveryIndex(Ok(None)),
+        &PathBuf::from("/nonexistent/upgrade.img"),
+        Arc::new(StubManager::default()),
+        StateService::new(),
+        JobScheduler::init(timezone_receiver, None).await,
+        tokio::time::Instant::now(),
+        Arc::clone(&backend) as _,
+        Arc::new(QuietLifecycle),
+        PathBuf::from("/nonexistent/pending-install"),
+    );
+    let _timezone = timezone;
     service.autoupgrade_enabled.store(true, Ordering::SeqCst);
     let result = service.autoupgrade_trigger().await;
     let steps = std::mem::take(&mut *backend.steps());
@@ -177,4 +199,53 @@ async fn automatic_widget_step_applies_nothing_when_widgets_are_only_held_back()
             Step::Probe(widgets_scope()),
         ]
     );
+}
+
+/// Runs the steps against scripted outcomes and returns the scopes it asked for.
+async fn steps_after(
+    system: Result<Option<UpgradeKind>, SystemUpgradeError>,
+    widgets: Result<Option<UpgradeKind>, SystemUpgradeError>,
+) -> (Result<(), SystemUpgradeError>, Vec<UpgradeScope>) {
+    let asked = std::sync::Mutex::new(Vec::new());
+    let mut outcomes = [system, widgets].into_iter();
+    let result = run_automatic_steps(|scope| {
+        asked.lock().expect("BUG: scope log poisoned").push(scope);
+        let outcome = outcomes
+            .next()
+            .expect("BUG: the steps asked for a third operation");
+        async move { outcome }
+    })
+    .await;
+    (result, asked.into_inner().expect("BUG: scope log poisoned"))
+}
+
+#[tokio::test]
+async fn a_started_firmware_upgrade_leaves_widgets_for_the_next_trigger() {
+    let (result, asked) = steps_after(Ok(Some(UpgradeKind::Firmware)), Ok(None)).await;
+
+    assert!(result.is_ok(), "got {result:?}");
+    assert_eq!(asked, vec![UpgradeScope::System]);
+}
+
+#[tokio::test]
+async fn a_widget_step_that_finds_the_gate_taken_is_not_an_error() {
+    let (result, asked) = steps_after(
+        Ok(Some(UpgradeKind::Packages)),
+        Err(SystemUpgradeError::UpgradeInProgress),
+    )
+    .await;
+
+    assert!(result.is_ok(), "got {result:?}");
+    assert_eq!(asked, vec![UpgradeScope::System, widgets_scope()]);
+}
+
+#[tokio::test]
+async fn a_failed_system_step_skips_the_widgets() {
+    let (result, asked) = steps_after(Err(SystemUpgradeError::NotEnoughSpace), Ok(None)).await;
+
+    assert!(
+        matches!(result, Err(SystemUpgradeError::NotEnoughSpace)),
+        "got {result:?}"
+    );
+    assert_eq!(asked, vec![UpgradeScope::System]);
 }

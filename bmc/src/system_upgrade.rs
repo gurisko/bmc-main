@@ -858,6 +858,28 @@ where
     }
 }
 
+/// Runs the core, then the widgets; a firmware upgrade ends the run before the widgets.
+async fn run_automatic_steps<F, Fut>(mut run_step: F) -> Result<(), SystemUpgradeError>
+where
+    F: FnMut(UpgradeScope) -> Fut,
+    Fut: std::future::Future<Output = Result<Option<UpgradeKind>, SystemUpgradeError>>,
+{
+    if run_step(UpgradeScope::System).await? == Some(UpgradeKind::Firmware) {
+        debug!("Firmware upgrade started, widgets wait for the next trigger");
+        return Ok(());
+    }
+
+    match run_step(UpgradeScope::Widgets { only: Vec::new() }).await {
+        Ok(_) => {}
+        // A manual run took the gate between the steps; the next trigger retries.
+        Err(SystemUpgradeError::UpgradeInProgress) => {
+            debug!("Automatic widget upgrade skipped, another upgrade is running");
+        }
+        Err(err) => warn!(error = %err, "Automatic widget upgrade failed"),
+    }
+    Ok(())
+}
+
 impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
     #[expect(clippy::too_many_arguments)]
     pub(crate) fn new(
@@ -1567,16 +1589,7 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
         }
 
         debug!("Auto-upgrade triggered");
-        if self.run_automatic_upgrade(UpgradeScope::System).await? == Some(UpgradeKind::Firmware) {
-            debug!("Firmware upgrade started, widgets wait for the next trigger");
-            return Ok(());
-        }
-
-        let widgets = UpgradeScope::Widgets { only: Vec::new() };
-        if let Err(err) = self.run_automatic_upgrade(widgets).await {
-            warn!(error = %err, "Automatic widget upgrade failed");
-        }
-        Ok(())
+        run_automatic_steps(|scope| self.run_automatic_upgrade(scope)).await
     }
 
     /// The kind of upgrade that ran, or `None` when the scope had nothing to do.
@@ -1584,12 +1597,13 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
         &self,
         scope: UpgradeScope,
     ) -> Result<Option<UpgradeKind>, SystemUpgradeError> {
+        let log_scope = format!("{scope:?}");
         let Some((kind, mut run)) = self.start_automatic_upgrade(scope).await? else {
-            debug!("No upgrade available");
+            debug!(scope = log_scope, "No upgrade available");
             return Ok(None);
         };
 
-        info!(?kind, "Auto-upgrade started");
+        info!(scope = log_scope, ?kind, "Auto-upgrade started");
         while let Some(state) = run.next().await {
             match state {
                 UpgradeRunState::Phase(phase) => debug!(?phase, "Auto-upgrade phase"),
@@ -1597,9 +1611,9 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
                     downloaded_bytes,
                     total_bytes,
                 } => debug!(downloaded_bytes, total_bytes, "Auto-upgrade progress"),
-                UpgradeRunState::Finished => info!("Auto-upgrade finished"),
+                UpgradeRunState::Finished => info!(scope = log_scope, "Auto-upgrade finished"),
                 UpgradeRunState::Failed(err) => {
-                    error!(error = %err, "Auto-upgrade run failed");
+                    error!(scope = log_scope, error = %err, "Auto-upgrade run failed");
                     return Err(err);
                 }
             }
