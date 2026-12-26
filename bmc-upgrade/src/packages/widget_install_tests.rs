@@ -1063,6 +1063,6 @@ async fn installing_a_removed_widget_again_clears_its_record() {
 
     assert!(
         rig.removed_by_user().is_empty(),
-        "the auto-install may add back what the user installed again"
+        "a widget installed again leaves the removed record"
     );
 }

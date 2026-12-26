@@ -37,6 +37,7 @@
 , wasmStackSize
 , wasmWrapperTestPackages
 , mkInitArtifacts
+, initFactory
 ,
 }:
 
@@ -425,26 +426,6 @@ in
     touch $out
   '';
 
-  # Resolved entries must match what the index publishes;
-  # widget-hello-widget keeps that checked even when the shipped list is empty.
-  widget-autoinstall =
-    let
-      autoinstall = deckPackages.core.pkg.widgetAutoinstall;
-      fromEntry = p: p.version == deckPackages.${p.name}.version
-        && p.storePath == "${deckPackages.${p.name}.pkg}"
-        && builtins.hasContext p.storePath;
-    in
-    assert rejects (autoinstall.resolve [ "widget-does-not-exist" ]);
-    assert rejects (autoinstall.resolve [ "core" ]);
-    assert lib.all fromEntry (autoinstall.resolve [ "widget-hello-widget" ]);
-    assert lib.all fromEntry autoinstall.autoInstall;
-    pkgs.runCommand "widget-autoinstall" { } ''
-      test -e ${autoinstall.tests.scripts}
-      test -e ${autoinstall.tests.layout}
-      test -e ${deckPackages.core.pkg.tests.widget-autoinstall-join}
-      touch $out
-    '';
-
   factory-copy-activation = pkgs.runCommand "factory-copy-activation" { } ''
     test -e ${deckPackages.core.pkg.tests.factory-copy-activation}
     test -e ${deckPackages.core.pkg.tests.activation-layout}
@@ -500,6 +481,17 @@ in
 
   # The init index must describe the core the tarball installs; a stale
   # bosVersion stamp there would show the firmware as the packages version.
+  init-artifacts-factory-set =
+    let
+      expectedShipped = [ "core" "bmc-nix-cli" "nix" "bos-avahi" "widget-clock" "widget-weather" ];
+      expectedSystem = [ "core" "nix" "widget-clock" ];
+    in
+    assert lib.sort lib.lessThan initFactory.defaultInitPackageNames == lib.sort lib.lessThan expectedShipped;
+    assert lib.sort lib.lessThan initFactory.requiredPackageNames == lib.sort lib.lessThan expectedSystem;
+    pkgs.runCommand "init-artifacts-factory-set" { } ''
+      touch $out
+    '';
+
   init-artifacts-version =
     let
       stamp = "2026.09.18-39e9db98-26.10";

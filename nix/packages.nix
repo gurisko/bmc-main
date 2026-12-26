@@ -103,7 +103,6 @@ wasmWidgetPackages // {
   core = armv7Pkgs.callPackage ./pkgs/core {
     inherit bmc armv7Pkgs deps profile openwrtFeatures wasmLauncher bmcVersion;
     wasmHost = host;
-    widgets = wasmWidgetPackages;
   };
   bos-avahi = import ./pkgs/bos-avahi { inherit bmc armv7Pkgs; };
   # The en-XA pseudo-locale's language pack, for `just intl::sweep`.

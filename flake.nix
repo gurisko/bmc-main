@@ -100,6 +100,7 @@
           inherit (workspace) wasmExamples wasmWidgetsBundle wasmStackSize;
           inherit (workspace) wasmWrapperTestPackages;
           inherit (workspace) mkInitArtifacts;
+          inherit (workspace) initFactory;
         };
         wasmRegression = import ./nix/wasm-regression.nix {
           inherit pkgs capture;

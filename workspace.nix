@@ -655,6 +655,7 @@ in
     inherit (wasmWidgetsModule) mkWasmLauncher;
   };
   inherit (initArtifacts) mkInitArtifacts;
+  initFactory = initArtifacts.factory;
   inherit (wasmWidgetsModule) wasmExamples wasmWidgetsBundle wasmWidgets;
   checks = frontend.checks;
   # Nested attrset of cross-built deck packages.

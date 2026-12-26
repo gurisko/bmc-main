@@ -3274,7 +3274,7 @@ def verify_profile_advanced(dev: Device, plan: Deployment, cycle: UpgradeCycle) 
     for b in plan.built:
         if b.name not in installed:
             # Served but not installed — index-only packages are not
-            # auto-installed, so they are not expected to appear.
+            # installed, so they are not expected to appear.
             continue
         if planner_keeps_installed(installed[b.name], b.version):
             continue

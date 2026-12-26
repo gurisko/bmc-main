@@ -384,7 +384,7 @@ pub trait PackageBackend: Send + Sync + std::fmt::Debug + 'static {
         ))
     }
     /// Remove `remove` from the profile, leaving every other installed package as it is,
-    /// and record them as removed by the user, so no auto-install adds them back.
+    /// and record them as removed by the user.
     async fn remove_packages(&self, _remove: &[String]) -> Result<(), ApplyError> {
         Err(ApplyError::Failed(
             "this backend removes no packages".to_owned(),
@@ -530,7 +530,7 @@ impl<N> PackageUpgrader<N> {
         .map_err(ApplyError::Install)
     }
 
-    /// Lets the auto-install add `packages` again, logging a record it cannot change.
+    /// Clears `packages` from the removed record, logging a record it cannot change.
     fn forget_removed(&self, lock: &bmc_nix::profile::ProfileLock, packages: &[String]) {
         if let Err(error) =
             bmc_nix::removed_by_user::forget_removed(lock, &self.config.profile_dir, packages)
@@ -887,12 +887,10 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
             .filter(|package| !already_removed.contains(*package))
             .cloned()
             .collect();
-        // Recorded before the activation that registers the auto-install,
-        // which waits for this lock and then reads the record.
         if let Err(error) =
             bmc_nix::removed_by_user::record_removed(&lock, &self.config.profile_dir, remove)
         {
-            warn!(%error, ?remove, "Cannot record the removal; the auto-install may add the packages back");
+            warn!(%error, ?remove, "Cannot record the removal");
         }
         let result = bmc_nix::upgrade::apply_locked_profile_change(
             &lock,

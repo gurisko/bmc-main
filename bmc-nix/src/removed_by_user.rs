@@ -1,5 +1,4 @@
-//! The packages the user removed from a profile, which
-//! [`add_missing_packages`](crate::add_missing::add_missing_packages) does not add back.
+//! The packages the user removed from a profile.
 //!
 //! The record is `<profile_dir>/.removed-by-user.json`, beside the profile lock,
 //! so it outlives reboots and activations, which replace only generations.
@@ -30,7 +29,7 @@ fn record_path(profile_dir: &Path) -> PathBuf {
 /// # Errors
 ///
 /// A record that cannot be read or parsed: taking it for an empty one
-/// would add back every package the user removed.
+/// would lose every package the user removed.
 pub fn removed_by_user(profile_dir: &Path) -> io::Result<BTreeSet<String>> {
     let bytes = match std::fs::read(record_path(profile_dir)) {
         Ok(bytes) => bytes,
@@ -47,7 +46,7 @@ pub fn removed_by_user(profile_dir: &Path) -> io::Result<BTreeSet<String>> {
 /// # Errors
 ///
 /// A record that cannot be read stays as it is: rewritten with `packages` alone,
-/// it would let the auto-install add back every package removed before.
+/// it would lose every package removed before.
 pub fn record_removed(
     _lock: &ProfileLock,
     profile_dir: &Path,
@@ -159,7 +158,7 @@ mod tests {
                 std::fs::read_to_string(record_path(dir.path())).expect("BUG: read"),
             ),
             (true, "not json".to_owned()),
-            "the auto-install must keep refusing to read the record"
+            "an unreadable record must stay as it is"
         );
     }
 }
