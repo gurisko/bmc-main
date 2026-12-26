@@ -121,6 +121,70 @@ An application-layer upgrade — the common case, no firmware change — runs en
 
 The previous generation stays on disk and remains the rollback target.
 
+## Upgrade Scopes
+
+An upgrade moves one of three sets of packages, so the system and the widgets the owner chose update apart. Both share
+one profile and its generations; a scope only decides which installed packages the plan may change.
+
+| Scope     | Moves                                                                       | Firmware |
+| --------- | --------------------------------------------------------------------------- | -------- |
+| `System`  | every package that is not a user widget, and promotes the built-in packages | offered  |
+| `Widgets` | user widgets, all of them or the names asked for; never a system package    | none     |
+| `All`     | both; what a request without a scope means, so older clients keep working   | offered  |
+
+A user widget is a package with category `widget` and `installed_by: user`. A package with no category counts as one
+when its name is a widget package name. The scopes are disjoint, and everything outside the widget set is the system's,
+including `bmc-nix-cli` and `bos-avahi`. Packages outside the scope are held at their installed version.
+`bmc-upgrade/src/packages/scope.rs` turns the scope into the `held` and `promote_to_system` sets of a `bmc-nix`
+`PlanScope`.
+
+### Built-in packages
+
+`BUILTIN_PACKAGES` lists the packages every Deck carries, today `widget-clock`. A `System` or `All` plan promotes them
+to `installed_by: system`, so a Deck that had the clock as `user`, or had removed it, ends up with it installed by the
+system. Restoring one clears its `removed_by_user` record. The owner cannot remove a built-in package, and an uploaded
+widget named like one is refused. A clock uploaded earlier is replaced by the index build on the next system update.
+
+A built-in package must come from the index, since an installed copy would never be replaced otherwise. A `System` or
+`All` plan fails with `MissingSystemPackages` when the index lacks one.
+
+### Protocol major
+
+Core and every widget entry in an index publish `metadata.wasm_protocol_major`, the WASM protocol major the build
+speaks. An entry without it counts as major 0, which every widget published so far was built for, so a build of unknown
+major never blocks an update.
+
+- **System update.** A widget built for another major than the planned core is carried when the index has a build for
+  the core's major (or one of unknown major): it updates in the same run. Otherwise it is held and listed in the
+  preview's `widgets_stop_working`; the update still runs once the owner confirms. A widget already on the core's major
+  stays put.
+- **Widget update.** A widget whose newer build needs another major than the running core is held at its installed
+  version and listed in `widgets_need_system_update`. When that is all a check finds, the response carries the list with
+  no `upgrade_id`, as there is nothing to start.
+
+Entries marked `metadata.widget.example` (the SDK examples) are left out of the widget catalogue. They stay reachable
+through `deck deploy` and sideloading.
+
+### Applying a scope
+
+The apply step takes the profile lock once and, under it, reads the manifest, computes the scope, builds the change and
+clears the removal records of restored built-ins. A manifest changed between check and apply therefore cannot give the
+scope a stale view.
+
+### Widget operations
+
+`UpgradeService` exposes the widget side next to `CheckForUpgrade` and `StartUpgrade` (see
+[`upgrade.proto`](../../bmc-grpc/proto/web/upgrade.proto)):
+
+- `CheckForUpgrade` takes a `scope` and, for `WIDGETS`, `update_widgets` to name the widgets; empty means every widget
+  with an update. `StartUpgrade` and its progress stream serve both scopes, and one package operation runs at a time.
+- `ListInstalledWidgets` returns the installed widget packages with their version, the available version, whether it is
+  built in, whether the update needs a system update first, and the scenes using each. It works offline:
+  `catalog_reachable` is false when the index could not be fetched, and no available versions are listed then.
+- `InstallWidget` installs a catalogue widget for the running system and refuses one built for another protocol major.
+- `RemoveWidgetPackage` takes the widget off every scene, then removes the package and records the removal. It is the
+  path the on-device removal takes, and it refuses built-in packages and anything that is not a user widget.
+
 ## Automatic Upgrades
 
 When automatic upgrades are enabled, `bmc` schedules checks every two hours and pins them to the odd-hour cron grid.
@@ -136,6 +200,10 @@ The opposite-parity job first runs exactly one hour later, between 90 minutes an
 Monotonic uptime enforces a 30-minute startup floor, dropping ticks pulled into the boot window by a clock correction.
 When a check is still running as another tick arrives, the notifier retains no more than one pending automatic check.
 Repeated ticks therefore coalesce instead of queuing or disappearing.
+
+Each check runs the `System` scope first, then the `Widgets` scope, as two separate operations. A firmware step, which
+reboots the Deck, ends the run, and the widgets wait for the next check. A failing widget step is logged and does not
+undo the system step.
 
 User-facing and gRPC configuration exposes only the enabled flag, with no frequency, weekday, or time-of-day setting.
 The derived `cron` value remains in the on-disk config solely so older firmware can schedule upgrades after a rollback.
@@ -358,6 +426,10 @@ periodic path: collection before an automatic upgrade and `bmc-nix-cli gc` both 
 
 ## Initialization and Factory Reset
 
+The factory tarball installs `core`, `nix`, `bmc-nix-cli`, `bos-avahi`, the clock (`widget-clock`, installed by the
+system) and weather (`widget-weather`, installed by the user). The Deck installs no other widget by itself: the owner
+adds widgets from the Widgets page or the on-device store.
+
 The Nix store on new devices is populated in one of two ways:
 
 - **Factory provisioning.** SD card images carry `/nix/store` and `/nix/var/nix` already initialized inside the image.
@@ -391,13 +463,17 @@ writes first, such as `/etc/config/system`.
 
 The manifest's `installed_by` field controls how a package is treated during upgrades and removals:
 
-- `system` — installed as part of the core set. Upgraded automatically. The user cannot uninstall.
+- `system` — installed as part of the core set, the built-in packages included. Upgraded automatically. The user cannot
+  uninstall.
 - `user` — explicitly installed by the user. Kept across upgrades until the user removes it.
 
 This matters for the upgrade planner: `system` packages missing from every consulted index are treated as a hard failure
 (something is wrong on the server side); `user` packages missing from every consulted index become stale and hold at
 their current version. A package that exists in the indexes but has no candidate version after resolution filters is
 stale-and-kept for both `system` and `user`.
+
+An OS-image upgrade runs its own package step with the `bmc-nix-cli` inside the incoming image, which resolves every
+package. If that copy predates the scopes, the upgrade may still move widgets.
 
 ## Contributor Checklist
 

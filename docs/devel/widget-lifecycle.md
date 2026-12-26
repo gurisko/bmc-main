@@ -156,6 +156,19 @@ The compositor can accept connections only after activation, and the manager can
 validation with a matching permit. Pause and shutdown clear all prepared permits; resume preserves only the permits
 prepared during its `Paused` phase. This prevents widgets from returning from stale pre-upgrade configuration.
 
+## Widget Package Updates
+
+A widget package changes in four ways, and each one reuses the pause and resume above or the removal path:
+
+- **Widget update.** A `Widgets`-scope upgrade replaces the widget's build in the profile and runs through the same
+  pause and resume as a core upgrade; see [`upgrades.md`](upgrades.md#upgrade-scopes) for what each scope may move.
+- **Install.** `InstallWidget` adds a catalogue widget. A widget built for another protocol major than the running core
+  is refused, so a widget the core cannot run never reaches a scene.
+- **Removal.** `RemoveWidgetPackage` and the on-device settings tray share one function. It takes the widget off every
+  scene and then removes the package. The built-in clock has no removal.
+- **System update.** A widget the new core cannot run stays installed but stops working until a build for the new
+  protocol major is published; the update preview lists it beforehand.
+
 ## Terminal Shutdown
 
 Terminal application shutdown begins after the web service and configuration-reload task have finished. The coordinator
