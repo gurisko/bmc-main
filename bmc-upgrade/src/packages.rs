@@ -701,17 +701,19 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
             }
         };
 
-        if plan.changed.is_empty()
+        let unchanged = plan.changed.is_empty()
             && plan.added.is_empty()
             && plan.removed.is_empty()
-            && plan.promoted.is_empty()
-        {
+            && plan.promoted.is_empty();
+        // An empty System or All plan keeps the running core, so its stop_working widgets
+        // are broken already; only held-back widgets warrant an offer of no change.
+        if unchanged && change.widgets_need_system_update.is_empty() {
             info!("Packages are up to date");
             return PackageProbe::UpToDate;
         }
 
         let realize_estimate = match estimate {
-            EstimateMode::Estimate => {
+            EstimateMode::Estimate if !unchanged => {
                 match tokio::time::timeout(
                     ESTIMATE_TIMEOUT,
                     self.nix.estimate_realization(&plan.packages),
@@ -736,7 +738,7 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
                     }
                 }
             }
-            EstimateMode::Skip => None,
+            EstimateMode::Estimate | EstimateMode::Skip => None,
         };
 
         PackageProbe::Available(crate::offers::PackageOffer {
@@ -1042,6 +1044,8 @@ impl ScopedChange {
                 for name in &compatibility.carried {
                     change.plan_scope.held.remove(name);
                 }
+                // All holds no widget, so this keeps each off a build for another major.
+                hold_widgets_needing_system_update(base, merged, &mut change.plan_scope, target);
                 change.widgets_stop_working = compatibility.stop_working;
             }
         }

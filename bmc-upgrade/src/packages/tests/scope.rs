@@ -461,7 +461,7 @@ async fn system_scope_replaces_a_local_clock_with_the_index_build() {
 }
 
 /// Entries of `(name, version, wasm protocol major)`, each at `/nix/store/<name>-<version>`.
-async fn upgrader_serving_majors(dir: &Path, entries: &[(&str, &str, u16)]) -> PackageUpgrader {
+fn index_json_with_majors(entries: &[(&str, &str, u16)]) -> String {
     let packages: Vec<String> = entries
         .iter()
         .map(|(name, version, major)| {
@@ -470,13 +470,19 @@ async fn upgrader_serving_majors(dir: &Path, entries: &[(&str, &str, u16)]) -> P
             )
         })
         .collect();
-    let index = format!(
+    format!(
         r#"{{"version":{},"provenance":null,"indexes":[],"caches":[],"packages":[{}]}}"#,
         bmc_nix::index::PACKAGE_INDEX_VERSION,
         packages.join(",")
-    );
+    )
+}
+
+async fn upgrader_serving_majors(dir: &Path, entries: &[(&str, &str, u16)]) -> PackageUpgrader {
     let servers = dir.join("servers.json");
-    write_enabled_server(&servers, &spawn_index_server(index).await);
+    write_enabled_server(
+        &servers,
+        &spawn_index_server(index_json_with_majors(entries)).await,
+    );
     PackageUpgrader::new(test_nix_config(dir, &servers))
 }
 
@@ -589,4 +595,169 @@ async fn widgets_probe_holds_a_widget_built_for_a_newer_core() {
             vec!["widget-news".to_owned()]
         )
     );
+}
+
+#[tokio::test]
+async fn all_probe_keeps_a_working_widget_off_a_build_for_the_next_major() {
+    let dir = tempfile::tempdir().expect("BUG: tempdir");
+    write_manifest(
+        &dir.path().join("profile"),
+        &[
+            ("core", "1.0.0", InstalledBy::System),
+            ("widget-clock", "1.0.0", InstalledBy::System),
+            ("widget-weather", "1.0.0", InstalledBy::User),
+        ],
+    );
+    let upgrader = upgrader_serving_majors(
+        dir.path(),
+        &[
+            ("core", "1.0.0", 1),
+            ("core", "2.0.0", 1),
+            ("widget-clock", "1.0.0", 1),
+            ("widget-weather", "1.0.0", 1),
+            ("widget-weather", "2.0.0", 2),
+        ],
+    )
+    .await;
+
+    let probe = upgrader
+        .probe(None, EstimateMode::Skip, &[], &UpgradeScope::All)
+        .await;
+
+    assert_eq!(changed_names(probe), ["core"]);
+}
+
+#[tokio::test]
+async fn all_probe_leaves_a_widget_the_new_core_breaks_at_its_installed_build() {
+    let dir = tempfile::tempdir().expect("BUG: tempdir");
+    write_manifest(
+        &dir.path().join("profile"),
+        &[
+            ("core", "1.0.0", InstalledBy::System),
+            ("widget-clock", "1.0.0", InstalledBy::System),
+            ("widget-news", "1.0.0", InstalledBy::User),
+        ],
+    );
+    let upgrader = upgrader_serving_majors(
+        dir.path(),
+        &[
+            ("core", "1.0.0", 1),
+            ("core", "2.0.0", 2),
+            ("widget-clock", "1.0.0", 2),
+            ("widget-news", "1.0.0", 1),
+            ("widget-news", "2.0.0", 3),
+        ],
+    )
+    .await;
+
+    let preview = offered_preview(
+        upgrader
+            .probe(None, EstimateMode::Skip, &[], &UpgradeScope::All)
+            .await,
+    );
+
+    assert_eq!(
+        (
+            preview
+                .changes
+                .into_iter()
+                .map(|change| change.name)
+                .collect::<Vec<_>>(),
+            preview.widgets_stop_working
+        ),
+        (vec!["core".to_owned()], vec!["widget-news".to_owned()])
+    );
+}
+
+/// The one user widget's only new build needs the core after the running one.
+fn index_with_weather_for_the_next_core() -> String {
+    let running = crate::widget_package::WASM_PROTOCOL_MAJOR;
+    index_json_with_majors(&[
+        ("core", "1.0.0", running),
+        ("widget-weather", "1.0.0", running),
+        ("widget-weather", "2.0.0", running + 1),
+    ])
+}
+
+#[tokio::test]
+async fn widgets_probe_offers_a_lone_widget_needing_a_newer_core() {
+    let dir = tempfile::tempdir().expect("BUG: tempdir");
+    write_manifest(
+        &dir.path().join("profile"),
+        &[
+            ("core", "1.0.0", InstalledBy::System),
+            ("widget-weather", "1.0.0", InstalledBy::User),
+        ],
+    );
+    let servers = dir.path().join("servers.json");
+    write_enabled_server(
+        &servers,
+        &spawn_index_server(index_with_weather_for_the_next_core()).await,
+    );
+    let upgrader = PackageUpgrader::new(test_nix_config(dir.path(), &servers));
+
+    let preview = offered_preview(
+        upgrader
+            .probe(
+                None,
+                EstimateMode::Estimate,
+                &[],
+                &UpgradeScope::Widgets { only: Vec::new() },
+            )
+            .await,
+    );
+
+    assert_eq!(
+        (preview.changes, preview.widgets_need_system_update),
+        (Vec::new(), vec!["widget-weather".to_owned()])
+    );
+}
+
+fn generation_links(profile_dir: &Path) -> Vec<String> {
+    let mut links: Vec<String> = std::fs::read_dir(profile_dir)
+        .expect("BUG: the profile dir lists")
+        .map(|entry| {
+            entry
+                .expect("BUG: a profile entry reads")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .filter(|name| name.ends_with("-link"))
+        .collect();
+    links.sort();
+    links
+}
+
+#[tokio::test]
+async fn applying_an_offer_of_only_held_widgets_changes_nothing() {
+    let rig = Rig::new();
+    install_into_rig(
+        &rig,
+        "widget-weather",
+        ManifestPackage {
+            store_path: "/nix/store/widget-weather-1.0.0".to_owned(),
+            ..clock_package(InstalledBy::User, "srv", "1.0.0")
+        },
+    );
+    let before = generation_links(&rig.profile_dir);
+    let raw: bmc_nix::types::PackageIndex =
+        serde_json::from_str(&index_with_weather_for_the_next_core()).expect("BUG: parse index");
+    let merged = bmc_nix::index::merge_indexes(vec![bmc_nix::types::FetchedIndex {
+        server_id: "srv".to_owned(),
+        server_priority: 10,
+        index: raw,
+    }]);
+
+    rig.upgrader
+        .apply(
+            merged,
+            Vec::new(),
+            UpgradeScope::Widgets { only: Vec::new() },
+            Arc::new(SilentProgress),
+        )
+        .await
+        .expect("BUG: the apply succeeds");
+
+    assert_eq!(generation_links(&rig.profile_dir), before);
 }
