@@ -1113,7 +1113,7 @@ fn target_core_major(
     merged: &bmc_nix::types::MergedIndex,
 ) -> Option<u16> {
     let core = manifest.packages.get(CORE_PACKAGE)?;
-    scope::planned_major(CORE_PACKAGE, core, merged).filter(|&major| major != 0)
+    scope::planned_major(CORE_PACKAGE, core, merged).filter(|&major| major != scope::UNKNOWN_MAJOR)
 }
 
 /// WASM protocol major a package was built against, `0` when the index entry

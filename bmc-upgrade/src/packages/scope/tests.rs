@@ -199,3 +199,47 @@ fn installed_major_falls_back_to_the_wrapper() {
 
     assert_eq!(compatibility.carried, ["widget-weather"]);
 }
+
+#[test]
+fn new_major_with_a_widget_build_of_unknown_major_is_carried() {
+    let index = index(&[
+        ("widget-weather", "1.0.0", "/nix/store/weather-1", 1),
+        ("widget-weather", "2.0.0", "/nix/store/weather-2", 0),
+    ]);
+    let mut manifest = installed();
+    manifest.packages.remove("widget-news");
+
+    let compatibility = widget_compatibility(&manifest, &index, 2);
+
+    assert_eq!(
+        compatibility,
+        WidgetCompatibility {
+            carried: vec!["widget-weather".to_owned()],
+            stop_working: Vec::new(),
+        }
+    );
+}
+
+#[test]
+fn widgets_scope_holds_a_user_clock_needing_a_newer_core() {
+    let mut manifest = installed();
+    manifest
+        .packages
+        .insert("widget-clock".to_owned(), widget_at("/nix/store/clock-1"));
+    let mut scope = plan_scope(&UpgradeScope::Widgets { only: Vec::new() }, &manifest);
+
+    let held = hold_widgets_needing_system_update(
+        &manifest,
+        &index(&[
+            ("widget-clock", "1.0.0", "/nix/store/clock-1", 1),
+            ("widget-clock", "2.0.0", "/nix/store/clock-2", 2),
+        ]),
+        &mut scope,
+        1,
+    );
+
+    assert_eq!(
+        (held, scope.held.contains("widget-clock")),
+        (vec!["widget-clock".to_owned()], true)
+    );
+}
