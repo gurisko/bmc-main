@@ -538,6 +538,7 @@ impl PackageBackend for MockPackageBackend {
         _firmware: Option<&str>,
         estimate: EstimateMode,
         install: &[String],
+        scope: &bmc_upgrade::packages::UpgradeScope,
     ) -> PackageProbe {
         let scenario = scenario::read(&self.scenario_path);
         if scenario.packages == PackagesScenario::FetchFailed {
@@ -581,6 +582,7 @@ impl PackageBackend for MockPackageBackend {
                     index: empty_merged_index(),
                     manifest,
                     preview,
+                    scope: scope.clone(),
                 })
             }
             // Nothing else changed, but an explicit install still yields a plan
@@ -606,6 +608,7 @@ impl PackageBackend for MockPackageBackend {
                             bmc_version: None,
                             bmc_changelog: None,
                         },
+                        scope: scope.clone(),
                     })
                 }
             }
@@ -622,6 +625,7 @@ impl PackageBackend for MockPackageBackend {
         &self,
         _merged: MergedIndex,
         install: Vec<String>,
+        _scope: bmc_upgrade::packages::UpgradeScope,
         progress: Arc<dyn UpgradeProgress>,
     ) -> Result<(), ApplyError> {
         let scenario = scenario::read(&self.scenario_path);
@@ -862,6 +866,7 @@ mod tests {
     use super::*;
     use bmc_nix::store::progress::DownloadSnapshot;
     use bmc_nix::upgrade::UpgradePhase;
+    use bmc_upgrade::packages::UpgradeScope;
     use std::sync::Mutex;
     use std::time::Duration;
 
@@ -929,8 +934,9 @@ mod tests {
 
         let path = write_scenario(dir.path(), r#"{"packages": "available"}"#);
         let backend = MockPackageBackend::new(path, UpgradePacing::Instant, notifier());
-        let PackageProbe::Available(PackageOffer { preview, .. }) =
-            backend.probe(None, EstimateMode::Estimate, &[]).await
+        let PackageProbe::Available(PackageOffer { preview, .. }) = backend
+            .probe(None, EstimateMode::Estimate, &[], &UpgradeScope::All)
+            .await
         else {
             panic!("BUG: expected Available");
         };
@@ -941,21 +947,27 @@ mod tests {
         let path = write_scenario(dir.path(), r#"{"packages": "unavailable"}"#);
         let backend = MockPackageBackend::new(path, UpgradePacing::Instant, notifier());
         assert!(matches!(
-            backend.probe(None, EstimateMode::Estimate, &[]).await,
+            backend
+                .probe(None, EstimateMode::Estimate, &[], &UpgradeScope::All)
+                .await,
             PackageProbe::UpToDate
         ));
 
         let path = write_scenario(dir.path(), r#"{"packages": "fetch-failed"}"#);
         let backend = MockPackageBackend::new(path, UpgradePacing::Instant, notifier());
         assert!(matches!(
-            backend.probe(None, EstimateMode::Estimate, &[]).await,
+            backend
+                .probe(None, EstimateMode::Estimate, &[], &UpgradeScope::All)
+                .await,
             PackageProbe::Failed(PackageProbeError::IndexFetchFailed(_))
         ));
 
         let path = write_scenario(dir.path(), r#"{"packages": "precondition-failed"}"#);
         let backend = MockPackageBackend::new(path, UpgradePacing::Instant, notifier());
         assert!(matches!(
-            backend.probe(None, EstimateMode::Estimate, &[]).await,
+            backend
+                .probe(None, EstimateMode::Estimate, &[], &UpgradeScope::All)
+                .await,
             PackageProbe::Failed(PackageProbeError::NoEnabledServers)
         ));
     }
@@ -1018,8 +1030,9 @@ mod tests {
         let dir = tempfile::tempdir().expect("BUG: tempdir");
         let path = write_scenario(dir.path(), r#"{"packages": "available"}"#);
         let backend = MockPackageBackend::new(path, UpgradePacing::Instant, notifier());
-        let PackageProbe::Available(PackageOffer { preview, .. }) =
-            backend.probe(None, EstimateMode::Skip, &[]).await
+        let PackageProbe::Available(PackageOffer { preview, .. }) = backend
+            .probe(None, EstimateMode::Skip, &[], &UpgradeScope::All)
+            .await
         else {
             panic!("BUG: expected Available");
         };
@@ -1035,7 +1048,12 @@ mod tests {
         );
         let backend = MockPackageBackend::new(path, UpgradePacing::Instant, notifier());
         let PackageProbe::Available(PackageOffer { preview, .. }) = backend
-            .probe(None, EstimateMode::Skip, &["widget-flip-clock".to_owned()])
+            .probe(
+                None,
+                EstimateMode::Skip,
+                &["widget-flip-clock".to_owned()],
+                &UpgradeScope::All,
+            )
             .await
         else {
             panic!("BUG: expected an available probe");
@@ -1065,7 +1083,7 @@ mod tests {
         let backend = MockPackageBackend::new(path, UpgradePacing::Instant, notifier());
         assert!(matches!(
             backend
-                .probe(None, EstimateMode::Skip, &["widget-nope".to_owned()])
+                .probe(None, EstimateMode::Skip, &["widget-nope".to_owned()], &UpgradeScope::All)
                 .await,
             PackageProbe::Failed(PackageProbeError::InstallTargetUnavailable { package })
                 if package == "widget-nope"
@@ -1087,6 +1105,7 @@ mod tests {
                 None,
                 EstimateMode::Estimate,
                 &["widget-flip-clock".to_owned()],
+                &UpgradeScope::All,
             )
             .await
         else {
@@ -1103,7 +1122,9 @@ mod tests {
         let path = write_scenario(dir.path(), r#"{"packages": "unavailable"}"#);
         let backend = MockPackageBackend::new(path, UpgradePacing::Instant, notifier());
         assert!(matches!(
-            backend.probe(None, EstimateMode::Skip, &[]).await,
+            backend
+                .probe(None, EstimateMode::Skip, &[], &UpgradeScope::All)
+                .await,
             PackageProbe::UpToDate
         ));
     }
@@ -1115,7 +1136,12 @@ mod tests {
         let backend = MockPackageBackend::new(path, UpgradePacing::Instant, notifier());
         let progress = std::sync::Arc::new(RecordingProgress::default());
         backend
-            .apply(empty_merged_index(), Vec::new(), progress.clone())
+            .apply(
+                empty_merged_index(),
+                Vec::new(),
+                UpgradeScope::All,
+                progress.clone(),
+            )
             .await
             .expect("BUG: apply should succeed");
         let phases = progress.phases.lock().expect("BUG: phases mutex").clone();
@@ -1169,8 +1195,9 @@ mod tests {
         let path = write_scenario(dir.path(), r#"{"packages": "available"}"#);
         let backend = MockPackageBackend::new(path, UpgradePacing::Instant, notifier())
             .with_widgets_path(Some(widgets));
-        let PackageProbe::Available(PackageOffer { manifest, .. }) =
-            backend.probe(None, EstimateMode::Skip, &[]).await
+        let PackageProbe::Available(PackageOffer { manifest, .. }) = backend
+            .probe(None, EstimateMode::Skip, &[], &UpgradeScope::All)
+            .await
         else {
             panic!("BUG: expected Available");
         };
@@ -1396,6 +1423,7 @@ mod tests {
             .apply(
                 empty_merged_index(),
                 vec!["widget-flip-clock".to_owned()],
+                UpgradeScope::All,
                 std::sync::Arc::new(RecordingProgress::default()),
             )
             .await
@@ -1434,6 +1462,7 @@ mod tests {
             .apply(
                 empty_merged_index(),
                 vec!["widget-flip-clock".to_owned()],
+                UpgradeScope::All,
                 std::sync::Arc::new(RecordingProgress::default()),
             )
             .await;
@@ -1454,7 +1483,12 @@ mod tests {
         let backend = MockPackageBackend::new(path, UpgradePacing::Instant, notifier());
         let progress = std::sync::Arc::new(RecordingProgress::default());
         let result = backend
-            .apply(empty_merged_index(), Vec::new(), progress.clone())
+            .apply(
+                empty_merged_index(),
+                Vec::new(),
+                UpgradeScope::All,
+                progress.clone(),
+            )
             .await;
         assert!(result.is_err());
         let phases = progress.phases.lock().expect("BUG: phases mutex").clone();
@@ -1475,6 +1509,7 @@ mod tests {
             .apply(
                 empty_merged_index(),
                 Vec::new(),
+                UpgradeScope::All,
                 Arc::new(RecordingProgress::default()),
             )
             .await
@@ -1499,6 +1534,7 @@ mod tests {
             .apply(
                 empty_merged_index(),
                 Vec::new(),
+                UpgradeScope::All,
                 Arc::new(RecordingProgress::default()),
             )
             .await;
@@ -1526,6 +1562,7 @@ mod tests {
             .apply(
                 empty_merged_index(),
                 Vec::new(),
+                UpgradeScope::All,
                 Arc::new(RecordingProgress::default()),
             )
             .await
@@ -1554,6 +1591,7 @@ mod tests {
             .apply(
                 empty_merged_index(),
                 Vec::new(),
+                UpgradeScope::All,
                 Arc::new(RecordingProgress::default()),
             )
             .await;

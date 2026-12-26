@@ -55,6 +55,7 @@ fn packages(version: &str) -> PackageOffer {
             bmc_version: Some(version.to_owned()),
             bmc_changelog: None,
         },
+        scope: crate::packages::UpgradeScope::All,
     }
 }
 

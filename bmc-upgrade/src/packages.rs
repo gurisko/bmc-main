@@ -33,7 +33,10 @@ pub use bmc_upgrade_types::{
     InstallablePackage, PackageChange as SystemPackageChange, PackagesPreview,
 };
 
+mod scope;
 mod widget_install;
+
+pub use scope::{BUILTIN_PACKAGES, UpgradeScope, is_widget_package, plan_scope};
 
 pub use widget_install::{SavedUpload, StagingArea, StagingDir, package_error};
 use widget_install::{StagedUpload, blocking, install_outcome};
@@ -328,11 +331,13 @@ pub trait PackageBackend: Send + Sync + std::fmt::Debug + 'static {
         firmware: Option<&str>,
         estimate: EstimateMode,
         install: &[String],
+        scope: &UpgradeScope,
     ) -> PackageProbe;
     async fn apply(
         &self,
         merged: bmc_nix::types::MergedIndex,
         install: Vec<String>,
+        scope: UpgradeScope,
         progress: Arc<dyn bmc_nix::upgrade::UpgradeProgress>,
     ) -> Result<(), ApplyError>;
     async fn list_installable_packages(
@@ -497,6 +502,21 @@ impl<N> PackageUpgrader<N> {
         .map_err(ApplyError::Install)
     }
 
+    /// The upgrade has put the built-in packages back, so the record of the user's removal is stale.
+    async fn forget_removed_builtins(&self) {
+        match self.lock_profile().await {
+            Ok(Some(lock)) => {
+                let builtins: Vec<String> = BUILTIN_PACKAGES
+                    .iter()
+                    .map(|name| (*name).to_owned())
+                    .collect();
+                self.forget_removed(&lock, &builtins);
+            }
+            Ok(None) => warn!("Profile busy; the record of removed built-in packages stays"),
+            Err(error) => warn!(%error, "Cannot lock the profile to clear the removal record"),
+        }
+    }
+
     /// Lets the auto-install add `packages` again, logging a record it cannot change.
     fn forget_removed(&self, lock: &bmc_nix::profile::ProfileLock, packages: &[String]) {
         if let Err(error) =
@@ -644,23 +664,26 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
         firmware: Option<&str>,
         estimate: EstimateMode,
         install: &[String],
+        scope: &UpgradeScope,
     ) -> PackageProbe {
         let (merged, base) = match self.fetch_index_and_manifest(firmware).await {
             Ok(pair) => pair,
             Err(err) => return PackageProbe::Failed(err),
         };
 
-        let installs = match resolve_installs(&merged, install) {
+        let install = with_missing_builtins(install, &merged, &base, scope);
+        let installs = match resolve_installs(&merged, &install) {
             Ok(installs) => installs,
             Err(err) => return PackageProbe::Failed(err),
         };
 
-        let plan = match bmc_nix::manifest::compute_upgrade_plan(
+        let plan = match bmc_nix::manifest::compute_scoped_upgrade_plan(
             &base,
             Some(&merged),
             &installs,
             bmc_nix::manifest::DowngradePolicy::KeepInstalled,
             &[],
+            &plan_scope(scope, &base),
         ) {
             Ok(plan) => plan,
             Err(bmc_nix::manifest::ComputeUpgradePlanError::MissingSystemPackages { names }) => {
@@ -722,6 +745,7 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
             index: merged,
             manifest: base,
             preview: build_packages_preview(&plan, realize_estimate),
+            scope: scope.clone(),
         })
     }
 
@@ -729,8 +753,18 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
         &self,
         merged: bmc_nix::types::MergedIndex,
         install: Vec<String>,
+        scope: UpgradeScope,
         progress: Arc<dyn bmc_nix::upgrade::UpgradeProgress>,
     ) -> Result<(), ApplyError> {
+        // An unreadable profile fails the change below, which says so.
+        let manifest = self.read_profile_manifest().ok();
+        let (install, plan_scope) = match &manifest {
+            Some(manifest) => (
+                with_missing_builtins(&install, &merged, manifest, &scope),
+                plan_scope(&scope, manifest),
+            ),
+            None => (install, bmc_nix::types::PlanScope::default()),
+        };
         // Unlike the probe estimate (ESTIMATE_TIMEOUT) and the firmware path
         // (DOWNLOAD_IDLE_TIMEOUT), the real realization has no tokio deadline
         // by design: a slow substituter on a large upgrade is legitimate and a
@@ -750,11 +784,14 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
             Some(progress.as_ref()),
             &self.config.hooks_dir,
             self.config.hooks_override_path.as_deref(),
-            &bmc_nix::types::PlanScope::default(),
+            &plan_scope,
         )
         .await
-        .map(|_| ())
-        .map_err(ApplyError::Install)
+        .map_err(ApplyError::Install)?;
+        if !matches!(scope, UpgradeScope::Widgets { .. }) {
+            self.forget_removed_builtins().await;
+        }
+        Ok(())
     }
 
     async fn list_installable_packages(
@@ -843,11 +880,8 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
             .packages
             .into_iter()
             .filter(|(name, package)| {
-                let is_widget = match package.category.as_deref() {
-                    Some(category) => category == "widget",
-                    None => crate::widget_package::is_widget_package_name(name),
-                };
-                is_widget && package.installed_by == bmc_nix::types::InstalledBy::User
+                is_widget_package(name, package)
+                    && package.installed_by == bmc_nix::types::InstalledBy::User
             })
             .map(|(name, _)| name)
             .collect())
@@ -957,6 +991,29 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
             outcome,
         })
     }
+}
+
+/// `install` plus the built-in packages the profile lacks and the index offers,
+/// when the scope moves system packages.
+fn with_missing_builtins(
+    install: &[String],
+    merged: &bmc_nix::types::MergedIndex,
+    manifest: &bmc_nix::types::Manifest,
+    scope: &UpgradeScope,
+) -> Vec<String> {
+    let mut install = install.to_vec();
+    if matches!(scope, UpgradeScope::Widgets { .. }) {
+        return install;
+    }
+    for name in BUILTIN_PACKAGES {
+        if !manifest.packages.contains_key(*name)
+            && merged.by_name.contains_key(*name)
+            && !install.iter().any(|requested| requested == name)
+        {
+            install.push((*name).to_owned());
+        }
+    }
+    install
 }
 
 /// Resolve uninstalled names using the same index selection as installation.

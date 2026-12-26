@@ -38,7 +38,7 @@ use bmc_upgrade::firmware::{FirmwareDownloadError, FirmwareIndex, UpgradeDetail}
 use bmc_upgrade::offers::{UpgradeOffer, UpgradeOfferCache, UpgradePreparation, prepare};
 use bmc_upgrade::packages::{
     EstimateMode, InstalledWidget, PackageBackend, PackageGcRequest, PackageProbe,
-    PackageProbeError, WidgetInstallError,
+    PackageProbeError, UpgradeScope, WidgetInstallError,
 };
 pub(crate) use bmc_upgrade::packages::{PackagesPreview, SystemPackageChange};
 use bmc_upgrade::upgrader::{
@@ -634,6 +634,7 @@ fn spawn_packages_run(
     widget_lifecycle: Arc<dyn WidgetLifecycle>,
     merged: bmc_nix::types::MergedIndex,
     install: Vec<String>,
+    scope: UpgradeScope,
     download_size_bytes: Option<u64>,
     state_service: StateService,
 ) -> UpgradeRunStream {
@@ -644,7 +645,7 @@ fn spawn_packages_run(
         });
         let adapter: Arc<dyn bmc_nix::upgrade::UpgradeProgress> =
             Arc::new(ChannelUpgradeProgress::new(tx.clone(), state_service));
-        match package_backend.apply(merged, install, adapter).await {
+        match package_backend.apply(merged, install, scope, adapter).await {
             Ok(()) => {
                 info!("Package upgrade finished");
                 // Re-scan so a just-installed widget is available without a
@@ -935,7 +936,12 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
         prepare(install.clone(), firmware, async move {
             match self
                 .package_backend
-                .probe(target_firmware.as_deref(), EstimateMode::Estimate, &install)
+                .probe(
+                    target_firmware.as_deref(),
+                    EstimateMode::Estimate,
+                    &install,
+                    &UpgradeScope::All,
+                )
                 .await
             {
                 PackageProbe::Available(offer) => Ok(Some(offer)),
@@ -1254,6 +1260,7 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
                         Arc::clone(&self.widget_lifecycle),
                         packages.index,
                         install,
+                        packages.scope,
                         download_size_bytes,
                         self.state_service.clone(),
                     ),
@@ -1867,6 +1874,7 @@ mod tests {
             _firmware: Option<&str>,
             _estimate: EstimateMode,
             _install: &[String],
+            _scope: &bmc_upgrade::packages::UpgradeScope,
         ) -> PackageProbe {
             PackageProbe::UpToDate
         }
@@ -1875,6 +1883,7 @@ mod tests {
             &self,
             _merged: bmc_nix::types::MergedIndex,
             _install: Vec<String>,
+            _scope: bmc_upgrade::packages::UpgradeScope,
             _progress: Arc<dyn bmc_nix::upgrade::UpgradeProgress>,
         ) -> Result<(), bmc_upgrade::packages::ApplyError> {
             Ok(())
@@ -1924,6 +1933,7 @@ mod tests {
             _firmware: Option<&str>,
             _estimate: EstimateMode,
             _install: &[String],
+            _scope: &bmc_upgrade::packages::UpgradeScope,
         ) -> PackageProbe {
             PackageProbe::UpToDate
         }
@@ -1932,6 +1942,7 @@ mod tests {
             &self,
             _merged: bmc_nix::types::MergedIndex,
             _install: Vec<String>,
+            _scope: bmc_upgrade::packages::UpgradeScope,
             _progress: Arc<dyn bmc_nix::upgrade::UpgradeProgress>,
         ) -> Result<(), bmc_upgrade::packages::ApplyError> {
             Err(match self.0 {
@@ -2095,6 +2106,7 @@ mod tests {
             _firmware: Option<&str>,
             _estimate: EstimateMode,
             _install: &[String],
+            _scope: &bmc_upgrade::packages::UpgradeScope,
         ) -> PackageProbe {
             PackageProbe::UpToDate
         }
@@ -2103,6 +2115,7 @@ mod tests {
             &self,
             _merged: bmc_nix::types::MergedIndex,
             _install: Vec<String>,
+            _scope: bmc_upgrade::packages::UpgradeScope,
             _progress: Arc<dyn bmc_nix::upgrade::UpgradeProgress>,
         ) -> Result<(), bmc_upgrade::packages::ApplyError> {
             self.events
@@ -2145,6 +2158,7 @@ mod tests {
             Arc::new(RecordingLifecycle::default()),
             empty_merged_index(),
             Vec::new(),
+            bmc_upgrade::packages::UpgradeScope::All,
             None,
             StateService::new(),
         );
@@ -2345,6 +2359,7 @@ mod tests {
             Arc::new(RecordingLifecycle::default()),
             empty_merged_index(),
             Vec::new(),
+            bmc_upgrade::packages::UpgradeScope::All,
             None,
             StateService::new(),
         );
@@ -2375,6 +2390,7 @@ mod tests {
             Arc::clone(&lifecycle) as Arc<dyn WidgetLifecycle>,
             empty_merged_index(),
             vec!["widget-flip-clock".to_owned()],
+            bmc_upgrade::packages::UpgradeScope::All,
             None,
             StateService::new(),
         );
@@ -2420,6 +2436,7 @@ mod tests {
             Arc::clone(&lifecycle) as Arc<dyn WidgetLifecycle>,
             empty_merged_index(),
             vec!["widget-flip-clock".to_owned()],
+            bmc_upgrade::packages::UpgradeScope::All,
             None,
             StateService::new(),
         );
@@ -2452,6 +2469,7 @@ mod tests {
             Arc::clone(&lifecycle) as Arc<dyn WidgetLifecycle>,
             empty_merged_index(),
             vec!["widget-flip-clock".to_owned()],
+            bmc_upgrade::packages::UpgradeScope::All,
             None,
             StateService::new(),
         );
@@ -2479,6 +2497,7 @@ mod tests {
             Arc::new(RecordingLifecycle::default()) as Arc<dyn WidgetLifecycle>,
             empty_merged_index(),
             Vec::new(),
+            bmc_upgrade::packages::UpgradeScope::All,
             None,
             StateService::new(),
         );
@@ -2910,6 +2929,7 @@ mod tests {
                 firmware: Option<&str>,
                 estimate: EstimateMode,
                 _install: &[String],
+                _scope: &bmc_upgrade::packages::UpgradeScope,
             ) -> PackageProbe {
                 self.0
                     .as_ref()
@@ -2926,6 +2946,7 @@ mod tests {
                 &self,
                 _merged: bmc_nix::types::MergedIndex,
                 _install: Vec<String>,
+                _scope: bmc_upgrade::packages::UpgradeScope,
                 _progress: Arc<dyn bmc_nix::upgrade::UpgradeProgress>,
             ) -> Result<(), ApplyError> {
                 unimplemented!("{UNREACHABLE}")

@@ -240,6 +240,7 @@ mod tests {
             _firmware: Option<&str>,
             _estimate: bmc_upgrade::packages::EstimateMode,
             _install: &[String],
+            _scope: &bmc_upgrade::packages::UpgradeScope,
         ) -> bmc_upgrade::packages::PackageProbe {
             bmc_upgrade::packages::PackageProbe::UpToDate
         }
@@ -248,6 +249,7 @@ mod tests {
             &self,
             _merged: bmc_nix::types::MergedIndex,
             _install: Vec<String>,
+            _scope: bmc_upgrade::packages::UpgradeScope,
             _progress: Arc<dyn bmc_nix::upgrade::UpgradeProgress>,
         ) -> Result<(), bmc_upgrade::packages::ApplyError> {
             unreachable!("BUG: the collection job never applies an upgrade")

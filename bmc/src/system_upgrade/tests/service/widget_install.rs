@@ -124,6 +124,7 @@ impl PackageBackend for ScriptedBackend {
         _firmware: Option<&str>,
         _estimate: EstimateMode,
         _install: &[String],
+        _scope: &bmc_upgrade::packages::UpgradeScope,
     ) -> PackageProbe {
         unimplemented!("{UNREACHABLE}")
     }
@@ -131,6 +132,7 @@ impl PackageBackend for ScriptedBackend {
         &self,
         _merged: bmc_nix::types::MergedIndex,
         _install: Vec<String>,
+        _scope: bmc_upgrade::packages::UpgradeScope,
         _progress: Arc<dyn bmc_nix::upgrade::UpgradeProgress>,
     ) -> Result<(), ApplyError> {
         unimplemented!("{UNREACHABLE}")

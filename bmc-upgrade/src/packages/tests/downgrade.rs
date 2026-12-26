@@ -39,6 +39,7 @@ async fn apply_keeps_an_installed_package_newer_than_the_feed() {
         .apply(
             merged_with(&[("widget-weather", "widget", None)]),
             vec!["widget-weather".to_owned()],
+            UpgradeScope::All,
             Arc::new(SilentProgress),
         )
         .await;
@@ -71,7 +72,12 @@ async fn probe_keeps_an_installed_package_newer_than_the_feed() {
     );
 
     let probe = upgrader
-        .probe(None, EstimateMode::Skip, &["widget-weather".to_owned()])
+        .probe(
+            None,
+            EstimateMode::Skip,
+            &["widget-weather".to_owned()],
+            &UpgradeScope::All,
+        )
         .await;
 
     assert!(

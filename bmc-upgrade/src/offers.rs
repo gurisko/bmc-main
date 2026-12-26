@@ -33,6 +33,8 @@ pub struct PackageOffer {
     pub index: MergedIndex,
     pub manifest: Manifest,
     pub preview: PackagesPreview,
+    /// What the check planned, so the apply moves the same packages.
+    pub scope: crate::packages::UpgradeScope,
 }
 
 impl PackageOffer {

@@ -25,6 +25,7 @@ use std::path::Path;
 mod catalogue;
 mod downgrade;
 mod gc;
+mod scope;
 
 #[test]
 fn unsubstitutable_estimate_is_unrealizable() {
@@ -304,6 +305,7 @@ async fn probe_selects_target_firmware_packages() {
             Some("target"),
             EstimateMode::Skip,
             &["widget-target".to_owned()],
+            &UpgradeScope::All,
         )
         .await
     else {
@@ -323,7 +325,7 @@ async fn probe_selects_target_firmware_packages() {
 async fn missing_target_feed_fails_the_probe() {
     let (_dir, upgrader) = target_feed_upgrader().await;
     let failure = upgrader
-        .probe(Some("missing"), EstimateMode::Skip, &[])
+        .probe(Some("missing"), EstimateMode::Skip, &[], &UpgradeScope::All)
         .await;
     assert!(
         matches!(failure, PackageProbe::Failed(PackageProbeError::NoFeedEntry { ref firmware }) if firmware == "missing"),
@@ -370,7 +372,9 @@ async fn probe_reports_no_enabled_servers() {
     let upgrader = PackageUpgrader::new(test_nix_config(dir.path(), &path));
 
     assert!(matches!(
-        upgrader.probe(None, EstimateMode::Skip, &[]).await,
+        upgrader
+            .probe(None, EstimateMode::Skip, &[], &UpgradeScope::All)
+            .await,
         PackageProbe::Failed(PackageProbeError::NoEnabledServers)
     ));
 }
@@ -382,7 +386,9 @@ async fn probe_reports_config_unavailable_when_absent() {
 
     let upgrader = PackageUpgrader::new(test_nix_config(dir.path(), &path));
 
-    let probe = upgrader.probe(None, EstimateMode::Skip, &[]).await;
+    let probe = upgrader
+        .probe(None, EstimateMode::Skip, &[], &UpgradeScope::All)
+        .await;
     assert!(
         matches!(
             probe,
@@ -406,7 +412,9 @@ async fn probe_recovers_missing_config_from_default() {
     let upgrader = PackageUpgrader::new(test_nix_config(dir.path(), &path));
 
     assert!(matches!(
-        upgrader.probe(None, EstimateMode::Skip, &[]).await,
+        upgrader
+            .probe(None, EstimateMode::Skip, &[], &UpgradeScope::All)
+            .await,
         PackageProbe::Failed(PackageProbeError::NoEnabledServers)
     ));
     assert!(
@@ -430,7 +438,9 @@ async fn probe_recovers_corrupt_config_from_default() {
     let upgrader = PackageUpgrader::new(test_nix_config(dir.path(), &path));
 
     assert!(matches!(
-        upgrader.probe(None, EstimateMode::Skip, &[]).await,
+        upgrader
+            .probe(None, EstimateMode::Skip, &[], &UpgradeScope::All)
+            .await,
         PackageProbe::Failed(PackageProbeError::NoEnabledServers)
     ));
     assert!(
@@ -447,7 +457,9 @@ async fn probe_reports_config_unavailable_on_corrupt_without_default() {
 
     let upgrader = PackageUpgrader::new(test_nix_config(dir.path(), &path));
 
-    let probe = upgrader.probe(None, EstimateMode::Skip, &[]).await;
+    let probe = upgrader
+        .probe(None, EstimateMode::Skip, &[], &UpgradeScope::All)
+        .await;
     assert!(
         matches!(
             probe,
@@ -476,7 +488,9 @@ async fn probe_reports_missing_system_package() {
 
     let PackageProbe::Failed(PackageProbeError::PlanFailed(
         PackagePlanFailure::MissingSystemPackages { names },
-    )) = upgrader.probe(None, EstimateMode::Skip, &[]).await
+    )) = upgrader
+        .probe(None, EstimateMode::Skip, &[], &UpgradeScope::All)
+        .await
     else {
         panic!("expected a missing-system-package failure");
     };
@@ -505,7 +519,9 @@ async fn probe_reports_all_missing_system_packages() {
 
     let PackageProbe::Failed(PackageProbeError::PlanFailed(
         PackagePlanFailure::MissingSystemPackages { names },
-    )) = upgrader.probe(None, EstimateMode::Skip, &[]).await
+    )) = upgrader
+        .probe(None, EstimateMode::Skip, &[], &UpgradeScope::All)
+        .await
     else {
         panic!("expected a missing-system-package failure");
     };
@@ -528,7 +544,9 @@ async fn probe_reports_index_fetch_failed_on_dead_url() {
 
     let upgrader = PackageUpgrader::new(test_nix_config(dir.path(), &path));
 
-    let probe = upgrader.probe(None, EstimateMode::Skip, &[]).await;
+    let probe = upgrader
+        .probe(None, EstimateMode::Skip, &[], &UpgradeScope::All)
+        .await;
     assert!(
         matches!(
             probe,
@@ -552,7 +570,9 @@ async fn probe_reports_up_to_date_when_index_matches() {
     let upgrader = PackageUpgrader::new(test_nix_config(dir.path(), &path));
 
     assert!(matches!(
-        upgrader.probe(None, EstimateMode::Skip, &[]).await,
+        upgrader
+            .probe(None, EstimateMode::Skip, &[], &UpgradeScope::All)
+            .await,
         PackageProbe::UpToDate
     ));
 }
@@ -733,6 +753,7 @@ async fn apply_one_widget(store: ApplyStore) -> ApplyError {
         .apply(
             merged_with(&[("widget-weather", "widget", None)]),
             vec!["widget-weather".to_owned()],
+            UpgradeScope::All,
             Arc::new(SilentProgress),
         )
         .await
@@ -798,6 +819,7 @@ async fn apply_preserves_resolve_failure_source() {
         .apply(
             merged_with(&[]),
             vec!["widget-nope".to_owned()],
+            UpgradeScope::All,
             Arc::new(SilentProgress),
         )
         .await
@@ -835,7 +857,9 @@ async fn probe_fails_unrealizable_when_estimate_needs_unsubstitutable_paths() {
     ]));
     let upgrader = PackageUpgrader::with_store(test_nix_config(dir.path(), &path), store);
 
-    let probe = upgrader.probe(None, EstimateMode::Estimate, &[]).await;
+    let probe = upgrader
+        .probe(None, EstimateMode::Estimate, &[], &UpgradeScope::All)
+        .await;
     let PackageProbe::Failed(PackageProbeError::Unrealizable(paths)) = probe else {
         panic!("an unsubstitutable estimate must fail the probe, got {probe:?}");
     };
@@ -851,7 +875,9 @@ async fn probe_offers_upgrade_without_size_on_transient_estimate_error() {
     let store = StubStore(StubEstimate::Transient);
     let upgrader = PackageUpgrader::with_store(test_nix_config(dir.path(), &path), store);
 
-    let probe = upgrader.probe(None, EstimateMode::Estimate, &[]).await;
+    let probe = upgrader
+        .probe(None, EstimateMode::Estimate, &[], &UpgradeScope::All)
+        .await;
     let PackageProbe::Available(offer) = probe else {
         panic!("a transient estimate error must still offer the upgrade, got {probe:?}");
     };
@@ -874,7 +900,9 @@ async fn probe_reports_download_size_from_a_successful_estimate() {
     let store = StubStore(StubEstimate::Downloads(4096));
     let upgrader = PackageUpgrader::with_store(test_nix_config(dir.path(), &path), store);
 
-    let probe = upgrader.probe(None, EstimateMode::Estimate, &[]).await;
+    let probe = upgrader
+        .probe(None, EstimateMode::Estimate, &[], &UpgradeScope::All)
+        .await;
     let PackageProbe::Available(offer) = probe else {
         panic!("a successful estimate must offer the upgrade, got {probe:?}");
     };
@@ -896,7 +924,12 @@ async fn probe_reports_install_target_unavailable() {
     // The index carries only "nix"; a requested install the index does not
     // list fails the whole probe at the resolve stage.
     let probe = upgrader
-        .probe(None, EstimateMode::Skip, &["widget-nope".to_owned()])
+        .probe(
+            None,
+            EstimateMode::Skip,
+            &["widget-nope".to_owned()],
+            &UpgradeScope::All,
+        )
         .await;
     assert!(
         matches!(
@@ -922,7 +955,9 @@ async fn probe_reports_index_unusable_on_garbage_json() {
 
     let upgrader = PackageUpgrader::new(test_nix_config(dir.path(), &path));
 
-    let probe = upgrader.probe(None, EstimateMode::Skip, &[]).await;
+    let probe = upgrader
+        .probe(None, EstimateMode::Skip, &[], &UpgradeScope::All)
+        .await;
     assert!(
         matches!(
             probe,
@@ -947,7 +982,9 @@ async fn probe_reports_manifest_read_failed_when_manifest_malformed() {
 
     let upgrader = PackageUpgrader::new(test_nix_config(dir.path(), &path));
 
-    let probe = upgrader.probe(None, EstimateMode::Skip, &[]).await;
+    let probe = upgrader
+        .probe(None, EstimateMode::Skip, &[], &UpgradeScope::All)
+        .await;
     assert!(
         matches!(
             probe,

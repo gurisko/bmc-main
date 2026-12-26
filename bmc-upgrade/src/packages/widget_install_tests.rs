@@ -40,7 +40,7 @@ use bmc_nix::types::ResolvedPackage;
 /// hashed over the tree like nix, and refuses to delete a path a profile
 /// generation still links to, as nix does.
 #[derive(Debug)]
-struct DiskStore {
+pub(super) struct DiskStore {
     root: PathBuf,
     profile_dir: PathBuf,
     free_bytes: u64,
@@ -219,15 +219,15 @@ fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-struct Rig {
-    dir: tempfile::TempDir,
-    profile_dir: PathBuf,
-    store_dir: PathBuf,
-    upgrader: PackageUpgrader<DiskStore>,
+pub(super) struct Rig {
+    pub(super) dir: tempfile::TempDir,
+    pub(super) profile_dir: PathBuf,
+    pub(super) store_dir: PathBuf,
+    pub(super) upgrader: PackageUpgrader<DiskStore>,
 }
 
 impl Rig {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self::with_activation(Activation::MovesCurrent)
     }
 
