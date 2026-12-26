@@ -18,6 +18,26 @@ fn a_package_built_for_a_newer_core_needs_the_firmware() {
 }
 
 #[test]
+fn a_package_awaiting_a_build_for_the_running_core_is_unavailable() {
+    assert_eq!(
+        install_status(Err(CatalogueChangeError::NotUpdatedForThisSystem)),
+        WidgetInstallStatus::Unavailable
+    );
+}
+
+#[test]
+fn a_package_file_named_like_a_built_in_is_refused_not_failed() {
+    let built_in = Err(WidgetInstallError::BuiltIn {
+        package_name: "widget-clock".to_owned(),
+    });
+
+    assert_eq!(
+        file_install_status(&built_in),
+        WidgetInstallStatus::Unavailable
+    );
+}
+
+#[test]
 fn a_package_file_the_user_refused_reads_as_declined() {
     assert_eq!(
         file_install_status(&Err(WidgetInstallError::NotConfirmed)),

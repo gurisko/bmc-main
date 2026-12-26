@@ -23,7 +23,12 @@ pub enum UpgradeScope {
 /// as a package added outside the catalogue has.
 #[must_use]
 pub fn is_widget_package(name: &str, package: &ManifestPackage) -> bool {
-    match package.category.as_deref() {
+    is_widget_entry(name, package.category.as_deref())
+}
+
+/// [`is_widget_package`] for a package known by its name and category only, as an index entry is.
+pub(super) fn is_widget_entry(name: &str, category: Option<&str>) -> bool {
+    match category {
         Some(category) => category == "widget",
         None => crate::widget_package::is_widget_package_name(name),
     }

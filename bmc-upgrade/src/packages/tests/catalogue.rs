@@ -121,16 +121,36 @@ async fn an_install_fetches_only_the_package_it_names() {
 #[tokio::test]
 async fn an_install_of_an_installed_package_leaves_it_at_its_build() {
     let dir = tempfile::tempdir().expect("BUG: tempdir");
+    let servers = dir.path().join("servers.json");
+    write_base_manifest_raw(
+        &dir.path().join("profile"),
+        &[(
+            "widget-weather",
+            "1.0.0",
+            "/nix/store/widget-weather-installed",
+        )],
+    );
+    write_enabled_server(
+        &servers,
+        &spawn_index_server(index_json_raw(&[(
+            "widget-weather",
+            "1.0.0",
+            "/nix/store/widget-weather-rebuilt",
+        )]))
+        .await,
+    );
     let store = RecordingStore::default();
     let upgrader =
-        PackageUpgrader::with_store(feed_with_a_rebuilt_core(dir.path()).await, store.clone());
+        PackageUpgrader::with_store(test_nix_config(dir.path(), &servers), store.clone());
 
-    let result = upgrader.install_packages(None, &["core".to_owned()]).await;
+    let result = upgrader
+        .install_packages(None, &["widget-weather".to_owned()])
+        .await;
 
     assert!(result.is_ok(), "got {result:?}");
     assert!(
         store.realized().is_empty(),
-        "core is installed, so the feed's rebuild must not be fetched"
+        "the widget is installed, so the feed's rebuild must not be fetched"
     );
 }
 
@@ -510,7 +530,7 @@ async fn an_install_of_a_widget_for_another_protocol_major_needs_a_system_update
 }
 
 #[tokio::test]
-async fn an_install_of_a_major_0_widget_under_a_major_1_core_needs_a_system_update() {
+async fn an_install_of_a_major_0_widget_under_a_major_1_core_awaits_a_widget_update() {
     let dir = tempfile::tempdir().expect("BUG: tempdir");
     let mut upgrader = PackageUpgrader::with_store(
         feed_with_weather_for_major(dir.path(), 0).await,
@@ -523,7 +543,7 @@ async fn an_install_of_a_major_0_widget_under_a_major_1_core_needs_a_system_upda
         .await;
 
     assert!(
-        matches!(&result, Err(ApplyError::NeedsSystemUpdate { package }) if package == "widget-weather"),
+        matches!(&result, Err(ApplyError::NotUpdatedForThisSystem { package }) if package == "widget-weather"),
         "got {result:?}"
     );
 }
@@ -543,5 +563,44 @@ async fn an_install_of_a_widget_for_the_running_major_goes_ahead() {
     assert!(
         matches!(result, Err(ApplyError::Install(_))),
         "the scripted store fails the realization, got {result:?}"
+    );
+}
+
+#[tokio::test]
+async fn an_install_of_a_package_that_is_not_a_widget_is_refused() {
+    let dir = tempfile::tempdir().expect("BUG: tempdir");
+    let servers = dir.path().join("servers.json");
+    write_base_manifest_raw(
+        &dir.path().join("profile"),
+        &[("core", "1.0.0", "/nix/store/core-installed")],
+    );
+    write_enabled_server(
+        &servers,
+        &spawn_index_server(index_json_raw(&[(
+            "bos-avahi",
+            "1.0.0",
+            "/nix/store/bos-avahi",
+        )]))
+        .await,
+    );
+    let store = RecordingStore::default();
+    let upgrader =
+        PackageUpgrader::with_store(test_nix_config(dir.path(), &servers), store.clone());
+
+    let result = upgrader
+        .install_packages(None, &["bos-avahi".to_owned()])
+        .await;
+
+    assert!(
+        matches!(
+            &result,
+            Err(ApplyError::Resolve(PackageProbeError::InstallTargetUnavailable { package }))
+                if package == "bos-avahi"
+        ),
+        "got {result:?}"
+    );
+    assert!(
+        store.realized().is_empty(),
+        "a refused install fetches nothing"
     );
 }

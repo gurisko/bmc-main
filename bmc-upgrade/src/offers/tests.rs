@@ -258,6 +258,7 @@ async fn a_different_scope_retires_the_id() {
 #[tokio::test]
 async fn an_offer_that_changes_nothing_shows_its_preview_without_an_id() {
     let mut held = packages("held");
+    held.scope = crate::packages::UpgradeScope::Widgets { only: Vec::new() };
     held.changes_nothing = true;
     held.preview.widgets_need_system_update = vec!["widget-weather".to_owned()];
     let result = check(&mut UpgradeOfferCache::default(), None, Some(held)).await;
@@ -275,6 +276,20 @@ async fn an_offer_that_changes_nothing_shows_its_preview_without_an_id() {
             Some(vec!["widget-weather".to_owned()])
         )
     );
+}
+
+#[tokio::test]
+async fn a_system_offer_that_changes_nothing_is_up_to_date() {
+    for scope in [
+        crate::packages::UpgradeScope::All,
+        crate::packages::UpgradeScope::System,
+    ] {
+        let mut held = packages("held");
+        held.scope = scope.clone();
+        held.changes_nothing = true;
+        let result = check(&mut UpgradeOfferCache::default(), None, Some(held)).await;
+        assert!(result.packages.is_none(), "{scope:?} shows no preview");
+    }
 }
 
 #[tokio::test]

@@ -114,7 +114,14 @@ pub async fn prepare<F: Clone, E, PF>(
 where
     PF: Future<Output = Result<Option<PackageOffer>, E>>,
 {
-    let packages = packages.await?;
+    // Only a widget update has something to show without a change: the widgets it held back.
+    let packages = packages.await?.filter(|packages| {
+        !packages.changes_nothing
+            || matches!(
+                packages.scope,
+                crate::packages::UpgradeScope::Widgets { .. }
+            )
+    });
     let packages_preview = packages.as_ref().map(|packages| packages.preview.clone());
     let packages = packages.filter(|packages| !packages.changes_nothing);
     let (upgrade, disruption) = if let Some(firmware) = firmware.clone() {

@@ -207,8 +207,10 @@ pub enum ApplyError {
     Install(#[source] bmc_nix::upgrade::InstallError),
     #[error("another package change kept the profile locked")]
     ProfileBusy,
-    #[error("{package} is built for a protocol major the running core does not speak")]
+    #[error("{package} is built for a newer protocol major than the running core speaks")]
     NeedsSystemUpdate { package: String },
+    #[error("{package} is built for an older protocol major than the running core speaks")]
+    NotUpdatedForThisSystem { package: String },
     #[error("{0}")]
     Failed(String),
 }
@@ -292,6 +294,8 @@ pub enum WidgetInstallError {
     Install(#[source] bmc_nix::upgrade::InstallError),
     #[error("{} is installed; only the web app may replace it", shown(.package_name))]
     AlreadyInstalled { package_name: String },
+    #[error("{} comes with the system and cannot be installed from a package file", shown(.package_name))]
+    BuiltIn { package_name: String },
     #[error(
         "{} has the uid of a widget still on the scenes; only the web app may install it",
         shown(.package_name)
@@ -370,7 +374,8 @@ pub trait PackageBackend: Send + Sync + std::fmt::Debug + 'static {
             })
             .collect())
     }
-    /// Add `install` from the index for `firmware`, leaving every installed package as it is.
+    /// Add the widgets `install` from the index for `firmware`,
+    /// leaving every installed package as it is.
     async fn install_packages(
         &self,
         _firmware: Option<&str>,
@@ -816,16 +821,7 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
         .await
         .map_err(ApplyError::Install)?;
         if !change.restored.is_empty() {
-            bmc_nix::removed_by_user::forget_removed(
-                &lock,
-                &self.config.profile_dir,
-                &change.restored,
-            )
-            .map_err(|error| {
-                ApplyError::Failed(format!(
-                    "cannot clear the record of removed built-in packages: {error}"
-                ))
-            })?;
+            self.forget_removed(&lock, &change.restored);
         }
         Ok(())
     }
@@ -865,14 +861,22 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
             .await
             .map_err(|error| ApplyError::Failed(error.to_string()))?;
         let installs = resolve_installs(&merged, install).map_err(ApplyError::Resolve)?;
-        if let Some(refused) = installs
-            .iter()
-            .find(|package| protocol_major(&package.metadata) != self.running_major)
-        {
-            warn!(package = refused.name, "The package needs a newer core");
-            return Err(ApplyError::NeedsSystemUpdate {
-                package: refused.name.clone(),
-            });
+        for resolved in &installs {
+            let package = resolved.name.clone();
+            match InstallFit::of(resolved, self.running_major) {
+                InstallFit::Runs => {}
+                InstallFit::NotAWidget => {
+                    return Err(ApplyError::Resolve(
+                        PackageProbeError::InstallTargetUnavailable { package },
+                    ));
+                }
+                InstallFit::NeedsNewerCore => {
+                    return Err(ApplyError::NeedsSystemUpdate { package });
+                }
+                InstallFit::AwaitsBuildForThisCore => {
+                    return Err(ApplyError::NotUpdatedForThisSystem { package });
+                }
+            }
         }
         self.add_packages(&installs).await
     }
@@ -1044,6 +1048,35 @@ impl<N: bmc_nix::store::StoreOperations> PackageBackend for PackageUpgrader<N> {
     }
 }
 
+/// Whether a package asked to be installed on its own is a widget the running core runs.
+enum InstallFit {
+    Runs,
+    NotAWidget,
+    NeedsNewerCore,
+    AwaitsBuildForThisCore,
+}
+
+impl InstallFit {
+    fn of(resolved: &bmc_nix::types::ResolvedPackage, running_major: u16) -> Self {
+        let package = &resolved.name;
+        if !scope::is_widget_entry(package, resolved.category.as_deref()) {
+            warn!(package, "Only a widget installs on its own");
+            return Self::NotAWidget;
+        }
+        match protocol_major(&resolved.metadata).cmp(&running_major) {
+            std::cmp::Ordering::Equal => Self::Runs,
+            std::cmp::Ordering::Greater => {
+                warn!(package, "The widget needs a newer core");
+                Self::NeedsNewerCore
+            }
+            std::cmp::Ordering::Less => {
+                warn!(package, "The widget has no build for the running core yet");
+                Self::AwaitsBuildForThisCore
+            }
+        }
+    }
+}
+
 /// What a scope makes of the packages an upgrade plans over.
 struct ScopedChange {
     /// The requested names plus the built-in packages the index must supply.
@@ -1074,6 +1107,7 @@ impl ScopedChange {
                     &mut change.plan_scope,
                     running_major,
                 );
+                change.hold_installs_for_another_core(merged, running_major)?;
             }
             UpgradeScope::All | UpgradeScope::System => {
                 let Some(target) = target_core_major(manifest, merged) else {
@@ -1095,6 +1129,37 @@ impl ScopedChange {
             }
         }
         Ok(change)
+    }
+
+    /// Holds back each requested widget whose build needs a newer core,
+    /// and refuses one that is no widget or awaits a build for the running core.
+    /// A name the index cannot resolve is left for [`resolve_installs`] to report.
+    fn hold_installs_for_another_core(
+        &mut self,
+        merged: &bmc_nix::types::MergedIndex,
+        running_major: u16,
+    ) -> Result<(), PackageProbeError> {
+        let mut runnable = Vec::new();
+        for package in std::mem::take(&mut self.install) {
+            let Ok(resolved) = bmc_nix::index::resolve_new_package(
+                merged,
+                &package,
+                None,
+                bmc_nix::types::InstalledBy::User,
+            ) else {
+                runnable.push(package);
+                continue;
+            };
+            match InstallFit::of(&resolved, running_major) {
+                InstallFit::Runs => runnable.push(package),
+                InstallFit::NeedsNewerCore => self.widgets_need_system_update.push(package),
+                InstallFit::NotAWidget | InstallFit::AwaitsBuildForThisCore => {
+                    return Err(PackageProbeError::InstallTargetUnavailable { package });
+                }
+            }
+        }
+        self.install = runnable;
+        Ok(())
     }
 
     /// Under a scope that moves the system every built-in package must come from the index;

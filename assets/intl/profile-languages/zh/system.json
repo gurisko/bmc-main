@@ -869,6 +869,11 @@
     "translation": "小组件软件包被拒绝：“{path}”不是 WASM 模块。",
     "description": "Error on an uploaded widget package whose program is of the wrong kind; path is its path in the package; WASM is a technology name"
   },
+  "Jp2f7q3H8S": {
+    "source": "This widget is not yet updated for the installed system.",
+    "translation": "此小组件尚未针对当前安装的系统更新。",
+    "description": "Error when installing a widget whose only build is for an older system than the device runs, so the widget's maker has yet to update it"
+  },
   "Jt/Y49BQJQ": {
     "source": "The value at {at} has no type!",
     "translation": "{at} 处的值没有类型！",
@@ -1208,6 +1213,11 @@
     "source": "Couldn't connect",
     "translation": "无法连接",
     "description": "Device-info Wi-Fi setup, the title of a dialog over the network list after joining a network did not work, when the network's name is not known"
+  },
+  "TgeEUrPQfF": {
+    "source": "{package_name} comes with the system and cannot be installed from a package file.",
+    "translation": "{package_name} 随系统提供，无法从软件包文件安装。",
+    "description": "Error when an uploaded widget package has the name of a widget built into the system, such as the clock; package_name is its name"
   },
   "TrLuG4m0Wz": {
     "source": "Repeats item {position}!",

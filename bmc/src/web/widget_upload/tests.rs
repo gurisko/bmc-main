@@ -513,6 +513,9 @@ fn every_install_failure() -> Vec<WidgetInstallError> {
         InstallName::AlreadyInstalled => vec![WidgetInstallError::AlreadyInstalled {
             package_name: "1".to_owned(),
         }],
+        InstallName::BuiltIn => vec![WidgetInstallError::BuiltIn {
+            package_name: "1".to_owned(),
+        }],
         InstallName::UidOnScenes => vec![WidgetInstallError::UidOnScenes {
             package_name: "1".to_owned(),
         }],
@@ -553,6 +556,7 @@ fn repeated_sentence(intl: &bmc_intl::Intl, error: &WidgetInstallError) -> Optio
         | WidgetInstallError::ProfileBusy
         | WidgetInstallError::UploadAborted
         | WidgetInstallError::AlreadyInstalled { .. }
+        | WidgetInstallError::BuiltIn { .. }
         | WidgetInstallError::UidOnScenes { .. }
         | WidgetInstallError::NotConfirmed
         | WidgetInstallError::Failed(_) => None,
@@ -641,6 +645,7 @@ fn restates_its_display(error: &WidgetInstallError) -> bool {
         | WidgetInstallError::UploadAborted => true,
         WidgetInstallError::Rejected(_)
         | WidgetInstallError::AlreadyInstalled { .. }
+        | WidgetInstallError::BuiltIn { .. }
         | WidgetInstallError::UidOnScenes { .. }
         | WidgetInstallError::NotConfirmed
         | WidgetInstallError::UploadStalled
@@ -685,4 +690,16 @@ fn every_install_failure_restating_its_display_words_it_in_english() {
             as_sentence(&error.to_string()),
         );
     }
+}
+
+#[test]
+fn an_upload_named_like_a_built_in_is_not_said_to_be_installed() {
+    let english = bmc_intl::shared_formatter(bmc_intl::Language::EN);
+    let error = WidgetInstallError::BuiltIn {
+        package_name: "widget-clock".to_owned(),
+    };
+    assert_eq!(
+        wording::install_failure(&english, &error),
+        "widget-clock comes with the system and cannot be installed from a package file."
+    );
 }

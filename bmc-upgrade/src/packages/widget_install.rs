@@ -150,7 +150,7 @@ impl<N: bmc_nix::store::StoreOperations> PackageUpgrader<N> {
         // An upload would be promoted to a system package by name, and could not be removed.
         let package_name = package.package_name();
         if super::BUILTIN_PACKAGES.contains(&package_name.as_str()) {
-            return Err(WidgetInstallError::AlreadyInstalled { package_name });
+            return Err(WidgetInstallError::BuiltIn { package_name });
         }
         let asked = confirm.is_some();
         if let Some(confirm) = confirm {

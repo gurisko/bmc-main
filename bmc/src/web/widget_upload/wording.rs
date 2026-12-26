@@ -41,6 +41,23 @@ pub(super) fn wrong_content_type(intl: &Intl, content_type: &str) -> String {
     )
 }
 
+fn folder_taken(intl: &Intl, uploaded: &std::path::Path, installed: &FolderClash) -> String {
+    match installed {
+        FolderClash::FlatWidget(name) => format_message!(
+            intl,
+            default_message: "{uploaded} cannot be installed next to the installed widget {name}: only one of them would show.",
+            description: "Error when an uploaded widget's folder clashes with an installed widget; uploaded and name are folder names",
+            values: { uploaded: uploaded.display().to_string(), name: name.as_str() },
+        ),
+        FolderClash::MaintainerFolder(name) => format_message!(
+            intl,
+            default_message: "{uploaded} cannot be installed next to the widgets installed under {name}/: only one of them would show.",
+            description: "Error when an uploaded widget's folder clashes with a folder of installed widgets; uploaded and name are folder names",
+            values: { uploaded: uploaded.display().to_string(), name: name.as_str() },
+        ),
+    }
+}
+
 pub(super) fn install_failure(intl: &Intl, error: &WidgetInstallError) -> String {
     match error {
         WidgetInstallError::Rejected(rejected) => package_rejected(intl, rejected),
@@ -60,22 +77,8 @@ pub(super) fn install_failure(intl: &Intl, error: &WidgetInstallError) -> String
         ),
         WidgetInstallError::FolderTaken {
             uploaded,
-            installed: FolderClash::FlatWidget(name),
-        } => format_message!(
-            intl,
-            default_message: "{uploaded} cannot be installed next to the installed widget {name}: only one of them would show.",
-            description: "Error when an uploaded widget's folder clashes with an installed widget; uploaded and name are folder names",
-            values: { uploaded: uploaded.display().to_string(), name: name.as_str() },
-        ),
-        WidgetInstallError::FolderTaken {
-            uploaded,
-            installed: FolderClash::MaintainerFolder(name),
-        } => format_message!(
-            intl,
-            default_message: "{uploaded} cannot be installed next to the widgets installed under {name}/: only one of them would show.",
-            description: "Error when an uploaded widget's folder clashes with a folder of installed widgets; uploaded and name are folder names",
-            values: { uploaded: uploaded.display().to_string(), name: name.as_str() },
-        ),
+            installed,
+        } => folder_taken(intl, uploaded, installed),
         WidgetInstallError::UidTaken {
             uploaded,
             installed,
@@ -92,6 +95,12 @@ pub(super) fn install_failure(intl: &Intl, error: &WidgetInstallError) -> String
             intl,
             default_message: "{package_name} is installed already.",
             description: "Error when a widget asked to install a package the device already has; package_name is its name",
+            values: { package_name: shown(package_name) },
+        ),
+        WidgetInstallError::BuiltIn { package_name } => format_message!(
+            intl,
+            default_message: "{package_name} comes with the system and cannot be installed from a package file.",
+            description: "Error when an uploaded widget package has the name of a widget built into the system, such as the clock; package_name is its name",
             values: { package_name: shown(package_name) },
         ),
         WidgetInstallError::UidOnScenes { package_name } => format_message!(

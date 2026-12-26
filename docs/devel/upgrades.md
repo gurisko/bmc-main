@@ -165,8 +165,10 @@ survive a core update.
   the core's major: it updates in the same run. Otherwise it is held and listed in the preview's `widgets_stop_working`;
   the update still runs once the owner confirms. A widget already on the core's major stays put.
 - **Widget update.** A widget whose newer build needs another major than the running core is held at its installed
-  version and listed in `widgets_need_system_update`. When that is all a check finds, the response carries the list with
-  no `upgrade_id`, as there is nothing to start.
+  version and listed in `widgets_need_system_update`, as is a widget asked to be installed whose build needs a newer
+  core. When that is all a check finds, the response carries the list with no `upgrade_id`, as there is nothing to
+  start. A `System` or `All` check that would change nothing answers up to date instead. A widget update refuses to
+  install a package that is not a widget, or a widget whose only build is for an older major.
 
 Entries marked `metadata.widget.example` (the SDK examples) are left out of the widget catalogue. They stay reachable
 through `deck deploy` and sideloading.
@@ -187,7 +189,8 @@ scope a stale view.
 - `ListInstalledWidgets` returns the installed widget packages with their version, the available version, whether it is
   built in, whether the update needs a system update first, and the scenes using each. It works offline:
   `catalog_reachable` is false when the index could not be fetched, and no available versions are listed then.
-- `InstallWidget` installs a catalogue widget for the running system and refuses one built for another protocol major.
+- `InstallWidget` installs a catalogue widget for the running system. It refuses a package that is not a widget and a
+  widget built for another protocol major, telling a build for a newer core from one not yet updated for this core.
 - `RemoveWidgetPackage` takes the widget off every scene, then removes the package and records the removal. It is the
   path the on-device removal takes, and it refuses built-in packages and anything that is not a user widget.
 

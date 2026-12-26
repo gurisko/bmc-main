@@ -689,9 +689,10 @@ fn spawn_packages_run(
                         SystemUpgradeError::PackageUpgradeFailed(message)
                     }
                     refused @ (bmc_upgrade::packages::ApplyError::ProfileBusy
-                    | bmc_upgrade::packages::ApplyError::NeedsSystemUpdate { .. }) => {
-                        SystemUpgradeError::PackageUpgradeFailed(refused.to_string())
-                    }
+                    | bmc_upgrade::packages::ApplyError::NeedsSystemUpdate { .. }
+                    | bmc_upgrade::packages::ApplyError::NotUpdatedForThisSystem {
+                        ..
+                    }) => SystemUpgradeError::PackageUpgradeFailed(refused.to_string()),
                 };
                 _ = tx.send(UpgradeRunState::Failed(failure));
             }
@@ -1070,6 +1071,10 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
                     );
                     Err(CatalogueChangeError::NeedsSystemUpdate)
                 }
+                Err(bmc_upgrade::packages::ApplyError::NotUpdatedForThisSystem { .. }) => {
+                    warn!(package, "The package has no build for the running core yet");
+                    Err(CatalogueChangeError::NotUpdatedForThisSystem)
+                }
                 Err(error) => {
                     error!(
                         error = &error as &dyn std::error::Error,
@@ -1252,6 +1257,7 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
                 | WidgetInstallError::FolderTaken { .. }
                 | WidgetInstallError::UidTaken { .. }
                 | WidgetInstallError::AlreadyInstalled { .. }
+                | WidgetInstallError::BuiltIn { .. }
                 | WidgetInstallError::UidOnScenes { .. } => {
                     warn!(error = %err, "Widget package refused");
                 }
@@ -1357,6 +1363,14 @@ impl<T: FirmwareIndex, U: BmcManager> SystemUpgradeService<T, U> {
         let Some(upgrade) = self.prepare_upgrade(Vec::new(), scope).await?.upgrade else {
             return Ok(None);
         };
+        if let Some(preview) = upgrade.package_preview()
+            && !preview.widgets_stop_working.is_empty()
+        {
+            warn!(
+                widgets = ?preview.widgets_stop_working,
+                "The automatic update leaves widgets without a build for the new core"
+            );
+        }
         let kind = match upgrade {
             AvailableSystemUpgrade::Firmware { .. } => UpgradeKind::Firmware,
             AvailableSystemUpgrade::Packages { .. } => UpgradeKind::Packages,
@@ -1714,6 +1728,8 @@ pub(crate) enum CatalogueChangeError {
     NotInstalled,
     #[error("the package is built for a newer core than the running one")]
     NeedsSystemUpdate,
+    #[error("the package is built for an older core than the running one")]
+    NotUpdatedForThisSystem,
 }
 
 #[derive(Debug, Error, Clone, PartialEq)]

@@ -481,6 +481,35 @@ async fn a_widget_for_a_newer_core_needs_a_system_update_first() {
     deck.shut_down().await;
 }
 
+#[tokio::test(start_paused = true)]
+async fn a_widget_without_a_build_for_the_running_core_is_not_said_to_need_a_newer_one() {
+    let backend = Arc::new(RecordingBackend {
+        install: Some(|| {
+            Err(ApplyError::NotUpdatedForThisSystem {
+                package: "widget-weather".to_owned(),
+            })
+        }),
+        ..RecordingBackend::default()
+    });
+    let deck = Deck::with(backend).await;
+    wire_request!(request, named("widget-weather"));
+
+    let error = deck
+        .service
+        .install_widget(no_session(), request)
+        .await
+        .expect_err("a widget built for an older core is refused");
+
+    assert_eq!(
+        (error.code, crate::web::grpc::tests::status_text(&error)),
+        (
+            ErrorCode::FailedPrecondition,
+            "This widget is not yet updated for the installed system.".to_owned()
+        )
+    );
+    deck.shut_down().await;
+}
+
 async fn weather_deck() -> Deck {
     Deck::with_weather_and_news(Arc::new(RecordingBackend {
         manifest_uid: Some(CLOCK_MANIFEST_UID),

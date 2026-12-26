@@ -419,7 +419,7 @@ async fn an_upload_named_like_the_clock_is_refused() {
         .await;
 
     assert!(
-        matches!(&result, Err(WidgetInstallError::AlreadyInstalled { package_name }) if package_name == "widget-clock"),
+        matches!(&result, Err(WidgetInstallError::BuiltIn { package_name }) if package_name == "widget-clock"),
         "got {result:?}"
     );
     assert!(!rig.profile_dir.join("2-link").exists());
@@ -1043,5 +1043,109 @@ async fn system_probe_to_a_major_0_core_reports_widgets_built_for_major_1() {
     assert_eq!(
         offered_preview(probe).widgets_stop_working,
         ["widget-weather"]
+    );
+}
+
+#[tokio::test]
+async fn an_unreadable_removal_record_does_not_fail_a_finished_update() {
+    let rig = Rig::new();
+    std::fs::write(rig.profile_dir.join(".removed-by-user.json"), "{")
+        .expect("BUG: corrupt the removal record");
+
+    let result = rig
+        .upgrader
+        .apply(
+            rig_index(&rig, true),
+            Vec::new(),
+            UpgradeScope::System,
+            Arc::new(SilentProgress),
+        )
+        .await;
+
+    assert!(result.is_ok(), "got {result:?}");
+}
+
+/// A profile holding the core, and an index adding `name` built for protocol `major`.
+async fn upgrader_offering(dir: &Path, name: &str, major: u16) -> PackageUpgrader {
+    write_manifest(
+        &dir.join("profile"),
+        &[("core", "1.0.0", InstalledBy::System)],
+    );
+    upgrader_serving_majors(
+        dir,
+        &[
+            ("core", "1.0.0", crate::widget_package::WASM_PROTOCOL_MAJOR),
+            (name, "1.0.0", major),
+        ],
+    )
+    .await
+}
+
+async fn probe_widgets_installing(upgrader: &PackageUpgrader, name: &str) -> PackageProbe {
+    upgrader
+        .probe(
+            None,
+            EstimateMode::Skip,
+            &[name.to_owned()],
+            &UpgradeScope::Widgets { only: Vec::new() },
+        )
+        .await
+}
+
+#[tokio::test]
+async fn widgets_probe_holds_an_install_built_for_a_newer_core() {
+    let dir = tempfile::tempdir().expect("BUG: tempdir");
+    let upgrader = upgrader_offering(
+        dir.path(),
+        "widget-photo",
+        crate::widget_package::WASM_PROTOCOL_MAJOR + 1,
+    )
+    .await;
+
+    let preview = offered_preview(probe_widgets_installing(&upgrader, "widget-photo").await);
+
+    assert_eq!(
+        (preview.changes, preview.widgets_need_system_update),
+        (Vec::new(), vec!["widget-photo".to_owned()])
+    );
+}
+
+#[tokio::test]
+async fn widgets_probe_refuses_an_install_built_for_an_older_core() {
+    let dir = tempfile::tempdir().expect("BUG: tempdir");
+    let mut upgrader = upgrader_offering(dir.path(), "widget-photo", 0).await;
+    upgrader.running_major = 1;
+
+    let probe = probe_widgets_installing(&upgrader, "widget-photo").await;
+
+    assert!(
+        matches!(
+            &probe,
+            PackageProbe::Failed(PackageProbeError::InstallTargetUnavailable { package })
+                if package == "widget-photo"
+        ),
+        "got {probe:?}"
+    );
+}
+
+#[tokio::test]
+async fn widgets_probe_refuses_an_install_that_is_not_a_widget() {
+    let dir = tempfile::tempdir().expect("BUG: tempdir");
+    let upgrader = upgrader_offering(
+        dir.path(),
+        "bos-avahi",
+        crate::widget_package::WASM_PROTOCOL_MAJOR,
+    )
+    .await;
+
+    let probe = probe_widgets_installing(&upgrader, "bos-avahi").await;
+
+    assert!(
+        matches!(
+            &probe,
+            PackageProbe::Failed(PackageProbeError::InstallTargetUnavailable { package })
+                if package == "bos-avahi"
+        ),
+        "got {probe:?}"
     );
 }

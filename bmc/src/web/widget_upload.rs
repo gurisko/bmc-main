@@ -200,6 +200,7 @@ fn status_of(error: &WidgetInstallError) -> StatusCode {
         | WidgetInstallError::FolderTaken { .. }
         | WidgetInstallError::UidTaken { .. }
         | WidgetInstallError::AlreadyInstalled { .. }
+        | WidgetInstallError::BuiltIn { .. }
         | WidgetInstallError::UidOnScenes { .. } => StatusCode::CONFLICT,
         WidgetInstallError::NotConfirmed => StatusCode::FORBIDDEN,
         WidgetInstallError::UploadStalled => StatusCode::REQUEST_TIMEOUT,

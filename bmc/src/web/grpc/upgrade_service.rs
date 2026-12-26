@@ -601,6 +601,13 @@ impl ToStatus for CatalogueChangeError {
                     description: "Error when installing a widget built for a newer system than the device runs",
                 ))
             }
+            CatalogueChangeError::NotUpdatedForThisSystem => {
+                ConnectError::failed_precondition(format_message!(
+                    intl,
+                    default_message: "This widget is not yet updated for the installed system.",
+                    description: "Error when installing a widget whose only build is for an older system than the device runs, so the widget's maker has yet to update it",
+                ))
+            }
             CatalogueChangeError::NotInstalled => ConnectError::not_found(format_message!(
                 intl,
                 default_message: "This widget is not one you installed, so it cannot be removed.",
@@ -798,6 +805,7 @@ mod tests {
                     CatalogueChangeError::Failed,
                     CatalogueChangeError::NotInstalled,
                     CatalogueChangeError::NeedsSystemUpdate,
+                    CatalogueChangeError::NotUpdatedForThisSystem,
                 ]
                 .iter()
                 .map(|error| status_text(&error.to_status(intl))),
